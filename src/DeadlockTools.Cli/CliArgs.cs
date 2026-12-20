@@ -30,6 +30,12 @@ internal sealed class CliArgs
           changes                     Print what the last index scan found, without scanning.
           export <hero> --out <folder> [--clips a,b,c] [--include-hidden] [--keep-every-frame] [--overwrite]
                                       Write a glTF package for Blender. Without --clips, every graph clip.
+          doctor [<hero> ...] [--update-baseline] [--blender <blender.exe>] [--keep | --out <folder>]
+                                      Check every released hero: load, count bones and clips, find the weapon,
+                                      check textures, test-export one clip and check the package (with
+                                      --blender, also import it in Blender). Compares with --baseline
+                                      (default baselines/last-good.json) and writes --report-file (default
+                                      patch-report.md). --update-baseline accepts a run without failures.
           version                     Print the app and parser versions.
 
         Options:
@@ -41,7 +47,7 @@ internal sealed class CliArgs
           --report                    Print the full error report on failure.
 
         <hero> is a record ID (hero_haze), the part after hero_ (haze) or the display name (Haze).
-        Exit codes: 0 success, 1 success with warnings, 2 failure, 64 bad usage.
+        Exit codes: 0 success, 1 success with warnings, 2 failure, 64 bad usage. doctor: 0 clean, 1 warnings, 2 failures.
         """;
 
     public static CliArgs Parse(string[] args)

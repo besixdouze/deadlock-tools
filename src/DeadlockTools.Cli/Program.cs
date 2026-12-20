@@ -107,6 +107,9 @@ try
             return Commands.PrintDiff(diff, store);
         }
 
+        case "doctor":
+            return DoctorCommand.Run(options, install, overrides, loggerFactory);
+
         case "export":
         {
             var hero = options.Positional.FirstOrDefault() ?? throw new UsageException("export needs a hero, e.g. export hero_haze --out exports");
@@ -122,6 +125,11 @@ try
                 Overwrite: options.Has("--overwrite"));
 
             var code = Commands.Export(exporter, request, options.Verbose);
+            if (code == ExitCodes.Failed)
+            {
+                return code;
+            }
+
             using (var store = IndexStore.Open(options.Value("--db") ?? IndexStore.DefaultPath))
             {
                 store.Set("last_export_utc", DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture));

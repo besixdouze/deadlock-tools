@@ -11,6 +11,8 @@
   <ItemGroup>
     <!-- The bundled copy of overrides.json, read at startup. -->
     <None Include="..\..\data\overrides.json" Link="data\overrides.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The Blender checks doctor runs with its blender option. -->
+    <None Include="..\..\tools\blender\*.py" Link="tools\blender\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DeadlockTools.Core\DeadlockTools.Core.csproj" />

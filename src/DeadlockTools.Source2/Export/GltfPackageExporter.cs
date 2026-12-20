@@ -26,12 +26,16 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
     public Task<ExportResult> ExportAsync(ExportRequest request, IProgress<JobProgress> progress, CancellationToken ct) =>
         Task.Run(() => Export(request, progress, ct), ct);
 
-    public ExportResult Export(ExportRequest request, IProgress<JobProgress> progress, CancellationToken ct)
+    public ExportResult Export(ExportRequest request, IProgress<JobProgress> progress, CancellationToken ct) =>
+        Export(request, null, progress, ct);
+
+    /// <param name="loaded">The hero as the catalog already read it, so doctor does not read it twice.</param>
+    internal ExportResult Export(ExportRequest request, HeroDetail? loaded, IProgress<JobProgress> progress, CancellationToken ct)
     {
         var stopwatch = Stopwatch.StartNew();
 
         progress.Report(new JobProgress("Reading hero"));
-        var detail = catalog.Load(request.HeroId, ct);
+        var detail = loaded ?? catalog.Load(request.HeroId, ct);
         var hero = detail.Hero;
         var clips = ResolveClips(detail, request.Clips);
         var warnings = new List<string>(detail.Warnings);
@@ -268,31 +272,13 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
             Parser = ParserInfo.Description,
             Hero = new ManifestHero(hero.Id, hero.Name, hero.ModelPath!),
             Gltf = gltfFileName,
-            StartClip = ChooseStartClip(hero.Id, manifestClips),
+            StartClip = StartClip.Choose(clips, catalog.DefaultClipOverride(hero.Id))?.GltfName,
             Clips = manifestClips,
             Weapon = weapon,
             Meshes = meshes,
             Materials = materials,
             Warnings = [.. warnings.Distinct()],
         };
-    }
-
-    /// <summary>An idle clip, never the bind pose: the override, else the shortest-named full-pose Idle clip.</summary>
-    private string? ChooseStartClip(string heroId, List<ManifestClip> clips)
-    {
-        if (catalog.DefaultClipOverride(heroId) is { } forced)
-        {
-            var match = clips.FirstOrDefault(c => c.GltfName.Equals(forced, StringComparison.OrdinalIgnoreCase)
-                || ClipNames.LeafName(c.Path).Equals(forced, StringComparison.OrdinalIgnoreCase));
-            if (match is not null)
-            {
-                return match.GltfName;
-            }
-        }
-
-        return clips.Where(static c => c.Group == "Idle" && !c.Additive).OrderBy(static c => c.GltfName.Length).FirstOrDefault()?.GltfName
-            ?? clips.FirstOrDefault(static c => !c.Additive)?.GltfName
-            ?? clips.FirstOrDefault()?.GltfName;
     }
 
     /// <summary>Matches each requested name to exactly one graph clip, by full path, glTF name or leaf name.</summary>
