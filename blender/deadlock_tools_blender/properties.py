@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Data the add-on keeps in the .blend file, so a saved scene still knows its heroes and clips after reopening."""
+
+import bpy
+from bpy.props import (BoolProperty, CollectionProperty, FloatProperty, IntProperty, PointerProperty,
+                       StringProperty)
+from bpy.types import PropertyGroup
+
+from . import importer
+
+
+class DEADLOCK_TOOLS_PG_clip(PropertyGroup):
+    # name: the action name given at import (the list shows the action's current name)
+    action: PointerProperty(type=bpy.types.Action)
+    slot: StringProperty(description="Identifier of the action slot that animates the rig")
+    gltf_name: StringProperty()
+    path: StringProperty(description="Clip path in the game files")
+    group: StringProperty()
+    fps: FloatProperty()
+    frames: IntProperty()
+    additive: BoolProperty()
+
+
+class DEADLOCK_TOOLS_PG_weapon_part(PropertyGroup):
+    object: PointerProperty(type=bpy.types.Object)
+    material: StringProperty(description="Material of the weapon faces inside the mesh; empty for the whole mesh")
+    hidden_by_default: BoolProperty()
+
+
+class DEADLOCK_TOOLS_PG_text(PropertyGroup):
+    text: StringProperty()
+
+
+def _weapon_visible_changed(self, context):
+    importer.set_weapon_visible(self, self.weapon_visible)
+
+
+class DEADLOCK_TOOLS_PG_hero(PropertyGroup):
+    """On the hero's armature object."""
+    hero_id: StringProperty()
+    hero_name: StringProperty()
+    game_build: IntProperty()
+    tested_build: IntProperty()
+    app_version: StringProperty()
+    parser: StringProperty()
+    manifest_path: StringProperty(subtype="FILE_PATH")
+    collection: PointerProperty(type=bpy.types.Collection)
+    clips: CollectionProperty(type=DEADLOCK_TOOLS_PG_clip)
+    clip_index: IntProperty(name="Clip", default=0, min=0)
+    clip_filter: StringProperty(name="Search", description="Show clips whose name or path contains these words",
+                                options={"TEXTEDIT_UPDATE"})
+    weapon_parts: CollectionProperty(type=DEADLOCK_TOOLS_PG_weapon_part)
+    weapon_visible: BoolProperty(name="Show weapon", default=True, update=_weapon_visible_changed)
+    weapon_confidence: StringProperty()
+    weapon_explanation: StringProperty()
+    weapon_bones: StringProperty()
+    warnings: CollectionProperty(type=DEADLOCK_TOOLS_PG_text)
+
+
+def is_hero(obj):
+    return obj is not None and obj.type == "ARMATURE" and bool(obj.deadlock_tools.hero_id)
+
+
+def _poll_hero(self, obj):
+    return is_hero(obj)
+
+
+def active_hero(context):
+    """The hero of the active object (its rig or a mesh under it), else the scene's last imported hero."""
+    obj = context.active_object
+    while obj is not None:
+        if is_hero(obj):
+            return obj
+        obj = obj.parent
+    rig = context.scene.deadlock_tools.rig
+    if is_hero(rig) and context.scene.objects.get(rig.name) is rig:
+        return rig
+    return None
+
+
+class DEADLOCK_TOOLS_PG_scene(PropertyGroup):
+    rig: PointerProperty(type=bpy.types.Object, name="Hero", poll=_poll_hero,
+                         description="The hero the panel shows when the selection is not part of one")
+    # A package waiting for the frame-rate answer.
+    pending_manifest: StringProperty()
+    pending_message: StringProperty()
+
+
+CLASSES = (
+    DEADLOCK_TOOLS_PG_clip,
+    DEADLOCK_TOOLS_PG_weapon_part,
+    DEADLOCK_TOOLS_PG_text,
+    DEADLOCK_TOOLS_PG_hero,
+    DEADLOCK_TOOLS_PG_scene,
+)
+
+
+def register():
+    for cls in CLASSES:
+        bpy.utils.register_class(cls)
+    bpy.types.Object.deadlock_tools = PointerProperty(type=DEADLOCK_TOOLS_PG_hero)
+    bpy.types.Scene.deadlock_tools = PointerProperty(type=DEADLOCK_TOOLS_PG_scene)
+
+
+def unregister():
+    del bpy.types.Scene.deadlock_tools
+    del bpy.types.Object.deadlock_tools
+    for cls in reversed(CLASSES):
+        bpy.utils.unregister_class(cls)

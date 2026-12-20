@@ -1,0 +1,324 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Imports a package into the scene: one collection per hero, one readable action per clip, the start clip playing.
+
+Clips are matched to actions through the NLA tracks Blender's glTF importer makes: it names each track after its
+glTF animation, on every object the animation moves. That holds even when Blender numbers a second copy's actions
+(".001"), so importing the same hero twice never mixes the two up.
+"""
+
+import re
+import time
+
+import bpy
+
+from . import package as package_module
+
+WEAPON_GROUP = "DT weapon"
+WEAPON_MODIFIER = "DT hide weapon"
+FRAME_RATE_CHOICES = ("ask", "keep", "switch")
+
+
+class NeedsAnswer(Exception):
+    """The scene already has animation at another frame rate: the user must choose. Nothing was imported."""
+
+    def __init__(self, message, scene_fps, clip_fps):
+        super().__init__(message)
+        self.scene_fps = scene_fps
+        self.clip_fps = clip_fps
+
+
+class ImportFailed(Exception):
+    """The import stopped; whatever it had created was removed."""
+
+
+def effective_fps(scene):
+    return scene.render.fps / scene.render.fps_base
+
+
+def scene_has_animation(scene):
+    for obj in scene.objects:
+        for owner in (obj, obj.data, getattr(obj.data, "shape_keys", None)):
+            anim = getattr(owner, "animation_data", None) if owner is not None else None
+            if anim is not None and (anim.action is not None or len(anim.nla_tracks)):
+                return True
+    return False
+
+
+def _fps_pair(fps):
+    """Blender stores a rate as fps / fps_base; 29.97 is 30 / 1.001."""
+    whole = max(1, round(fps))
+    return whole, whole / fps
+
+
+def choose_frame_rate(scene, pkg, frame_rate):
+    """Set the scene's rate before import (the glTF importer turns seconds into frames at the scene's rate).
+    Returns a warning, or None. Raises NeedsAnswer when the user must decide."""
+    target = pkg.fps
+    if target is None or abs(effective_fps(scene) - target) < 1e-3:
+        return None
+    current = effective_fps(scene)
+    if scene_has_animation(scene):
+        if frame_rate == "ask":
+            raise NeedsAnswer(
+                f"The scene runs at {current:g} fps and already has animation; {pkg.hero_name}'s clips are "
+                f"{target:g} fps. Keep {current:g} fps (the clips are converted, their timing stays right) or "
+                f"switch to {target:g} fps (animation already in the scene will play faster or slower).",
+                current, target)
+        if frame_rate == "keep":
+            return f"The scene stays at {current:g} fps; the {target:g} fps clips were converted, so their timing is right."
+    scene.render.fps, scene.render.fps_base = _fps_pair(target)
+    if frame_rate == "switch" and scene_has_animation(scene):
+        return f"The scene was switched from {current:g} to {target:g} fps; animation already in it now plays at the new rate."
+    return None
+
+
+def _named(name, base):
+    """Blender numbers clashing names: base, base.001, base.002."""
+    return name == base or re.fullmatch(re.escape(base) + r"\.\d{3,}", name) is not None
+
+
+def _ensure_object_mode(context):
+    if context.mode == "OBJECT":
+        return
+    try:
+        bpy.ops.object.mode_set(mode="OBJECT")
+    except RuntimeError as e:
+        raise ImportFailed(f"Switch to Object Mode first ({e}).") from None
+
+
+def import_package(pkg, context=None, frame_rate="ask"):
+    """Import a checked package (package.load). Returns a summary dict. Raises NeedsAnswer or ImportFailed."""
+    if frame_rate not in FRAME_RATE_CHOICES:
+        raise ValueError(f"frame_rate must be one of {FRAME_RATE_CHOICES}")
+    context = context or bpy.context
+    started = time.monotonic()
+    scene = context.scene
+    _ensure_object_mode(context)
+    warnings = []
+    fps_warning = choose_frame_rate(scene, pkg, frame_rate)
+
+    old_objects = set(bpy.data.objects)
+    old_actions = set(bpy.data.actions)
+    old_collections = set(bpy.data.collections)
+    collection = bpy.data.collections.new(pkg.hero_name)
+    scene.collection.children.link(collection)
+    try:
+        result = bpy.ops.import_scene.gltf(
+            filepath=pkg.gltf_path, disable_bone_shape=True, bone_heuristic="BLENDER",
+            guess_original_bind_pose=True, import_pack_images=False, import_scene_as_collection=False,
+            import_select_created_objects=False)
+        if "FINISHED" not in result:
+            raise ImportFailed(f"Blender's glTF importer returned {sorted(result)} for {pkg.gltf_path}.")
+        objects = [o for o in bpy.data.objects if o not in old_objects]
+        actions = [a for a in bpy.data.actions if a not in old_actions]
+        rig = _tidy(collection, objects, warnings)
+        clips = _map_clips(pkg, objects, actions, warnings)
+        _store(pkg, rig, collection, clips, objects, warnings + ([fps_warning] if fps_warning else []))
+    except Exception as e:
+        _undo(collection, old_objects, old_actions, old_collections)
+        if isinstance(e, ImportFailed):
+            raise
+        raise ImportFailed(f"Importing {pkg.hero_name} failed: {e}") from e
+
+    hero = rig.deadlock_tools
+    start = next((c for c in hero.clips if c.gltf_name == pkg.start_clip), None)
+    if start is not None:
+        play(scene, rig, start)
+    scene.deadlock_tools.rig = rig
+    for obj in context.view_layer.objects:
+        obj.select_set(False)
+    if rig.name in context.view_layer.objects:
+        rig.select_set(True)
+        context.view_layer.objects.active = rig
+
+    return {
+        "status": "imported",
+        "hero": pkg.hero_name,
+        "collection": collection.name,
+        "rig": rig.name,
+        "objects": len(collection.objects),
+        "actions": len(hero.clips),
+        "start_action": start.action.name if start is not None else None,
+        "frame_range": [scene.frame_start, scene.frame_end],
+        "fps": round(effective_fps(scene), 3),
+        "warnings": [w.text for w in hero.warnings],
+        "seconds": round(time.monotonic() - started, 2),
+    }
+
+
+def _tidy(collection, objects, warnings):
+    """All new objects into the hero's collection; returns the rig."""
+    for obj in objects:
+        for c in list(obj.users_collection):
+            c.objects.unlink(obj)
+        collection.objects.link(obj)
+    rigs = [o for o in objects if o.type == "ARMATURE"]
+    if not rigs:
+        raise ImportFailed("The package has no armature, so the hero would not be rigged.")
+    rigs.sort(key=lambda o: len(o.data.bones), reverse=True)
+    if len(rigs) > 1:
+        warnings.append(f"{len(rigs)} armatures; {rigs[0].name} ({len(rigs[0].data.bones)} bones) is the hero's.")
+    return rigs[0]
+
+
+def _map_clips(pkg, objects, actions, warnings):
+    """gltf_name -> (action, slot identifier), read from the importer's NLA tracks, which are then removed."""
+    found = {}
+    new_actions = set(actions)
+    for obj in objects:
+        for owner in (obj, getattr(obj.data, "shape_keys", None)):
+            anim = getattr(owner, "animation_data", None) if owner is not None else None
+            if anim is None:
+                continue
+            for track in list(anim.nla_tracks):
+                strip = track.strips[0] if len(track.strips) else None
+                if strip is not None and strip.action in new_actions and owner is obj and obj.type == "ARMATURE":
+                    found.setdefault(track.name, (strip.action, strip.action_slot.identifier if strip.action_slot else ""))
+                anim.nla_tracks.remove(track)  # no stacked clips
+            anim.action = None
+
+    missing = [c.gltf_name for c in pkg.clips if c.gltf_name not in found]
+    if missing:
+        shown = ", ".join(missing[:5]) + (f" and {len(missing) - 5} more" if len(missing) > 5 else "")
+        raise ImportFailed(f"{len(missing)} of {len(pkg.clips)} clips did not arrive as actions: {shown}.")
+    expected = {c.gltf_name for c in pkg.clips}
+    extra = sorted(set(found) - expected)
+    if extra:
+        warnings.append(f"{len(extra)} animations in the glTF are not in the manifest: {', '.join(extra[:5])}.")
+    return found
+
+
+def _store(pkg, rig, collection, clips, objects, warnings):
+    hero = rig.deadlock_tools
+    hero.hero_id = pkg.hero_id
+    hero.hero_name = pkg.hero_name
+    hero.game_build = pkg.game_build
+    hero.tested_build = pkg.tested_build or 0
+    hero.app_version = pkg.app_version
+    hero.parser = pkg.parser or ""
+    hero.manifest_path = pkg.manifest_path
+    hero.collection = collection
+
+    for clip in pkg.clips:
+        action, slot = clips[clip.gltf_name]
+        action.name = clip.action_name
+        action.use_fake_user = True  # survives save, even while no object uses it
+        action["deadlock_tools_clip"] = clip.path
+        action["deadlock_tools_hero"] = pkg.hero_id
+        item = hero.clips.add()
+        item.name = clip.action_name
+        item.action = action
+        item.slot = slot
+        item.gltf_name = clip.gltf_name
+        item.path = clip.path
+        item.group = clip.group
+        item.fps = clip.fps
+        item.frames = clip.frames
+        item.additive = clip.additive
+
+    meshes = [o for o in objects if o.type == "MESH" and o.data is not None]
+
+    def by_mesh(name):
+        return [o for o in meshes if _named(o.data.name, name)]
+
+    hidden = set()
+    for mesh in pkg.meshes:
+        if not mesh.visible_by_default:
+            for obj in by_mesh(mesh.gltf_name):
+                obj.hide_viewport = obj.hide_render = True
+                hidden.add(obj)
+
+    weapon = pkg.weapon
+    hero.weapon_confidence = weapon.confidence or ""
+    hero.weapon_explanation = weapon.explanation or ""
+    hero.weapon_bones = ", ".join(weapon.bones)
+    missing_bones = [b for b in weapon.bones if b not in rig.data.bones]
+    if missing_bones:
+        warnings.append(f"Weapon bones not in the rig: {', '.join(missing_bones)}.")
+    for part in weapon.parts:
+        targets = by_mesh(part.mesh)
+        if not targets:
+            warnings.append(f"The weapon mesh {part.mesh} was not imported.")
+        for obj in targets:
+            entry = hero.weapon_parts.add()
+            entry.object = obj
+            entry.hidden_by_default = obj in hidden
+            if part.material is not None:
+                if not _add_section(obj, part.material):
+                    warnings.append(f"The weapon material {part.material} is not on {obj.name}.")
+                    hero.weapon_parts.remove(len(hero.weapon_parts) - 1)
+                    continue
+                entry.material = part.material
+
+    for text in list(pkg.warnings) + warnings:
+        hero.warnings.add().text = text
+
+
+def _add_section(obj, material):
+    """A weapon section inside a bigger mesh: a vertex group of its faces, hidden by an inverted Mask modifier."""
+    slots = [i for i, s in enumerate(obj.material_slots) if s.material and _named(s.material.name, material)]
+    if not slots:
+        return False
+    indices = sorted({v for p in obj.data.polygons if p.material_index in slots for v in p.vertices})
+    group = obj.vertex_groups.get(WEAPON_GROUP) or obj.vertex_groups.new(name=WEAPON_GROUP)
+    group.add(indices, 1.0, "REPLACE")
+    modifier = obj.modifiers.get(WEAPON_MODIFIER)
+    if modifier is None:
+        modifier = obj.modifiers.new(WEAPON_MODIFIER, "MASK")
+        modifier.mode = "VERTEX_GROUP"
+        modifier.vertex_group = WEAPON_GROUP
+        modifier.invert_vertex_group = True
+    modifier.show_viewport = modifier.show_render = False
+    return True
+
+
+def set_weapon_visible(hero, visible):
+    for part in hero.weapon_parts:
+        obj = part.object
+        if obj is None:
+            continue
+        if part.material:
+            modifier = obj.modifiers.get(WEAPON_MODIFIER)
+            if modifier is not None:
+                modifier.show_viewport = modifier.show_render = not visible
+        else:
+            # Showing the weapon never reveals a mesh the game hides by default; the Meshes panel can.
+            obj.hide_viewport = obj.hide_render = not visible or part.hidden_by_default
+
+
+def play(scene, rig, item):
+    """Assign the clip's action and its slot (without the slot nothing moves) and fit the scene's frame range."""
+    action = item.action
+    if action is None:
+        return False
+    anim = rig.animation_data or rig.animation_data_create()
+    anim.action = action
+    slot = next((s for s in action.slots if s.identifier == item.slot), None)
+    if slot is None and len(action.slots) == 1:
+        slot = action.slots[0]
+    if slot is not None and anim.action_slot != slot:
+        anim.action_slot = slot
+    start, end = action.frame_range
+    scene.frame_start, scene.frame_end = int(start), max(int(start), int(round(end)))
+    scene.frame_set(int(start))
+    rig.deadlock_tools.clip_index = list(rig.deadlock_tools.clips).index(item)
+    return True
+
+
+def _undo(collection, old_objects, old_actions, old_collections):
+    """Remove what a failed import created, so nothing half-imported stays in the file."""
+    for obj in [o for o in bpy.data.objects if o not in old_objects]:
+        data = obj.data
+        bpy.data.objects.remove(obj, do_unlink=True)
+        if isinstance(data, bpy.types.Mesh) and data.users == 0:
+            bpy.data.meshes.remove(data)
+        elif isinstance(data, bpy.types.Armature) and data.users == 0:
+            bpy.data.armatures.remove(data)
+    for action in [a for a in bpy.data.actions if a not in old_actions]:
+        bpy.data.actions.remove(action)
+    for c in [c for c in bpy.data.collections if c not in old_collections]:
+        bpy.data.collections.remove(c)
+
+
+def load_and_import(manifest_path, context=None, frame_rate="ask"):
+    return import_package(package_module.load(manifest_path), context, frame_rate)

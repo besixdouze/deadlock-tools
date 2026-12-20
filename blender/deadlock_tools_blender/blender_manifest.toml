@@ -1,0 +1,22 @@
+schema_version = "1.0.0"
+
+# id and name must match DtAddonId and DtProductName in Directory.Build.props (BrandingTests checks this).
+id = "deadlock_tools"
+version = "0.1.0"
+name = "Deadlock Tools"
+tagline = "Import Deadlock heroes. Unofficial, not affiliated with Valve"
+maintainer = "Deadlock Tools contributors"
+type = "add-on"
+tags = ["Import-Export", "Animation"]
+
+blender_version_min = "5.2.0"
+
+license = ["SPDX:GPL-3.0-or-later"]
+copyright = ["2026 Deadlock Tools contributors"]
+
+[permissions]
+files = "Read export packages and write the connection file"
+network = "Listen on 127.0.0.1 for packages sent by the app"
+
+[build]
+paths_exclude_pattern = ["__pycache__/", "*.pyc"]
