@@ -58,12 +58,13 @@ try
 {
     var locator = new SteamGameLocator();
     install = ResolveInstall(locator, options);
-    var overrides = LoadOverrides(logger);
+    var overridesChoice = LoadOverrides(options, logger);
+    var overrides = overridesChoice.File;
 
     switch (options.Command)
     {
         case "detect":
-            return Commands.Detect(install, overrides);
+            return Commands.Detect(install, overridesChoice, options.Value("--db") ?? IndexStore.DefaultPath, options.Verbose);
 
         case "heroes":
         {
@@ -120,7 +121,14 @@ try
                 KeepEveryFrame: options.Has("--keep-every-frame"),
                 Overwrite: options.Has("--overwrite"));
 
-            return Commands.Export(exporter, request, options.Verbose);
+            var code = Commands.Export(exporter, request, options.Verbose);
+            using (var store = IndexStore.Open(options.Value("--db") ?? IndexStore.DefaultPath))
+            {
+                store.Set("last_export_utc", DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+                store.Set("last_export_hero", catalog.Find(hero).Name);
+            }
+
+            return code;
         }
 
         default:
@@ -195,24 +203,23 @@ static GameInstall ResolveInstall(SteamGameLocator locator, CliArgs options)
             $"Steam does not list Deadlock (app {SteamInf.AppId}) in any library. Pass --game <folder>.");
 }
 
-static OverridesFile? LoadOverrides(ILogger logger)
+static OverridesChoice LoadOverrides(CliArgs options, ILogger logger)
 {
-    var path = OverridesFile.BundledPath;
-    if (!File.Exists(path))
+    using var http = new HttpClient();
+    http.DefaultRequestHeaders.UserAgent.ParseAdd($"{Branding.ExeName}/{Branding.AppVersion}");
+    var provider = new OverridesProvider(http, OverridesProvider.ConfiguredUrl, Branding.DataFolder, OverridesFile.BundledPath);
+    var choice = provider.LoadAsync(!options.Has("--offline"), CancellationToken.None).GetAwaiter().GetResult();
+    foreach (var note in choice.Notes)
     {
-        logger.LogWarning("No overrides.json next to the executable; the tested build is unknown.");
-        return null;
+        logger.LogDebug("{Note}", note);
     }
 
-    try
+    if (choice.File is null)
     {
-        return OverridesFile.Load(path);
+        logger.LogWarning("No valid overrides.json; the tested build is unknown.");
     }
-    catch (Exception e) when (e is InvalidDataException or System.Text.Json.JsonException)
-    {
-        logger.LogWarning("Ignoring {Path}: {Message}", path, e.Message);
-        return null;
-    }
+
+    return choice;
 }
 
 internal static class ExitCodes
@@ -227,8 +234,9 @@ internal sealed class UsageException(string message) : Exception(message);
 
 internal static class Commands
 {
-    public static int Detect(GameInstall install, OverridesFile? overrides)
+    public static int Detect(GameInstall install, OverridesChoice overridesChoice, string indexPath, bool verbose)
     {
+        var overrides = overridesChoice.File;
         Console.WriteLine($"{Branding.ProductName} {Branding.AppVersion} ({Branding.Disclaimer})");
         Console.WriteLine($"Install:       {install.InstallFolder}");
         Console.WriteLine($"Steam library: {install.SteamLibrary ?? "(given by hand)"}");
@@ -236,12 +244,31 @@ internal static class Commands
         Console.WriteLine($"Game build:    {install.Build} ({install.VersionDate ?? "no date"})");
         Console.WriteLine($"Parser:        {ParserInfo.Description}");
         Console.WriteLine(overrides is null
-            ? "Tested build:  unknown (no overrides.json)"
+            ? "Tested build:  unknown (no valid overrides.json)"
             : $"Tested build:  {overrides.LastTestedBuild}. {Compatibility.Describe(install.Build, overrides.LastTestedBuild)}");
+        Console.WriteLine($"Overrides:     {overridesChoice.Notes[^1]}");
+        foreach (var note in verbose ? overridesChoice.Notes.SkipLast(1) : [])
+        {
+            Console.WriteLine($"               {note}");
+        }
+
+        if (File.Exists(indexPath))
+        {
+            using var store = IndexStore.Open(indexPath);
+            Console.WriteLine($"Last scan:     {Stamp(store.Get("last_scan_utc"))} (build {store.Build?.ToString(CultureInfo.InvariantCulture) ?? "?"}){(store.Build is { } b && b != install.Build ? " - the game changed since; run index" : "")}");
+            Console.WriteLine($"Last export:   {Stamp(store.Get("last_export_utc"))}{(store.Get("last_export_hero") is { } hero ? $", {hero}" : "")}");
+        }
+        else
+        {
+            Console.WriteLine("Last scan:     never (run index)");
+        }
 
         return overrides is not null && Compatibility.Compare(install.Build, overrides.LastTestedBuild) == BuildStatus.Tested
             ? ExitCodes.Ok
             : ExitCodes.Warnings;
+
+        static string Stamp(string? utc) =>
+            DateTime.TryParse(utc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var t) ? t.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : "never";
     }
 
     public static int Heroes(HeroCatalog catalog, bool all)

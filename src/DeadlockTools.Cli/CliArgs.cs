@@ -36,6 +36,7 @@ internal sealed class CliArgs
           --game <folder>             Use this Deadlock folder instead of asking Steam.
                                       DEADLOCK_TOOLS_GAME_DIR does the same.
           --db <file>                 Index database (default: %LOCALAPPDATA%\{Core.Branding.DataFolderName}\index.db).
+          --offline                   Do not look for newer overrides.json online.
           --verbose, -v               More output, and the full error report on failure.
           --report                    Print the full error report on failure.
 

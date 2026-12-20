@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://deadlock.tools/schemas/overrides.schema.json",
+  "title": "Data corrections",
+  "description": "data/overrides.json: corrections that ship without an app release. Data only, never code or paths outside the game. The app also checks these rules in OverridesFile.Validate and rejects a file that breaks them.",
+  "type": "object",
+  "required": ["schema", "last_tested_build", "heroes"],
+  "properties": {
+    "schema": { "const": 1 },
+    "revision": { "type": "integer", "minimum": 0, "description": "Raise on every published change. The app keeps the highest valid revision it has seen." },
+    "last_tested_build": { "type": "integer", "minimum": 1, "description": "The Deadlock compatibility version: the game build this data was tested against." },
+    "heroes": {
+      "type": "object",
+      "propertyNames": { "pattern": "^hero_[a-z0-9_]+$" },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "display_name": { "type": ["string", "null"], "minLength": 1, "maxLength": 64 },
+          "hidden": { "type": "boolean", "description": "Leave the hero out of lists." },
+          "weapon_meshes": {
+            "type": ["array", "null"],
+            "description": "Weapon parts as mesh or mesh:material. null: detect. []: the hero has no weapon mesh.",
+            "items": { "type": "string", "pattern": "^[A-Za-z0-9_.\\- ]{1,128}(:[A-Za-z0-9_.\\- ]{1,128})?$" }
+          },
+          "default_clip": { "type": ["string", "null"], "pattern": "^[A-Za-z0-9_./+\\-]{1,260}$", "description": "Clip name or game path to play first; never '..' or an absolute path." },
+          "notes": { "type": "string", "maxLength": 2000 }
+        }
+      }
+    }
+  }
+}

@@ -78,6 +78,11 @@ public static partial class WeaponDetector
         var weaponBones = FindWeaponBones(bones, attachments ?? [], sources);
         var scores = meshes.SelectMany(m => m.Sections.Select(s => Score(m, s, bones, weaponBones))).ToList();
 
+        if (overrideParts is { Count: 0 })
+        {
+            return new WeaponResult([], [], WeaponConfidence.Override, scores, sources, "overrides.json says this hero has no weapon mesh.");
+        }
+
         if (overrideParts is { Count: > 0 })
         {
             var parts = overrideParts.Select(WeaponPart.Parse).ToList();

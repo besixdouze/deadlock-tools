@@ -10,6 +10,8 @@
     <DtDataFolderName>DeadlockTools</DtDataFolderName>
     <DtAddonId>deadlock_tools</DtAddonId>
     <DtDisclaimer>Unofficial, not affiliated with Valve.</DtDisclaimer>
+    <!-- Where the app downloads newer overrides.json (https raw URL in the GitHub repository). Empty: bundled copy only. -->
+    <DtOverridesUrl></DtOverridesUrl>
     <Version>0.1.0</Version>
   </PropertyGroup>
 
@@ -35,5 +37,6 @@
     <AssemblyMetadata Include="DtDataFolderName" Value="$(DtDataFolderName)" />
     <AssemblyMetadata Include="DtAddonId" Value="$(DtAddonId)" />
     <AssemblyMetadata Include="DtDisclaimer" Value="$(DtDisclaimer)" />
+    <AssemblyMetadata Include="DtOverridesUrl" Value="$(DtOverridesUrl)" />
   </ItemGroup>
 </Project>

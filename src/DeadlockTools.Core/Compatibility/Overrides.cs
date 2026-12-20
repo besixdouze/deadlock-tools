@@ -1,17 +1,25 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace DeadlockTools.Core.Compatibility;
 
 /// <summary>
 /// data/overrides.json: corrections that ship without an app release, and the game build this data was tested
-/// against. Data only, never code or paths outside the game.
+/// against. Data only, never code or paths outside the game; <see cref="Validate"/> enforces that.
+/// Schema: schemas/overrides.schema.json.
 /// </summary>
-public sealed record OverridesFile
+public sealed partial record OverridesFile
 {
     public const int CurrentSchema = 1;
 
+    /// <summary>Largest file the app accepts, downloaded or not.</summary>
+    public const int MaxBytes = 256 * 1024;
+
     [JsonPropertyName("schema")] public int Schema { get; init; } = CurrentSchema;
+
+    /// <summary>Raised on every published change. The app keeps the highest valid revision it has seen.</summary>
+    [JsonPropertyName("revision")] public int Revision { get; init; }
 
     /// <summary>The Deadlock compatibility version: the game build the app and this data were tested against.</summary>
     [JsonPropertyName("last_tested_build")] public int LastTestedBuild { get; init; }
@@ -20,30 +28,124 @@ public sealed record OverridesFile
 
     public HeroOverride? For(string heroId) => Heroes.GetValueOrDefault(heroId);
 
+    /// <summary>Parses and validates. Throws <see cref="InvalidDataException"/> with every problem found.</summary>
     public static OverridesFile Parse(string json)
     {
-        var file = JsonSerializer.Deserialize<OverridesFile>(json)
-            ?? throw new InvalidDataException("overrides.json is empty.");
-
-        if (file.Schema != CurrentSchema)
+        if (json.Length > MaxBytes)
         {
-            throw new InvalidDataException($"overrides.json has schema {file.Schema}; this version reads schema {CurrentSchema}.");
+            throw new InvalidDataException($"overrides.json is larger than {MaxBytes / 1024} KB.");
         }
 
-        return file;
+        OverridesFile? file;
+        try
+        {
+            file = JsonSerializer.Deserialize<OverridesFile>(json);
+        }
+        catch (JsonException e)
+        {
+            throw new InvalidDataException($"overrides.json is not valid JSON: {e.Message}", e);
+        }
+
+        if (file is null)
+        {
+            throw new InvalidDataException("overrides.json is empty.");
+        }
+
+        var problems = file.Validate();
+        return problems.Count == 0 ? file : throw new InvalidDataException("overrides.json is not valid: " + string.Join(" ", problems));
     }
 
     public static OverridesFile Load(string path) => Parse(File.ReadAllText(path));
 
     /// <summary>The copy bundled next to the executable, in data/overrides.json.</summary>
     public static string BundledPath => Path.Combine(AppContext.BaseDirectory, "data", "overrides.json");
+
+    public string ToJson() => JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
+
+    /// <summary>Every rule the file breaks; empty when it is usable.</summary>
+    public List<string> Validate()
+    {
+        var problems = new List<string>();
+        if (Schema != CurrentSchema)
+        {
+            problems.Add($"It has schema {Schema}; this version reads schema {CurrentSchema}.");
+        }
+
+        if (LastTestedBuild <= 0)
+        {
+            problems.Add("last_tested_build must be a game build number.");
+        }
+
+        if (Revision < 0)
+        {
+            problems.Add("revision must not be negative.");
+        }
+
+        foreach (var (id, hero) in Heroes)
+        {
+            if (!HeroId().IsMatch(id))
+            {
+                problems.Add($"\"{id}\" is not a hero record ID like hero_haze.");
+            }
+
+            if (hero is null)
+            {
+                problems.Add($"{id} is null.");
+                continue;
+            }
+
+            if (hero.DisplayName is { } name && (name.Length is 0 or > 64 || name.Any(char.IsControl)))
+            {
+                problems.Add($"{id}.display_name must be 1 to 64 printable characters.");
+            }
+
+            foreach (var part in hero.WeaponMeshes ?? [])
+            {
+                if (!WeaponPartText().IsMatch(part ?? ""))
+                {
+                    problems.Add($"{id}.weapon_meshes has \"{part}\"; use a mesh name or mesh:material.");
+                }
+            }
+
+            if (hero.DefaultClip is { } clip && !IsGamePathOrName(clip))
+            {
+                problems.Add($"{id}.default_clip \"{clip}\" must be a clip name or a path inside the game files.");
+            }
+
+            if (hero.Notes.Length > 2000 || hero.Notes.Any(static c => char.IsControl(c) && c is not '\n' and not '\r' and not '\t'))
+            {
+                problems.Add($"{id}.notes must be under 2000 printable characters.");
+            }
+        }
+
+        return problems;
+    }
+
+    /// <summary>A relative game path or name: lower-case path characters, no "..", no drive, no leading slash.</summary>
+    public static bool IsGamePathOrName(string text) =>
+        GamePath().IsMatch(text) && !text.Contains("..", StringComparison.Ordinal) && !text.StartsWith('/');
+
+    [GeneratedRegex("^hero_[a-z0-9_]+$")]
+    private static partial Regex HeroId();
+
+    [GeneratedRegex(@"^[A-Za-z0-9_.\- ]{1,128}(:[A-Za-z0-9_.\- ]{1,128})?$")]
+    private static partial Regex WeaponPartText();
+
+    [GeneratedRegex(@"^[A-Za-z0-9_./+\-]{1,260}$")]
+    private static partial Regex GamePath();
 }
 
 public sealed record HeroOverride
 {
     [JsonPropertyName("display_name")] public string? DisplayName { get; init; }
     [JsonPropertyName("hidden")] public bool Hidden { get; init; }
+
+    /// <summary>
+    /// Weapon parts as <c>mesh</c> or <c>mesh:material</c>. Null: detect. Empty: the hero has no weapon mesh
+    /// (confirmed by hand), so detection stops warning about it.
+    /// </summary>
     [JsonPropertyName("weapon_meshes")] public List<string>? WeaponMeshes { get; init; }
+
     [JsonPropertyName("default_clip")] public string? DefaultClip { get; init; }
     [JsonPropertyName("notes")] public string Notes { get; init; } = "";
 }
