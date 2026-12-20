@@ -5,6 +5,15 @@
              xmlns:views="using:DeadlockTools.App.Views"
              x:Class="DeadlockTools.App.Views.HeroView"
              x:DataType="vm:HeroViewModel">
+  <Panel>
+    <!-- The hero's background art from the game, anchored right as on the game's hero screen, fading into the page -->
+    <Border IsHitTestVisible="False" Opacity="{StaticResource HeroArtOpacity}">
+      <Border.Background>
+        <ImageBrush Source="{Binding BackgroundArt}" Stretch="UniformToFill" AlignmentX="Right" AlignmentY="Top" />
+      </Border.Background>
+    </Border>
+    <Border IsHitTestVisible="False" Background="{StaticResource HeroArtFadeBrush}" />
+
   <DockPanel>
     <!-- Header -->
     <Border DockPanel.Dock="Top" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="16,12">
@@ -16,10 +25,7 @@
             <TextBlock Text="Characters" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" Margin="16,0,0,0">
-          <TextBlock Classes="hero" Text="{Binding Name}" VerticalAlignment="Center" />
-          <TextBlock Classes="secondary mono" Text="{Binding Subtitle}" VerticalAlignment="Center" Margin="0,6,0,0" />
-        </StackPanel>
+        <TextBlock Grid.Column="1" Classes="muted mono" Text="{Binding Subtitle}" VerticalAlignment="Center" Margin="16,0,0,0" />
         <Button Grid.Column="3" Classes="quiet" Content="Copy report" Command="{Binding CopyReportCommand}"
                 ToolTip.Tip="Copies the app, parser and game versions with this hero's facts and warnings, for a bug report" />
       </Grid>
@@ -27,7 +33,8 @@
 
     <Grid ColumnDefinitions="Auto,*,Auto">
       <!-- Clips -->
-      <Border Width="{StaticResource ClipPanelWidth}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
+      <Border Width="{StaticResource ClipPanelWidth}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0"
+              Background="{StaticResource PanelVeilBrush}">
         <DockPanel Margin="12,12,0,0" IsEnabled="{Binding HasDetail}">
           <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,12,8">
             <TextBox x:Name="ClipSearchBox" PlaceholderText="Search clips (Ctrl+F)" Text="{Binding ClipSearch}" AutomationProperties.Name="Search clips">
@@ -86,8 +93,18 @@
         </DockPanel>
       </Border>
 
-      <!-- Viewport -->
-      <DockPanel Grid.Column="1">
+      <!-- Centre: the hand-lettered name over the art, then the viewport in its frame, in front of the name's foot -->
+      <Grid Grid.Column="1" RowDefinitions="Auto,*">
+        <Panel Height="{StaticResource HeroNameBandHeight}" Margin="24,8,24,0">
+          <Path Data="{Binding NameGeometry}" Fill="{StaticResource TextBrush}" Stretch="Uniform" IsVisible="{Binding !ShowTextName}"
+                MaxHeight="{StaticResource HeroNameMaxHeight}" HorizontalAlignment="Left" VerticalAlignment="Center"
+                AutomationProperties.Name="{Binding Name}" />
+          <TextBlock Classes="hero" Text="{Binding Name}" IsVisible="{Binding ShowTextName}" VerticalAlignment="Center" />
+        </Panel>
+        <Border Grid.Row="1" Margin="{StaticResource ViewportFrameMargin}" BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="{StaticResource BorderThickness}" CornerRadius="{StaticResource Radius}"
+                Background="{StaticResource BackgroundBrush}" ClipToBounds="True">
+      <DockPanel>
         <!-- Toolbar -->
         <Border DockPanel.Dock="Top" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="12,8">
           <StackPanel Orientation="Horizontal" Spacing="6" IsEnabled="{Binding !Loading}">
@@ -170,9 +187,12 @@
                      Margin="12,8" IsHitTestVisible="False" IsVisible="{Binding !Loading}" />
         </Panel>
       </DockPanel>
+        </Border>
+      </Grid>
 
       <!-- Facts and export -->
-      <Border Grid.Column="2" Width="{StaticResource DetailPanelWidth}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0">
+      <Border Grid.Column="2" Width="{StaticResource DetailPanelWidth}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0"
+              Background="{StaticResource PanelVeilBrush}">
         <DockPanel>
           <!-- Export -->
           <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16">
@@ -248,4 +268,5 @@
       </Border>
     </Grid>
   </DockPanel>
+  </Panel>
 </UserControl>

@@ -176,7 +176,11 @@ public sealed partial class HeroCardViewModel(HeroSummary hero, AppServices serv
     private Bitmap? portrait;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowFallback))]
     private string? portraitProblem;
+
+    /// <summary>The plain card with the name in the block font: the art is missing or unreadable.</summary>
+    public bool ShowFallback => PortraitProblem is not null;
 
     public bool HasPortrait => Portrait is not null;
 

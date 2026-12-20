@@ -85,16 +85,7 @@
               <DataTemplate DataType="vm:HeroCardViewModel">
                 <views:HeroCard Classes="card" AutomationProperties.Name="{Binding Name}"
                                 Command="{Binding $parent[views:HomeView].((vm:HomeViewModel)DataContext).OpenHeroCommand}" CommandParameter="{Binding}">
-                  <StackPanel Width="96" Spacing="6">
-                    <Border Height="130" CornerRadius="{StaticResource Radius}" ClipToBounds="True" Background="{StaticResource RaisedBrush}">
-                      <Panel>
-                        <Image Source="{Binding Portrait}" Stretch="UniformToFill" />
-                        <TextBlock Classes="secondary" Text="{Binding PortraitProblem}" TextWrapping="Wrap" TextAlignment="Center"
-                                   VerticalAlignment="Center" Margin="6" />
-                      </Panel>
-                    </Border>
-                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="2,0" />
-                  </StackPanel>
+                  <views:HeroPortrait Width="{StaticResource SmallCardWidth}" Height="{StaticResource SmallCardHeight}" />
                 </views:HeroCard>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

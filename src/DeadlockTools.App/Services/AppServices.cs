@@ -36,6 +36,7 @@ public sealed class AppServices : IDisposable
         Game = new GameService(Loggers, Images);
         Blender = new BlenderService(Loggers);
         Exports = new ExportQueue(Game, Blender, Loggers);
+        Fonts = new GameFonts(Loggers.CreateLogger("fonts"));
     }
 
     /// <summary>
@@ -67,6 +68,9 @@ public sealed class AppServices : IDisposable
     public ImageCache Images { get; }
 
     public GameService Game { get; }
+
+    /// <summary>Deadlock's own interface fonts, read from the install once it is known.</summary>
+    public GameFonts Fonts { get; }
 
     public BlenderService Blender { get; }
 

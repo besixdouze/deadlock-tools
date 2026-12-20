@@ -15,15 +15,15 @@
       <FluentTheme.Palettes>
         <!-- Fluent's own controls (scroll bars, sliders, menus) in the same tokens -->
         <ColorPaletteResources x:Key="Dark"
-                               Accent="#C9A45C"
-                               RegionColor="#12110F"
-                               ErrorText="#C4553F"
-                               AltHigh="#12110F" AltLow="#12110F" AltMedium="#12110F" AltMediumHigh="#12110F" AltMediumLow="#12110F"
-                               BaseHigh="#EDE6DA" BaseLow="#2B2824" BaseMedium="#9C9488" BaseMediumHigh="#C4BCB0" BaseMediumLow="#5E5850"
-                               ChromeAltLow="#C4BCB0" ChromeBlackHigh="#000000" ChromeBlackLow="#C4BCB0" ChromeBlackMedium="#12110F" ChromeBlackMediumLow="#12110F"
-                               ChromeDisabledHigh="#2B2824" ChromeDisabledLow="#9C9488"
-                               ChromeGray="#5E5850" ChromeHigh="#5E5850" ChromeLow="#1A1816" ChromeMedium="#221F1C" ChromeMediumLow="#1A1816" ChromeWhite="#EDE6DA"
-                               ListLow="#221F1C" ListMedium="#2B2824" />
+                               Accent="#EAD8B4"
+                               RegionColor="#0A0B0B"
+                               ErrorText="#FF5656"
+                               AltHigh="#0A0B0B" AltLow="#0A0B0B" AltMedium="#0A0B0B" AltMediumHigh="#0A0B0B" AltMediumLow="#0A0B0B"
+                               BaseHigh="#FFEFD7" BaseLow="#2A3131" BaseMedium="#969087" BaseMediumHigh="#CBBCA6" BaseMediumLow="#485758"
+                               ChromeAltLow="#CBBCA6" ChromeBlackHigh="#000000" ChromeBlackLow="#CBBCA6" ChromeBlackMedium="#0A0B0B" ChromeBlackMediumLow="#0A0B0B"
+                               ChromeDisabledHigh="#2A3131" ChromeDisabledLow="#969087"
+                               ChromeGray="#485758" ChromeHigh="#485758" ChromeLow="#131515" ChromeMedium="#1B1E1E" ChromeMediumLow="#131515" ChromeWhite="#FFEFD7"
+                               ListLow="#1B1E1E" ListMedium="#2A3131" />
       </FluentTheme.Palettes>
     </FluentTheme>
     <StyleInclude Source="avares://deadlock-tools-app/Theme/Styles.axaml" />

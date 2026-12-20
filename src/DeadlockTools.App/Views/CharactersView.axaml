@@ -60,10 +60,10 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="vm:HeroRowViewModel">
-            <ItemsControl ItemsSource="{Binding Cards}" Margin="0,0,0,16">
+            <ItemsControl ItemsSource="{Binding Cards}" Margin="{StaticResource CardRowMargin}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
-                  <StackPanel Orientation="Horizontal" Spacing="16" />
+                  <StackPanel Orientation="Horizontal" Spacing="{StaticResource CardSpacing}" />
                 </ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
@@ -71,21 +71,7 @@
                   <views:HeroCard Classes="card" Command="{Binding $parent[views:CharactersView].((vm:CharactersViewModel)DataContext).OpenCommand}"
                                   CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}"
                                   ToolTip.Tip="{Binding Hero.Id}">
-                    <StackPanel Width="{StaticResource CardWidth}" Spacing="8">
-                      <Border Height="{StaticResource CardImageHeight}" CornerRadius="{StaticResource Radius}" ClipToBounds="True"
-                              Background="{StaticResource RaisedBrush}">
-                        <Panel>
-                          <Image Source="{Binding Portrait}" Stretch="UniformToFill" />
-                          <TextBlock Classes="secondary" Text="{Binding PortraitProblem}" TextWrapping="Wrap" TextAlignment="Center"
-                                     VerticalAlignment="Center" Margin="8" />
-                          <Border Classes="badge warning" IsVisible="{Binding !IsReleased}" Margin="6"
-                                  HorizontalAlignment="Left" VerticalAlignment="Top">
-                            <TextBlock Text="{Binding StateText}" />
-                          </Border>
-                        </Panel>
-                      </Border>
-                      <TextBlock Classes="title" Text="{Binding Name}" TextTrimming="CharacterEllipsis" Margin="2,0" />
-                    </StackPanel>
+                    <views:HeroPortrait Width="{StaticResource CardWidth}" Height="{StaticResource CardImageHeight}" />
                   </views:HeroCard>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>

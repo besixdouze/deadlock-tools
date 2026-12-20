@@ -5,14 +5,21 @@
   <Style Selector="Window">
     <Setter Property="Background" Value="{StaticResource BackgroundBrush}" />
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-    <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+    <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
     <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
   </Style>
 
   <!-- Text roles -->
+  <!-- Block (VALVE Pulp, one bold cut): page titles, hero names, big numbers -->
   <Style Selector="TextBlock.page">
+    <Setter Property="FontFamily" Value="{DynamicResource BlockFont}" />
     <Setter Property="FontSize" Value="{StaticResource FontSizePage}" />
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+  <Style Selector="TextBlock.number">
+    <Setter Property="FontFamily" Value="{DynamicResource BlockFont}" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeNumber}" />
+    <Setter Property="FontWeight" Value="Bold" />
   </Style>
   <Style Selector="TextBlock.title">
     <Setter Property="FontSize" Value="{StaticResource FontSizeTitle}" />
@@ -21,15 +28,26 @@
   <Style Selector="TextBlock.section">
     <Setter Property="FontSize" Value="{StaticResource FontSizeLabel}" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource LabelBrush}" />
+  </Style>
+  <Style Selector="TextBlock.label">
+    <Setter Property="Foreground" Value="{StaticResource LabelBrush}" />
+  </Style>
+  <Style Selector="TextBlock.muted, SelectableTextBlock.muted">
+    <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
   </Style>
   <Style Selector="TextBlock.secondary, SelectableTextBlock.secondary">
     <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
   </Style>
   <Style Selector="TextBlock.hero">
-    <Setter Property="FontFamily" Value="{StaticResource HeroNameFont}" />
+    <Setter Property="FontFamily" Value="{DynamicResource BlockFont}" />
     <Setter Property="FontSize" Value="{StaticResource FontSizeHero}" />
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+  <Style Selector="TextBlock.cardname">
+    <Setter Property="FontFamily" Value="{DynamicResource BlockFont}" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeCardName}" />
+    <Setter Property="FontWeight" Value="Bold" />
   </Style>
   <Style Selector="TextBlock.good">
     <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
@@ -156,7 +174,7 @@
   </Style>
   <Style Selector="Button:disabled /template/ ContentPresenter, ToggleButton:disabled /template/ ContentPresenter">
     <Setter Property="Background" Value="{StaticResource PanelBrush}" />
-    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
   </Style>
 
   <Style Selector="Button.primary">
@@ -177,7 +195,7 @@
   <Style Selector="Button.primary:disabled /template/ ContentPresenter">
     <Setter Property="Background" Value="{StaticResource AccentSubtleBrush}" />
     <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
-    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
   </Style>
 
   <Style Selector="Button.quiet, ToggleButton.quiet">
@@ -211,11 +229,6 @@
     <Setter Property="Background" Value="{StaticResource HoverBrush}" />
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
   </Style>
-  <Style Selector="ListBox.nav > ListBoxItem:selected /template/ ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource AccentSubtleBrush}" />
-    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-  </Style>
-
   <!-- Lists -->
   <Style Selector="ListBox">
     <Setter Property="Background" Value="Transparent" />
@@ -232,6 +245,15 @@
   </Style>
   <Style Selector="ListBoxItem:selected:focus /template/ ContentPresenter, ListBoxItem:selected:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{StaticResource AccentSubtleBrush}" />
+  </Style>
+
+  <!-- The selected page: a filled cream row with dark text and icon (after the list styles, which it overrides) -->
+  <Style Selector="ListBox.nav > ListBoxItem:selected /template/ ContentPresenter, ListBox.nav > ListBoxItem:selected:pointerover /template/ ContentPresenter, ListBox.nav > ListBoxItem:selected:focus /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextOnAccentBrush}" />
+  </Style>
+  <Style Selector="ListBox.nav > ListBoxItem:selected">
+    <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
   <!-- Inputs -->
@@ -252,11 +274,11 @@
   </Style>
   <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
     <Setter Property="Background" Value="{StaticResource PanelBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource LabelBrush}" />
     <Setter Property="BorderThickness" Value="{StaticResource BorderThickness}" />
   </Style>
   <Style Selector="TextBox /template/ TextBlock#PART_PlaceholderText">
-    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
   </Style>
 
   <Style Selector="ComboBox">
@@ -278,25 +300,40 @@
     <Setter Property="CornerRadius" Value="{StaticResource Radius}" />
   </Style>
 
-  <!-- Hero cards in the Characters grid: no button chrome, a raised fill on hover -->
+  <!-- Hero portrait cards (Views/HeroPortrait): no button chrome; the frame lights up on hover -->
   <Style Selector="Button.card">
-    <Setter Property="Padding" Value="6" />
+    <Setter Property="Padding" Value="0" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius}" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
   </Style>
-  <Style Selector="Button.card:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource PanelBrush}" />
+  <Style Selector="Button.card:pointerover /template/ ContentPresenter, Button.card:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
   </Style>
-  <Style Selector="Button.card:pressed /template/ ContentPresenter">
+  <Style Selector="Border.portrait">
     <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="{StaticResource BorderThickness}" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Button.card:pointerover Border.portrait">
+    <Setter Property="BorderBrush" Value="{StaticResource TextSecondaryBrush}" />
+  </Style>
+  <Style Selector="Button.card:pressed Border.portrait">
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <Style Selector="Border.cardfoot">
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+    <Setter Property="Background" Value="{StaticResource CardFootBrush}" />
+    <Setter Property="Padding" Value="6,20,6,6" />
   </Style>
 
-  <!-- Visible focus for keyboard users: an accent outline on whatever has focus -->
+  <!-- Visible focus for keyboard users: a parchment outline (the accent stays for the main action and selection) -->
   <Style Selector="Button, ToggleButton, RepeatButton, ListBoxItem, CheckBox, ComboBox, Slider, Expander, TextBox">
     <Setter Property="FocusAdorner">
       <FocusAdornerTemplate>
-        <Border BorderBrush="{StaticResource AccentBrush}" BorderThickness="2" CornerRadius="{StaticResource Radius}" Margin="-2" />
+        <Border BorderBrush="{StaticResource TextBrush}" BorderThickness="2" CornerRadius="{StaticResource Radius}" Margin="-2" />
       </FocusAdornerTemplate>
     </Setter>
   </Style>

@@ -6,28 +6,37 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
 
-  <!-- Surfaces -->
-  <Color x:Key="BackgroundColor">#12110F</Color>
-  <Color x:Key="PanelColor">#1A1816</Color>
-  <Color x:Key="RaisedColor">#221F1C</Color>
-  <Color x:Key="HoverColor">#2A2622</Color>
-  <Color x:Key="PressedColor">#312C27</Color>
-  <Color x:Key="BorderColor">#2B2824</Color>
+  <!-- Surfaces: Deadlock's near-black, a cool green-grey cast -->
+  <Color x:Key="BackgroundColor">#0A0B0B</Color>
+  <Color x:Key="PanelColor">#131515</Color>
+  <Color x:Key="RaisedColor">#1B1E1E</Color>
+  <Color x:Key="HoverColor">#222626</Color>
+  <Color x:Key="PressedColor">#2A2F2F</Color>
+  <Color x:Key="BorderColor">#2A3131</Color>
 
-  <!-- Text -->
-  <Color x:Key="TextColor">#EDE6DA</Color>
-  <Color x:Key="TextSecondaryColor">#9C9488</Color>
-  <Color x:Key="TextOnAccentColor">#12110F</Color>
+  <!-- Text: warm parchment on black, as in the game's menus -->
+  <Color x:Key="TextColor">#FFEFD7</Color>
+  <Color x:Key="TextSecondaryColor">#CBBCA6</Color>
+  <Color x:Key="TextMutedColor">#969087</Color>
+  <Color x:Key="TextOnAccentColor">#0A0B0B</Color>
 
-  <!-- Accent: selection and the main action only -->
-  <Color x:Key="AccentColor">#C9A45C</Color>
-  <Color x:Key="AccentHoverColor">#D6B472</Color>
-  <Color x:Key="AccentSubtleColor">#2E281D</Color>
+  <!-- Labels: the teal-grey of the game's "Select Hero" captions; dim for quiet lines and empty art -->
+  <Color x:Key="LabelColor">#8FAAA9</Color>
+  <Color x:Key="DimColor">#485758</Color>
+
+  <!--
+    Accent: the main action and the selected item only. The cream of Deadlock's emblem (the colour alone, estimated
+    by eye from the owner's reference; the emblem itself is Valve's and is not used). A step deeper than the text
+    colour, so a filled button or a selected fill still reads apart from ordinary text.
+  -->
+  <Color x:Key="AccentColor">#EAD8B4</Color>
+  <Color x:Key="AccentHoverColor">#F4E5C8</Color>
+  <Color x:Key="AccentSubtleColor">#25241F</Color>
 
   <!-- States: always shown with an icon or a word as well -->
-  <Color x:Key="GoodColor">#7FA36B</Color>
-  <Color x:Key="WarningColor">#D08B3E</Color>
-  <Color x:Key="ErrorColor">#C4553F</Color>
+  <Color x:Key="GoodColor">#62E762</Color>
+  <Color x:Key="WarningColor">#FFCC00</Color>
+  <Color x:Key="ErrorColor">#FF5656</Color>
 
   <SolidColorBrush x:Key="BackgroundBrush" Color="{StaticResource BackgroundColor}" />
   <SolidColorBrush x:Key="PanelBrush" Color="{StaticResource PanelColor}" />
@@ -37,10 +46,26 @@
   <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}" />
   <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
   <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondaryColor}" />
+  <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource TextMutedColor}" />
   <SolidColorBrush x:Key="TextOnAccentBrush" Color="{StaticResource TextOnAccentColor}" />
+  <SolidColorBrush x:Key="LabelBrush" Color="{StaticResource LabelColor}" />
+  <SolidColorBrush x:Key="DimBrush" Color="{StaticResource DimColor}" />
   <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
   <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource AccentHoverColor}" />
   <SolidColorBrush x:Key="AccentSubtleBrush" Color="{StaticResource AccentSubtleColor}" />
+  <!-- Panels over hero art: the panel colour, a little see-through -->
+  <SolidColorBrush x:Key="PanelVeilBrush" Color="{StaticResource PanelColor}" Opacity="0.9" />
+  <!-- Hero art sits behind the page at this strength and fades into the background towards the bottom -->
+  <sys:Double x:Key="HeroArtOpacity">0.7</sys:Double>
+  <LinearGradientBrush x:Key="HeroArtFadeBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Offset="0.25" Color="#000A0B0B" />
+    <GradientStop Offset="0.85" Color="#E60A0B0B" />
+  </LinearGradientBrush>
+  <!-- The dark foot under a portrait card's name -->
+  <LinearGradientBrush x:Key="CardFootBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Offset="0" Color="#000A0B0B" />
+    <GradientStop Offset="0.55" Color="#D90A0B0B" />
+  </LinearGradientBrush>
   <SolidColorBrush x:Key="GoodBrush" Color="{StaticResource GoodColor}" />
   <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
   <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource ErrorColor}" />
@@ -63,15 +88,32 @@
   <sys:Double x:Key="DetailPanelWidth">320</sys:Double>
   <sys:Double x:Key="CardWidth">140</sys:Double>
   <sys:Double x:Key="CardImageHeight">190</sys:Double>
+  <sys:Double x:Key="CardSpacing">10</sys:Double>
+  <Thickness x:Key="CardRowMargin">0,0,0,10</Thickness>
+  <sys:Double x:Key="SmallCardWidth">96</sys:Double>
+  <sys:Double x:Key="SmallCardHeight">130</sys:Double>
+  <!-- Hero page: the hand-lettered name's band over the art; the viewport frame overlaps its foot by 24 px -->
+  <sys:Double x:Key="HeroNameBandHeight">150</sys:Double>
+  <sys:Double x:Key="HeroNameMaxHeight">128</sys:Double>
+  <Thickness x:Key="ViewportFrameMargin">16,-24,16,16</Thickness>
 
-  <!-- Type: Inter, 13 px minimum. Hero names get their own key for the condensed serif, still to be chosen. -->
+  <!--
+    Type, as the game's Panorama CSS defines it: block = VALVE Pulp for page titles, hero names and big numbers;
+    oracle = VALVE Oracle for everything else. Both belong to Valve and are read from the user's install at run time
+    (Services/GameFonts.cs replaces UiFont, BlockFont and ContentControlThemeFontFamily once they load). Until then,
+    and for glyphs they lack, the bundled fallback below. 13 px minimum.
+  -->
+  <sys:String x:Key="FallbackFontNames">fonts:Inter#Inter, $Default</sys:String>
   <FontFamily x:Key="UiFont">fonts:Inter#Inter, $Default</FontFamily>
-  <FontFamily x:Key="HeroNameFont">fonts:Inter#Inter, $Default</FontFamily>
+  <FontFamily x:Key="BlockFont">fonts:Inter#Inter, $Default</FontFamily>
+  <FontFamily x:Key="ContentControlThemeFontFamily">fonts:Inter#Inter, $Default</FontFamily>
   <sys:Double x:Key="FontSizeBody">13</sys:Double>
   <sys:Double x:Key="FontSizeLabel">13</sys:Double>
   <sys:Double x:Key="FontSizeTitle">16</sys:Double>
-  <sys:Double x:Key="FontSizePage">22</sys:Double>
-  <sys:Double x:Key="FontSizeHero">30</sys:Double>
+  <sys:Double x:Key="FontSizePage">28</sys:Double>
+  <sys:Double x:Key="FontSizeHero">44</sys:Double>
+  <sys:Double x:Key="FontSizeCardName">15</sys:Double>
+  <sys:Double x:Key="FontSizeNumber">28</sys:Double>
 
   <!-- Motion: fades of 120 to 180 ms, none when Windows reduces motion (Theme/Motion.cs) -->
   <sys:TimeSpan x:Key="FadeFast">0:0:0.12</sys:TimeSpan>

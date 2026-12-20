@@ -23,11 +23,14 @@
         <Border Width="{StaticResource SidebarWidth}" Background="{StaticResource PanelBrush}"
                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
           <DockPanel Margin="12,20,12,16">
-            <StackPanel DockPanel.Dock="Top" Margin="12,0,12,24" Spacing="2">
-              <TextBlock Classes="title" Text="{Binding ProductName}" />
-              <TextBlock Classes="secondary" Text="{Binding Version}" />
-            </StackPanel>
-            <TextBlock DockPanel.Dock="Bottom" Classes="secondary" Margin="12,0" TextWrapping="Wrap"
+            <Grid DockPanel.Dock="Top" Margin="8,0,8,24" ColumnDefinitions="Auto,*">
+              <views:LogoMark VerticalAlignment="Center" />
+              <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Classes="title" Text="{Binding ProductName}" />
+                <TextBlock Classes="muted" Text="{Binding Version}" />
+              </StackPanel>
+            </Grid>
+            <TextBlock DockPanel.Dock="Bottom" Classes="muted" Margin="12,0" TextWrapping="Wrap"
                        Text="{Binding Disclaimer}" />
             <ListBox Classes="nav" ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav}"
                      AutomationProperties.Name="Pages">

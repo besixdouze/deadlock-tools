@@ -1,0 +1,30 @@
+<!--
+  A hero's portrait card, as on the game's hero select screen: the game's own card art filling a tall frame, the
+  name on a dark foot in the block font. Without art (missing file, unreadable), a plain card with the name in the
+  block font and the reason. Used by Characters and Home; the parent sets the size.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DeadlockTools.App.ViewModels"
+             x:Class="DeadlockTools.App.Views.HeroPortrait"
+             x:DataType="vm:HeroCardViewModel">
+  <Border Classes="portrait">
+    <Panel>
+      <Image Source="{Binding Portrait}" Stretch="UniformToFill" />
+
+      <!-- Fallback: plain card, the name in the block font -->
+      <StackPanel IsVisible="{Binding ShowFallback}" VerticalAlignment="Center" Margin="8" Spacing="6">
+        <TextBlock Classes="cardname" Text="{Binding Name}" TextWrapping="Wrap" TextAlignment="Center" />
+        <TextBlock Classes="muted" Text="{Binding PortraitProblem}" TextWrapping="Wrap" TextAlignment="Center" />
+      </StackPanel>
+
+      <Border Classes="cardfoot" IsVisible="{Binding !ShowFallback}">
+        <TextBlock Classes="cardname" Text="{Binding Name}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" TextAlignment="Center" />
+      </Border>
+
+      <Border Classes="badge warning" IsVisible="{Binding !IsReleased}" Margin="6" HorizontalAlignment="Left" VerticalAlignment="Top">
+        <TextBlock Text="{Binding StateText}" />
+      </Border>
+    </Panel>
+  </Border>
+</UserControl>

@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Text;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -47,6 +49,17 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     public string Name => Hero.Name;
 
     public string Subtitle => Hero.IsReleased ? Hero.Id : $"{Hero.Id}, not released";
+
+    /// <summary>The hero's background art from the game, behind the page. Null until read, or when it has none.</summary>
+    [ObservableProperty]
+    private Bitmap? backgroundArt;
+
+    /// <summary>The game's hand-lettered name as geometry. Null when missing: the name shows in the block font.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowTextName))]
+    private Geometry? nameGeometry;
+
+    public bool ShowTextName => NameGeometry is null;
 
     /// <summary>Set once the hero's facts are read; the view creates the viewport control from it.</summary>
     [ObservableProperty]
@@ -251,6 +264,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     {
         var ct = closing.Token;
         BlenderConnected = services.Blender.State.Connected;
+        await LoadNameAsync(ct);
         try
         {
             LoadingText = $"Reading {Hero.Name}";
@@ -278,6 +292,9 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
 
             // A native viewport starts once the view has made its child window.
             Viewport = view;
+            // The background is the largest image the page reads (decoded once per game build, then cached): after
+            // the hero, so it never delays the model.
+            _ = LoadBackgroundAsync(ct);
             await view.Ready.WaitAsync(ct);
 
             LoadingText = $"Loading {Hero.Name}'s model";
@@ -563,6 +580,58 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
         UpdateExportNote();
     });
 
+    /// <summary>The hand-lettered name, drawn from the game's own vector file. Small and quick: read before the hero.</summary>
+    private async Task LoadNameAsync(CancellationToken ct)
+    {
+        try
+        {
+            if (await services.Game.ReadNameGraphicAsync(Hero, ct) is { } graphic && !ct.IsCancellationRequested)
+            {
+                var group = new GeometryGroup { FillRule = FillRule.NonZero };
+                foreach (var data in graphic.Paths)
+                {
+                    group.Children.Add(StreamGeometry.Parse(data));
+                }
+
+                NameGeometry = group;
+            }
+        }
+        catch (Exception e) when (e is AssetFailureException or FormatException or InvalidOperationException)
+        {
+            logger.LogWarning("{Hero}: hand-lettered name not drawn, the name shows in the block font instead: {Reason}", Hero.Id, e.Message);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task LoadBackgroundAsync(CancellationToken ct)
+    {
+        try
+        {
+            if (await services.Game.ReadBackgroundAsync(Hero, ct) is not { } png || ct.IsCancellationRequested)
+            {
+                return;
+            }
+
+            var bitmap = await Task.Run(() => new Bitmap(new MemoryStream(png)), ct);
+            if (ct.IsCancellationRequested)
+            {
+                bitmap.Dispose();
+                return;
+            }
+
+            BackgroundArt = bitmap;
+        }
+        catch (Exception e) when (e is AssetFailureException or IOException or InvalidOperationException or ArgumentException)
+        {
+            logger.LogWarning("{Hero}: background art not shown: {Reason}", Hero.Id, e.Message);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
     public void Dispose()
     {
         closing.Cancel();
@@ -575,6 +644,10 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
             Files.Clear();
             Warnings.Clear();
             Detail = null;
+            NameGeometry = null;
+            var art = BackgroundArt;
+            BackgroundArt = null;
+            art?.Dispose();
         }, Theme.Motion.Slow * 2, DispatcherPriority.Background);
         services.Blender.StateChanged -= OnBlenderChanged;
         services.SettingsChanged -= OnSettingsChanged;

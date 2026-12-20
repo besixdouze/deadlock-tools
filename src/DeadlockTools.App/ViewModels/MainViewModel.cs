@@ -103,6 +103,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public async Task OpenGameAsync()
     {
         await Home.OpenGameAsync();
+        if (services.Game.State.Install is { } install)
+        {
+            services.Fonts.Load(install);
+        }
+
         await Characters.LoadAsync();
         Home.RefreshRecentHeroes();
         if (services.Game.State.IsOpen)

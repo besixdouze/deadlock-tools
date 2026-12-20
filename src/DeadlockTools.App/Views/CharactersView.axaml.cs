@@ -8,7 +8,6 @@ namespace DeadlockTools.App.Views;
 
 public sealed partial class CharactersView : UserControl
 {
-    private const double Spacing = 16;
 
     public CharactersView()
     {
@@ -22,8 +21,9 @@ public sealed partial class CharactersView : UserControl
     private void UpdateColumns(double width)
     {
         var card = this.TryFindResource("CardWidth", out var value) && value is double w ? w : 140;
+        var spacing = this.TryFindResource("CardSpacing", out var gap) && gap is double g ? g : 8;
         // The scroll viewer's right padding and the scroll bar take 24 + 16.
-        Model?.SetColumns((int)Math.Floor((width - 40 + Spacing) / (card + Spacing)));
+        Model?.SetColumns((int)Math.Floor((width - 40 + spacing) / (card + spacing)));
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

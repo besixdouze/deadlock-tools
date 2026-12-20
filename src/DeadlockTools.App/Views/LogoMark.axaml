@@ -1,0 +1,14 @@
+<!--
+  Placeholder for the product's logo: an original logo is coming, and Valve's Deadlock emblem must never be used or
+  traced. The sidebar shows this control and the window icon is drawn from it (LogoMark.CreateWindowIcon), so the
+  real logo replaces the content here, in one place.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="DeadlockTools.App.Views.LogoMark"
+             Width="32" Height="32"
+             AutomationProperties.Name="Logo placeholder"
+             ToolTip.Tip="Logo to come">
+  <Rectangle Stroke="{StaticResource LabelBrush}" StrokeThickness="1.5" StrokeDashArray="3,2.5"
+             RadiusX="6" RadiusY="6" Margin="1" />
+</UserControl>
