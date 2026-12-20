@@ -1,8 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Hosts the VRF renderer behind IModelViewport from Core. Code arrives in Milestone 3. -->
+  <!-- Hosts the VRF renderer behind IModelViewport from Core. The only project besides Source2 that may use VRF. -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="ValveResourceFormat.Renderer" PrivateAssets="compile;contentfiles;analyzers;build" />
-    <PackageReference Include="OpenTK.Windowing.Desktop" />
+    <PackageReference Include="OpenTK.Windowing.Desktop" PrivateAssets="compile;contentfiles;analyzers;build" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Poly Haven "Industrial Sunset (Pure Sky)", CC0-1.0, compiled by VRF: the default lighting. -->
+    <EmbeddedResource Include="Resources\industrial_sunset_puresky.vtex_c" LogicalName="DeadlockTools.Viewport.industrial_sunset_puresky.vtex_c" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DeadlockTools.Core\DeadlockTools.Core.csproj" />

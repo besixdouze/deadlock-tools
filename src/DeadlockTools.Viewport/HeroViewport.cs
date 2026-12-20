@@ -1,0 +1,919 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Numerics;
+using DeadlockTools.Core.Game;
+using DeadlockTools.Core.Heroes;
+using DeadlockTools.Core.Viewport;
+using Microsoft.Extensions.Logging;
+using OpenTK.Graphics.OpenGL;
+using OpenTK.Windowing.Common;
+using OpenTK.Windowing.Desktop;
+using OpenTK.Windowing.GraphicsLibraryFramework;
+using ValvePak;
+using ValveResourceFormat;
+using ValveResourceFormat.IO;
+using ValveResourceFormat.Renderer;
+using ValveResourceFormat.Renderer.Editor;
+using ValveResourceFormat.Renderer.Editor.Entities;
+using ValveResourceFormat.Renderer.Editor.Selection;
+using ValveResourceFormat.Renderer.Editor.ToolRender;
+using ValveResourceFormat.Renderer.Materials;
+using ValveResourceFormat.Renderer.SceneNodes;
+using ValveResourceFormat.CompiledShader;
+using ValveResourceFormat.ResourceTypes;
+using ValveResourceFormat.ResourceTypes.ModelAnimation2;
+
+namespace DeadlockTools.Viewport;
+
+/// <summary>How the rendered frames reach the screen.</summary>
+public enum ViewportPresentation
+{
+    /// <summary>Rendered into an off-screen buffer and handed out as <see cref="ViewportFrame"/>s.</summary>
+    Offscreen,
+
+    /// <summary>Rendered into a GLFW window that the caller hosts as a native child window.</summary>
+    NativeChild,
+}
+
+/// <summary>One rendered image, 32-bit BGRA, rows bottom-up as OpenGL reads them. Call <see cref="Release"/> when copied.</summary>
+public sealed class ViewportFrame
+{
+    private readonly HeroViewport owner;
+
+    internal ViewportFrame(HeroViewport owner, byte[] pixels)
+    {
+        this.owner = owner;
+        Pixels = pixels;
+    }
+
+    public byte[] Pixels { get; }
+    public int Width { get; internal set; }
+    public int Height { get; internal set; }
+    public int Stride => Width * 4;
+
+    /// <summary>Hands the buffer back to the render thread.</summary>
+    public void Release() => owner.ReleaseFrame(this);
+}
+
+/// <summary>
+/// The hero preview, drawn by ValveResourceFormat's renderer on a thread of its own. Nothing here runs on the
+/// caller's thread except queueing: model loading, clip decoding and drawing all happen on the render thread.
+/// </summary>
+public sealed class HeroViewport : IModelViewport
+{
+    private const string LightingResource = "DeadlockTools.Viewport.industrial_sunset_puresky.vtex_c";
+    private const int Samples = 4;
+    private const float FieldOfView = 40f;
+
+    private static readonly Lock GlfwLock = new();
+    private static bool bindingsLoaded;
+
+    private readonly GameInstall install;
+    private readonly ILogger logger;
+    private readonly ConcurrentQueue<Action> commands = new();
+    private readonly AutoResetEvent wake = new(false);
+    private readonly TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly Thread thread;
+    private volatile bool stopping;
+
+    // Render thread state.
+    private NativeWindow? window;
+    private Package? package;
+    private GameFileLoader? loader;
+    private RendererContext? rendererContext;
+    private GraphicsContext? graphicsContext;
+    private Renderer? renderer;
+    private TextRenderer? textRenderer;
+    private Framebuffer? mainFramebuffer;
+    private Framebuffer? outputFramebuffer;
+    private ToolsPass? toolsPass;
+    private SelectionVisuals? selectionVisuals;
+    private readonly ToolGeometry overlayShapes = new();
+    private ModelSceneNode? modelNode;
+    private SkeletonSceneNode? skeletonNode;
+    private HeroDetail? hero;
+    private readonly List<(List<DrawCall> List, DrawCall Call)> hiddenWeaponCalls = [];
+    private readonly List<RenderableMesh> hiddenWeaponMeshes = [];
+    private ViewportOptions options = ViewportOptions.Default;
+    private (int Width, int Height) size = (0, 0);
+    private (int Width, int Height) requestedSize = (640, 480);
+    private bool dirty = true;
+    private long lastFrame;
+    private int lastReportedFrame = -1;
+
+    // Orbit camera, in game units and degrees. Heroes face +X.
+    private Vector3 target;
+    private float yaw = 20f;
+    private float pitch = 8f;
+    private float distance = 200f;
+    private float framedDistance = 200f;
+    private Vector3 framedTarget;
+
+    // Off-screen frames: two buffers, one being drawn while the other is shown.
+    private readonly ViewportFrame?[] frames = new ViewportFrame?[2];
+    private readonly bool[] framesInUse = new bool[2];
+    private readonly Lock frameLock = new();
+
+    private PlaybackState playback = PlaybackState.None;
+
+    public HeroViewport(GameInstall install, ViewportPresentation presentation, ILogger logger)
+    {
+        this.install = install;
+        this.logger = logger;
+        Presentation = presentation;
+        thread = new Thread(RenderLoop)
+        {
+            Name = "Viewport render",
+            IsBackground = true,
+            Priority = ThreadPriority.AboveNormal,
+        };
+    }
+
+    public ViewportPresentation Presentation { get; }
+
+    /// <summary>
+    /// Sets up GLFW. Call once from the process's main thread before creating a viewport: GLFW initialises there,
+    /// as in VRF's own viewer, and windows can then be made on the render threads.
+    /// </summary>
+    public static void InitializeOnMainThread()
+    {
+        lock (GlfwLock)
+        {
+            GLFWProvider.CheckForMainThread = false;
+            GLFWProvider.EnsureInitialized();
+        }
+    }
+
+    public PlaybackState Playback => playback;
+
+    public event EventHandler<PlaybackState>? PlaybackChanged;
+
+    /// <summary>Raised on the render thread with each new image (<see cref="ViewportPresentation.Offscreen"/>).</summary>
+    public event EventHandler<ViewportFrame>? FrameReady;
+
+    /// <summary>Raised on the render thread when setting up or drawing fails; the viewport stops drawing.</summary>
+    public event EventHandler<Exception>? Failed;
+
+    /// <summary>Completes when the renderer is set up, or faults with the reason it could not be.</summary>
+    public Task Ready => ready.Task;
+
+    /// <summary>Starts the render thread. For <see cref="ViewportPresentation.NativeChild"/>, call <see cref="CreateChildWindow"/> first.</summary>
+    public void Start()
+    {
+        if (Presentation == ViewportPresentation.NativeChild && window is null)
+        {
+            throw new InvalidOperationException("Create the child window before starting a native viewport.");
+        }
+
+        thread.Start();
+    }
+
+    /// <summary>
+    /// Creates the GLFW window as a child of <paramref name="parent"/> and returns its HWND. Call on the thread that
+    /// owns <paramref name="parent"/>: Win32 lets only that thread reparent and size the window.
+    /// </summary>
+    public unsafe nint CreateChildWindow(nint parent)
+    {
+        window = CreateWindow(visible: false);
+        var hwnd = GLFW.GetWin32Window(window.WindowPtr);
+        Win32.MakeChild(hwnd, parent);
+        window.IsVisible = true;
+
+        // The render thread takes the context over.
+        window.Context.MakeNoneCurrent();
+
+        window.MouseDown += e => nativeButtons |= 1 << (int)e.Button;
+        window.MouseUp += e => nativeButtons &= ~(1 << (int)e.Button);
+        window.MouseMove += OnNativeMouseMove;
+        window.MouseWheel += e => Zoom(e.OffsetY);
+        return hwnd;
+    }
+
+    private int nativeButtons;
+
+    private void OnNativeMouseMove(MouseMoveEventArgs e)
+    {
+        if ((nativeButtons & (1 << (int)MouseButton.Left)) != 0)
+        {
+            Orbit(e.DeltaX, e.DeltaY);
+        }
+        else if ((nativeButtons & ((1 << (int)MouseButton.Middle) | (1 << (int)MouseButton.Right))) != 0)
+        {
+            Pan(e.DeltaX, e.DeltaY);
+        }
+    }
+
+    /// <summary>The size to draw at, in pixels (<see cref="ViewportPresentation.Offscreen"/>).</summary>
+    public void Resize(int pixelWidth, int pixelHeight) =>
+        Post(() =>
+        {
+            requestedSize = (Math.Max(1, pixelWidth), Math.Max(1, pixelHeight));
+            dirty = true;
+        });
+
+    public Task LoadAsync(HeroDetail hero, CancellationToken ct) => Invoke(() =>
+    {
+        if (this.hero is not null)
+        {
+            throw new InvalidOperationException("This viewport already shows a hero.");
+        }
+
+        ct.ThrowIfCancellationRequested();
+        LoadHero(hero);
+    });
+
+    public Task PlayAsync(string clipPath, CancellationToken ct) => Invoke(() =>
+    {
+        ct.ThrowIfCancellationRequested();
+        PlayClip(clipPath);
+    });
+
+    public void SetPlaying(bool playing) => Post(() =>
+    {
+        if (modelNode is null)
+        {
+            return;
+        }
+
+        modelNode.AnimationController.IsPaused = !playing;
+        ReportPlayback(force: true);
+    });
+
+    public void SeekFrame(int frame) => Post(() =>
+    {
+        if (modelNode?.AnimationController is { ActiveAnimation: not null } controller)
+        {
+            controller.Frame = Math.Clamp(frame, 0, Math.Max(0, controller.ActiveAnimation.FrameCount - 1));
+            dirty = true;
+            ReportPlayback(force: true);
+        }
+    });
+
+    public void SetSpeed(float speed) => Post(() =>
+    {
+        if (modelNode is not null)
+        {
+            modelNode.AnimationController.FrametimeMultiplier = Math.Clamp(speed, 0.05f, 4f);
+            ReportPlayback(force: true);
+        }
+    });
+
+    public void SetLoop(bool loop) => Post(() =>
+    {
+        if (modelNode is not null)
+        {
+            modelNode.AnimationController.Looping = loop;
+            ReportPlayback(force: true);
+        }
+    });
+
+    public void SetOptions(ViewportOptions options) => Post(() => ApplyOptions(options));
+
+    public void ResetCamera() => Post(() =>
+    {
+        yaw = 20f;
+        pitch = 8f;
+        distance = framedDistance;
+        target = framedTarget;
+        dirty = true;
+    });
+
+    public void Orbit(float dx, float dy) => Post(() =>
+    {
+        yaw -= dx * 0.4f;
+        pitch = Math.Clamp(pitch + dy * 0.4f, -85f, 85f);
+        dirty = true;
+    });
+
+    public void Pan(float dx, float dy) => Post(() =>
+    {
+        if (renderer is null)
+        {
+            return;
+        }
+
+        // Move the target in the camera's plane, scaled so the hero follows the pointer.
+        var scale = distance * MathF.Tan(FieldOfView * MathF.PI / 360f) * 2f / Math.Max(1, size.Height);
+        target += (-renderer.Camera.Right * dx + renderer.Camera.Up * dy) * scale;
+        dirty = true;
+    });
+
+    public void Zoom(float notches) => Post(() =>
+    {
+        distance = Math.Clamp(distance * MathF.Pow(0.85f, notches), framedDistance * 0.1f, framedDistance * 6f);
+        dirty = true;
+    });
+
+    private void Post(Action action)
+    {
+        commands.Enqueue(action);
+        wake.Set();
+    }
+
+    private Task Invoke(Action action)
+    {
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Post(() =>
+        {
+            try
+            {
+                action();
+                done.SetResult();
+            }
+            catch (Exception e)
+            {
+                done.SetException(e);
+            }
+        });
+        return done.Task;
+    }
+
+    private static readonly TimeSpan OffscreenFrameInterval = TimeSpan.FromSeconds(1.0 / 60);
+    private long framesDrawn;
+    private readonly FrameTimer frameTimer = new();
+
+    /// <summary>Frames drawn since the viewport started, to measure the frame rate.</summary>
+    public long FramesDrawn => Interlocked.Read(ref framesDrawn);
+
+    private void RenderLoop()
+    {
+        try
+        {
+            SetUp();
+            ready.SetResult();
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "The viewport could not start");
+            ready.TrySetException(e);
+            Failed?.Invoke(this, e);
+            FailPendingCommands(e);
+            return;
+        }
+
+        try
+        {
+            while (!stopping)
+            {
+                while (commands.TryDequeue(out var command))
+                {
+                    command();
+                }
+
+                if (stopping)
+                {
+                    break;
+                }
+
+                // The scene is set up when the hero loads; there is nothing to draw before that.
+                var animating = modelNode is { AnimationController: { IsPaused: false, ActiveAnimation: not null } };
+                if (hero is null || (!animating && !dirty && !SizeChanged()))
+                {
+                    lastFrame = 0;
+                    wake.WaitOne(250);
+                    continue;
+                }
+
+                // Off-screen frames have no swap chain to wait on: hold them to the display rate.
+                if (Presentation == ViewportPresentation.Offscreen && lastFrame != 0)
+                {
+                    var since = Stopwatch.GetElapsedTime(lastFrame);
+                    if (since < OffscreenFrameInterval)
+                    {
+                        frameTimer.Start(OffscreenFrameInterval - since);
+                        WaitHandle.WaitAny([frameTimer, wake]);
+                        continue;
+                    }
+                }
+
+                if (DrawFrame())
+                {
+                    Interlocked.Increment(ref framesDrawn);
+                }
+                else
+                {
+                    // Nothing to draw into yet (zero size or no free buffer); try again shortly.
+                    wake.WaitOne(8);
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "The viewport stopped drawing");
+            Failed?.Invoke(this, e);
+            FailPendingCommands(e);
+        }
+        finally
+        {
+            TearDown();
+        }
+    }
+
+    private void FailPendingCommands(Exception e)
+    {
+        // Commands are closures that complete their own tasks; run them so callers do not wait forever. Each one
+        // touches state that no longer works, which throws into its own task.
+        while (commands.TryDequeue(out var command))
+        {
+            try
+            {
+                command();
+            }
+            catch (Exception)
+            {
+                // Ignored: the command's task already carries its failure.
+            }
+        }
+
+        _ = e;
+    }
+
+    private void SetUp()
+    {
+        if (Presentation == ViewportPresentation.Offscreen)
+        {
+            window = CreateWindow(visible: false);
+        }
+
+        package = new Package();
+        package.Read(install.PakDirPath);
+        loader = new GameFileLoader(package, install.PakDirPath, logger);
+
+        rendererContext = new RendererContext(loader, logger) { FieldOfView = FieldOfView };
+        graphicsContext = rendererContext.Device.CreateContext(new GlfwSurface(window!.Context));
+        graphicsContext.Begin();
+
+        if (Presentation == ViewportPresentation.NativeChild)
+        {
+            window.Context.SwapInterval = 1;
+        }
+
+        lock (GlfwLock)
+        {
+            if (!bindingsLoaded)
+            {
+                GL.LoadBindings(new GLFWBindingsContext());
+                bindingsLoaded = true;
+            }
+        }
+
+        GLEnvironment.Initialize(logger);
+        GLEnvironment.SetDefaultRenderState();
+
+        renderer = new Renderer(rendererContext);
+        textRenderer = new TextRenderer(rendererContext, renderer.Camera);
+        textRenderer.Load();
+        renderer.Postprocess.Load(Samples);
+
+        mainFramebuffer = Framebuffer.Prepare("Main", 4, 4, Samples, ImageFormat.RGBA16161616F, ImageFormat.D32FS8);
+        mainFramebuffer.Initialize();
+        outputFramebuffer = Framebuffer.Prepare("Output", 4, 4, 0, ImageFormat.RGBA8888, null);
+        outputFramebuffer.Initialize();
+
+        renderer.Initialize();
+        renderer.MainFramebuffer = mainFramebuffer;
+        renderer.LoadRendererResources();
+
+        using (var stream = typeof(HeroViewport).Assembly.GetManifestResourceStream(LightingResource)
+            ?? throw new InvalidOperationException($"{LightingResource} is missing from the build."))
+        using (var ibl = new Resource { FileName = "vrf_default_cubemap.vtex_c" })
+        {
+            ibl.Read(stream);
+            Renderer.LoadDefaultLighting(renderer.Scene, ibl);
+        }
+
+        var entityVisuals = new HammerEntityVisuals(loader, logger);
+        selectionVisuals = new SelectionVisuals(new SelectionSet(), entityVisuals, new ToolsVisibility(), rendererContext);
+        toolsPass = new ToolsPass(rendererContext, mainFramebuffer);
+    }
+
+    private static NativeWindow CreateWindow(bool visible)
+    {
+        var settings = new NativeWindowSettings
+        {
+            APIVersion = GLEnvironment.RequiredVersion,
+            Flags = ContextFlags.ForwardCompatible,
+            Profile = ContextProfile.Core,
+            RedBits = 8,
+            GreenBits = 8,
+            BlueBits = 8,
+            AlphaBits = 0,
+            DepthBits = 0,
+            StencilBits = 0,
+            StartFocused = false,
+            StartVisible = visible,
+            ClientSize = new(4, 4),
+            AutoLoadBindings = false,
+            AutoIconify = false,
+            WindowBorder = WindowBorder.Hidden,
+            WindowState = WindowState.Normal,
+            Title = "Deadlock Tools viewport",
+        };
+
+        lock (GlfwLock)
+        {
+            // Window creation is serialised, as VRF's NativeWindowFactory does.
+            var created = new NativeWindow(settings);
+            unsafe
+            {
+                GLFW.SetWindowAttrib(created.WindowPtr, WindowAttribute.FocusOnShow, false);
+            }
+
+            return created;
+        }
+    }
+
+    private void LoadHero(HeroDetail detail)
+    {
+        if (detail.Hero.ModelPath is not { } modelPath)
+        {
+            throw new InvalidOperationException($"{detail.Hero.Name} has no model.");
+        }
+
+        using var resource = loader!.LoadFileCompiled(modelPath)
+            ?? throw new FileNotFoundException($"{modelPath} is not in the game files.", modelPath);
+        if (resource.DataBlock is not Model model)
+        {
+            throw new InvalidDataException($"{modelPath} is not a model.");
+        }
+
+        var scene = renderer!.Scene;
+        modelNode = new ModelSceneNode(scene, model);
+        scene.Add(modelNode, true);
+        skeletonNode = new SkeletonSceneNode(scene, modelNode.AnimationController.Pose, model.Skeleton, model.Attachments);
+        scene.Add(skeletonNode, true);
+
+        hero = detail;
+        foreach (var s in renderer.Scenes)
+        {
+            s.Initialize();
+        }
+
+        FrameCamera();
+        ApplyOptions(options);
+        rendererContext!.ShaderLoader.LinkLoadedShaders();
+        dirty = true;
+    }
+
+    private void FrameCamera()
+    {
+        var box = modelNode!.BoundingBox;
+        framedTarget = box.Center;
+        var extent = box.Size * 1.15f;
+        var halfFov = FieldOfView * MathF.PI / 360f;
+        framedDistance = Math.Max(extent.Z, Math.Max(extent.X, extent.Y)) * 0.5f / MathF.Tan(halfFov) + extent.X * 0.5f;
+        target = framedTarget;
+        distance = framedDistance;
+    }
+
+    private void PlayClip(string clipPath)
+    {
+        if (modelNode is null)
+        {
+            throw new InvalidOperationException("Load a hero before playing a clip.");
+        }
+
+        if (!modelNode.Animations.ContainsKey(clipPath))
+        {
+            using var resource = loader!.LoadFileCompiled(clipPath)
+                ?? throw new FileNotFoundException($"{clipPath} is not in the game files.", clipPath);
+            if (resource.DataBlock is not AnimationClip clip)
+            {
+                throw new InvalidDataException($"{clipPath} is not an animation clip.");
+            }
+
+            modelNode.LoadAnimationClip(clip);
+        }
+
+        var animation = modelNode.Animations.TryGetValue(clipPath, out var byPath)
+            ? byPath
+            : modelNode.Animations.Values.LastOrDefault(a => clipPath.StartsWith(a.Name, StringComparison.OrdinalIgnoreCase)
+                || a.Name.StartsWith(clipPath, StringComparison.OrdinalIgnoreCase));
+        if (animation is null)
+        {
+            throw new InvalidDataException($"{clipPath} loaded but the renderer lists it under another name.");
+        }
+
+        modelNode.SetAnimation(animation);
+        modelNode.AnimationController.IsPaused = false;
+        modelNode.AnimationController.Frame = 0;
+        playback = playback with { ClipPath = clipPath };
+        dirty = true;
+        ReportPlayback(force: true);
+    }
+
+    private void ApplyOptions(ViewportOptions value)
+    {
+        options = value;
+        if (renderer is null)
+        {
+            return;
+        }
+
+        renderer.IsWireframe = value.Wireframe;
+        var mode = value.Textures ? "Default" : "Diffuse";
+        renderer.Settings.RenderMode = RenderModes.GetShaderId(mode);
+        renderer.Postprocess.Enabled = renderer.Settings.RenderMode == 0;
+        foreach (var node in renderer.Scenes.SelectMany(static s => s.AllNodes))
+        {
+            node.SetRenderMode(mode);
+        }
+
+        if (skeletonNode is not null)
+        {
+            skeletonNode.ShowBones = value.Skeleton;
+        }
+
+        SetWeaponVisible(value.Weapon);
+        dirty = true;
+    }
+
+    private void SetWeaponVisible(bool visible)
+    {
+        if (modelNode is null || hero is null)
+        {
+            return;
+        }
+
+        if (visible)
+        {
+            foreach (var (list, call) in hiddenWeaponCalls)
+            {
+                list.Add(call);
+            }
+
+            modelNode.RenderableMeshes.AddRange(hiddenWeaponMeshes);
+            hiddenWeaponCalls.Clear();
+            hiddenWeaponMeshes.Clear();
+            dirty = true;
+            return;
+        }
+
+        if (hiddenWeaponCalls.Count > 0 || hiddenWeaponMeshes.Count > 0)
+        {
+            return;
+        }
+
+        foreach (var mesh in modelNode.RenderableMeshes.ToList())
+        {
+            var calls = mesh.DrawCalls.ToList();
+            var weaponCalls = calls.Where(call => IsWeapon(mesh.Name, call.Material.Material.Name)).ToList();
+            if (weaponCalls.Count == 0)
+            {
+                continue;
+            }
+
+            // A whole weapon mesh leaves the visible list, as a body group switch does; a section inside a mesh
+            // loses its draw calls.
+            if (weaponCalls.Count == calls.Count)
+            {
+                modelNode.RenderableMeshes.Remove(mesh);
+                hiddenWeaponMeshes.Add(mesh);
+                continue;
+            }
+
+            foreach (var list in new[] { mesh.DrawCallsOpaque, mesh.DrawCallsOverlay, mesh.DrawCallsBlended })
+            {
+                foreach (var call in list.Where(weaponCalls.Contains).ToList())
+                {
+                    list.Remove(call);
+                    hiddenWeaponCalls.Add((list, call));
+                }
+            }
+        }
+
+        logger.LogInformation("Weapon hidden: {Meshes} meshes and {Sections} sections; parts {Parts}", hiddenWeaponMeshes.Count, hiddenWeaponCalls.Count,
+            string.Join(", ", hero.Weapon.Parts));
+    }
+
+    /// <summary>The renderer names meshes <c>models/.../haze.vmdl_c:haze_gun_l</c>; weapon parts by the part after the colon.</summary>
+    private bool IsWeapon(string meshName, string? materialName) =>
+        hero!.Weapon.Parts.Any(part =>
+            string.Equals(part.Mesh, meshName[(meshName.LastIndexOf(':') + 1)..], StringComparison.OrdinalIgnoreCase)
+            && (part.Material is null || SameMaterial(part.Material, materialName)));
+
+    /// <summary>Weapon parts name materials by file name (<c>haze_v2_gun</c>); the renderer by path.</summary>
+    private static bool SameMaterial(string a, string? b) =>
+        b is not null && string.Equals(MaterialLeaf(a), MaterialLeaf(b), StringComparison.OrdinalIgnoreCase);
+
+    private static string MaterialLeaf(string path)
+    {
+        var leaf = path.Replace('\\', '/');
+        leaf = leaf[(leaf.LastIndexOf('/') + 1)..];
+        if (leaf.EndsWith(GameFileLoader.CompiledFileSuffix, StringComparison.OrdinalIgnoreCase))
+        {
+            leaf = leaf[..^GameFileLoader.CompiledFileSuffix.Length];
+        }
+
+        return leaf.EndsWith(".vmat", StringComparison.OrdinalIgnoreCase) ? leaf[..^5] : leaf;
+    }
+
+    private bool SizeChanged()
+    {
+        var wanted = Presentation == ViewportPresentation.NativeChild ? NativeClientSize() : requestedSize;
+        return wanted != size;
+    }
+
+    private (int, int) NativeClientSize() =>
+        window is null ? (0, 0) : Win32.ClientSize(NativeHandle());
+
+    private unsafe nint NativeHandle() => GLFW.GetWin32Window(window!.WindowPtr);
+
+    private bool DrawFrame()
+    {
+        var wanted = Presentation == ViewportPresentation.NativeChild ? NativeClientSize() : requestedSize;
+        if (wanted.Item1 <= 0 || wanted.Item2 <= 0)
+        {
+            return false;
+        }
+
+        if (wanted != size)
+        {
+            size = wanted;
+            mainFramebuffer!.Resize(size.Width, size.Height);
+            outputFramebuffer!.Resize(size.Width, size.Height);
+            renderer!.Camera.SetViewportSize(size.Width, size.Height);
+        }
+
+        ViewportFrame? frame = null;
+        if (Presentation == ViewportPresentation.Offscreen)
+        {
+            frame = TakeFreeFrame();
+            if (frame is null)
+            {
+                return false;
+            }
+        }
+
+        var now = Stopwatch.GetTimestamp();
+        var timestep = lastFrame == 0 ? 0f : MathF.Min(0.1f, (float)Stopwatch.GetElapsedTime(lastFrame, now).TotalSeconds);
+        lastFrame = now;
+
+        PlaceCamera();
+
+        var camera = renderer!.Camera;
+        renderer.Update(new Scene.UpdateContext { Camera = camera, TextRenderer = textRenderer!, Timestep = timestep });
+
+        var renderContext = new Scene.RenderContext
+        {
+            Camera = camera,
+            Framebuffer = mainFramebuffer!,
+            Textures = renderer.Textures,
+            Scene = renderer.Scene,
+        };
+        renderer.Render(renderContext);
+
+        toolsPass!.ShowGrid = options.Grid;
+        renderer.ForceResolveSceneDepth = options.Grid;
+        var target = Presentation == ViewportPresentation.NativeChild ? Framebuffer.GLDefaultFramebuffer : outputFramebuffer!;
+        toolsPass.Render(renderer, target, selectionVisuals!, overlayShapes, textRenderer!);
+        textRenderer!.Render(camera, renderer.ResolvedSceneDepth);
+
+        if (frame is not null)
+        {
+            ReadInto(frame);
+            FrameReady?.Invoke(this, frame);
+        }
+        else
+        {
+            window!.Context.SwapBuffers();
+        }
+
+        dirty = false;
+        ReportPlayback(force: false);
+        return true;
+    }
+
+    private void PlaceCamera()
+    {
+        var yawRad = yaw * MathF.PI / 180f;
+        var pitchRad = pitch * MathF.PI / 180f;
+        var offset = new Vector3(MathF.Cos(pitchRad) * MathF.Cos(yawRad), MathF.Cos(pitchRad) * MathF.Sin(yawRad), MathF.Sin(pitchRad));
+        var camera = renderer!.Camera;
+        camera.SetLocation(target + offset * distance);
+        camera.LookAt(target);
+    }
+
+    private ViewportFrame? TakeFreeFrame()
+    {
+        lock (frameLock)
+        {
+            for (var i = 0; i < frames.Length; i++)
+            {
+                if (framesInUse[i])
+                {
+                    continue;
+                }
+
+                var bytes = size.Width * size.Height * 4;
+                if (frames[i] is null || frames[i]!.Pixels.Length != bytes)
+                {
+                    frames[i] = new ViewportFrame(this, new byte[bytes]);
+                }
+
+                frames[i]!.Width = size.Width;
+                frames[i]!.Height = size.Height;
+                framesInUse[i] = true;
+                return frames[i];
+            }
+
+            return null;
+        }
+    }
+
+    internal void ReleaseFrame(ViewportFrame frame)
+    {
+        lock (frameLock)
+        {
+            var index = Array.IndexOf(frames, frame);
+            if (index >= 0)
+            {
+                framesInUse[index] = false;
+            }
+        }
+
+        wake.Set();
+    }
+
+    private unsafe void ReadInto(ViewportFrame frame)
+    {
+        outputFramebuffer!.Bind(FramebufferTarget.ReadFramebuffer);
+        GL.PixelStore(PixelStoreParameter.PackAlignment, 4);
+        fixed (byte* pixels = frame.Pixels)
+        {
+            GL.ReadPixels(0, 0, frame.Width, frame.Height, PixelFormat.Bgra, PixelType.UnsignedByte, (IntPtr)pixels);
+        }
+    }
+
+    private void ReportPlayback(bool force)
+    {
+        var controller = modelNode?.AnimationController;
+        var animation = controller?.ActiveAnimation;
+        var frame = animation is null ? 0 : controller!.Frame;
+        if (!force && frame == lastReportedFrame)
+        {
+            return;
+        }
+
+        lastReportedFrame = frame;
+        playback = new PlaybackState(
+            playback.ClipPath,
+            frame,
+            animation?.FrameCount ?? 0,
+            animation?.Fps ?? 0,
+            Playing: controller is { IsPaused: false } && animation is not null,
+            Loop: controller?.Looping ?? true,
+            Speed: controller?.FrametimeMultiplier ?? 1);
+        PlaybackChanged?.Invoke(this, playback);
+    }
+
+    private void TearDown()
+    {
+        try
+        {
+            selectionVisuals = null;
+            toolsPass = null;
+            renderer?.Dispose();
+            rendererContext?.Dispose();
+            graphicsContext?.End();
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "The viewport did not release everything");
+        }
+
+        loader?.Dispose();
+        package?.Dispose();
+    }
+
+    /// <summary>Stops the render thread and releases the renderer. The child window goes with the host that owns it.</summary>
+    public void Dispose()
+    {
+        stopping = true;
+        wake.Set();
+        if (thread.IsAlive)
+        {
+            thread.Join(TimeSpan.FromSeconds(5));
+        }
+
+        if (window is not null)
+        {
+            lock (GlfwLock)
+            {
+                window.Dispose();
+            }
+
+            window = null;
+        }
+
+        wake.Dispose();
+        frameTimer.Dispose();
+    }
+
+    private sealed class GlfwSurface(IGLFWGraphicsContext context) : IGraphicsSurface
+    {
+        public void Begin() => context.MakeCurrent();
+
+        public void End() => context.MakeNoneCurrent();
+    }
+}

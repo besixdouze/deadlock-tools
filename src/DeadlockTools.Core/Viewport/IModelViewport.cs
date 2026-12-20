@@ -1,0 +1,58 @@
+using DeadlockTools.Core.Heroes;
+
+namespace DeadlockTools.Core.Viewport;
+
+/// <summary>What the viewport toolbar switches on and off.</summary>
+/// <param name="Textures">Off shows the shading without colour textures.</param>
+/// <param name="Weapon">Off hides the meshes and sections <see cref="HeroDetail.Weapon"/> names.</param>
+public sealed record ViewportOptions(bool Grid, bool Wireframe, bool Skeleton, bool Textures, bool Weapon)
+{
+    public static ViewportOptions Default { get; } = new(Grid: true, Wireframe: false, Skeleton: false, Textures: true, Weapon: true);
+}
+
+/// <summary>The clip the viewport plays and where it is in it.</summary>
+/// <param name="Frame">Zero-based frame shown, from 0 to <c>FrameCount - 1</c>.</param>
+public sealed record PlaybackState(string? ClipPath, int Frame, int FrameCount, float Fps, bool Playing, bool Loop, float Speed)
+{
+    public static PlaybackState None { get; } = new(null, 0, 0, 0, Playing: false, Loop: true, Speed: 1);
+}
+
+/// <summary>
+/// The 3D preview of one hero, drawn by the game's own renderer. Every call returns at once: the work happens on
+/// the viewport's render thread, never on the caller's.
+/// </summary>
+public interface IModelViewport : IDisposable
+{
+    /// <summary>Loads the hero's model in its bind pose. A viewport shows one hero: call this once.</summary>
+    Task LoadAsync(HeroDetail hero, CancellationToken ct);
+
+    /// <summary>Decodes the clip the first time, then plays it from its first frame.</summary>
+    Task PlayAsync(string clipPath, CancellationToken ct);
+
+    void SetPlaying(bool playing);
+
+    void SeekFrame(int frame);
+
+    void SetSpeed(float speed);
+
+    void SetLoop(bool loop);
+
+    void SetOptions(ViewportOptions options);
+
+    /// <summary>Frames the whole hero from the front.</summary>
+    void ResetCamera();
+
+    /// <summary>Turns the camera around the hero. Deltas are in pixels the pointer moved.</summary>
+    void Orbit(float dx, float dy);
+
+    /// <summary>Moves the camera and its target sideways, in pixels the pointer moved.</summary>
+    void Pan(float dx, float dy);
+
+    /// <summary>Moves the camera closer (positive) or further, in wheel notches.</summary>
+    void Zoom(float notches);
+
+    PlaybackState Playback { get; }
+
+    /// <summary>Raised on the render thread when <see cref="Playback"/> changes frame, clip or state.</summary>
+    event EventHandler<PlaybackState>? PlaybackChanged;
+}

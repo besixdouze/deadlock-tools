@@ -12,7 +12,9 @@ The app reads the user's own installed game files; no game content is distribute
 | SharpGLTF.Core (VRF dependency) | MIT | glTF writing |
 | SkiaSharp (VRF dependency) | MIT | Texture decoding |
 | OpenTK | MIT | OpenGL context for the viewport |
-| Avalonia, CommunityToolkit.Mvvm | MIT | Interface |
+| GLFW (native, inside OpenTK.redist.glfw) | zlib | Window and OpenGL context creation |
+| Avalonia, Avalonia.Themes.Fluent, Avalonia.Fonts.Inter, CommunityToolkit.Mvvm | MIT | Interface |
+| Inter typeface by Rasmus Andersson (inside Avalonia.Fonts.Inter) | SIL Open Font License 1.1 | Interface text |
 | Microsoft.Data.Sqlite, Microsoft.Extensions.Logging | MIT | Index, logging |
 | SQLitePCLRaw.bundle_e_sqlite3, SQLitePCLRaw.core (Microsoft.Data.Sqlite dependencies) | Apache-2.0 | Native SQLite binding |
 | SQLite (inside SQLitePCLRaw) | Public domain | Index database engine |
@@ -21,11 +23,21 @@ The app reads the user's own installed game files; no game content is distribute
 ValveResourceFormat: Copyright (c) ValveResourceFormat Contributors, MIT licence,
 https://github.com/ValveResourceFormat/ValveResourceFormat
 
+## Bundled assets
+
+- `src/DeadlockTools.Viewport/Resources/industrial_sunset_puresky.vtex_c`: Poly Haven "Industrial Sunset (Pure Sky)"
+  HDRI by Sergej Majboroda and Jarod Guest, CC0-1.0, https://polyhaven.com/a/industrial_sunset_puresky. The compiled
+  file is the one ValveResourceFormat ships in `GUI/Utils` for its viewer's default lighting; it is not a game file.
+
 ## Code and knowledge reused
 
 - No source code has been copied from ValveResourceFormat. Its source (tag 21.2) was read to confirm APIs and
   behaviour, for example how the glTF exporter names animations and gives default skin weights, and how its
   Deadlock `pbr` shader reads the tint and rim masks.
+- The viewport (`DeadlockTools.Viewport`) drives VRF's renderer in the order VRF's own viewer does
+  (`GLSceneViewer`, `GLBaseControl`, `RenderLoopThread`, read at tag 21.2): renderer set-up, default lighting from
+  the bundled sky, the tools pass for the grid, one render thread per OpenGL context. The code is written here, not
+  copied.
 - The Blender import recipe in `tools/blender/verify_package.py` and `blender/deadlock_tools_blender/importer.py` comes
   from the project brief. Blender's bundled glTF importer (io_scene_gltf2, Apache-2.0) was read to confirm how it
   names animations (63 bytes, `find_unused_name`), stashes them on NLA tracks and converts time to frames; none of

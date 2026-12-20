@@ -1,11 +1,27 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Avalonia interface, talks to Core interfaces only. Screens arrive in Milestone 3. -->
+  <!-- Avalonia interface. Talks to Core interfaces, Source2's public API and the Viewport. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>$(DtExeName)-app</AssemblyName>
+    <RootNamespace>DeadlockTools.App</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\data\overrides.json" Link="data\overrides.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DeadlockTools.Core\DeadlockTools.Core.csproj" />
+    <ProjectReference Include="..\DeadlockTools.Source2\DeadlockTools.Source2.csproj" />
+    <ProjectReference Include="..\DeadlockTools.Viewport\DeadlockTools.Viewport.csproj" />
   </ItemGroup>
 </Project>

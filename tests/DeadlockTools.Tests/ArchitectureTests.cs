@@ -11,8 +11,8 @@ public class ArchitectureTests
 {
     private static readonly string[] VrfPackagePrefixes = ["ValveResourceFormat"];
 
-    // VRF and the libraries its public API is built from.
-    private static readonly string[] VrfAssemblyPrefixes = ["ValveResourceFormat", "ValvePak", "ValveKeyValue", "SharpGLTF", "KeyValues2"];
+    // VRF and the libraries its public API is built from; the renderer's is built on OpenTK.
+    private static readonly string[] VrfAssemblyPrefixes = ["ValveResourceFormat", "ValvePak", "ValveKeyValue", "SharpGLTF", "KeyValues2", "OpenTK"];
 
     private static readonly string[] ProjectsAllowedToReferenceVrf = ["DeadlockTools.Source2", "DeadlockTools.Viewport"];
 
@@ -47,6 +47,7 @@ public class ArchitectureTests
 
     [TestCase("DeadlockTools.Core")]
     [TestCase("deadlock-tools")]
+    [TestCase("deadlock-tools-app")]
     public void AssemblyDoesNotLinkVrf(string assemblyName)
     {
         var path = Path.Combine(AppContext.BaseDirectory, assemblyName + ".dll");
@@ -63,10 +64,11 @@ public class ArchitectureTests
         Assert.That(MetadataReferences(path).Where(IsVrfAssembly), Is.Empty);
     }
 
-    [Test]
-    public void Source2PublicApiHasNoVrfTypes()
+    [TestCase(typeof(DeadlockTools.Source2.SteamGameLocator))]
+    [TestCase(typeof(DeadlockTools.Viewport.HeroViewport))]
+    public void PublicApiHasNoVrfTypes(Type typeInAssembly)
     {
-        var assembly = typeof(DeadlockTools.Source2.SteamGameLocator).Assembly;
+        var assembly = typeInAssembly.Assembly;
         var offenders = new List<string>();
 
         foreach (var type in assembly.GetExportedTypes())

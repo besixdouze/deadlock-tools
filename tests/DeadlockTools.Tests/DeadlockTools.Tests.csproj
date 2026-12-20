@@ -11,5 +11,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\DeadlockTools.Core\DeadlockTools.Core.csproj" />
     <ProjectReference Include="..\..\src\DeadlockTools.Source2\DeadlockTools.Source2.csproj" />
+    <ProjectReference Include="..\..\src\DeadlockTools.Viewport\DeadlockTools.Viewport.csproj" />
   </ItemGroup>
 </Project>
