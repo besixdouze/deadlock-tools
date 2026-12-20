@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "app_version": "0.1.0",
+  "game_build": 6916,
+  "tested_build": 6916,
+  "parser": "ValveResourceFormat 21.2.7894",
+  "hero": {
+    "id": "hero_example",
+    "name": "Example",
+    "model": "models/heroes/example/example.vmdl"
+  },
+  "gltf": "example.gltf",
+  "start_clip": "models/heroes/example/clips/stand_idle",
+  "clips": [
+    {
+      "gltf_name": "models/heroes/example/clips/stand_idle",
+      "action_name": "Example | stand_idle",
+      "path": "models/heroes/example/clips/stand_idle.vnmclip",
+      "fps": 30,
+      "frames": 56,
+      "duration": 1.8333,
+      "additive": false,
+      "group": "Idle"
+    }
+  ],
+  "weapon": {
+    "meshes": [
+      "example.gun"
+    ],
+    "parts": [
+      {
+        "mesh": "example.gun",
+        "material": null
+      },
+      {
+        "mesh": "example.body",
+        "material": "example_gun"
+      }
+    ],
+    "bones": [
+      "weapon"
+    ],
+    "confidence": "high",
+    "explanation": "100 % on weapon bones.",
+    "related_models": []
+  },
+  "meshes": [
+    {
+      "gltf_name": "example.gun",
+      "source_name": "gun",
+      "visible_by_default": true,
+      "is_weapon": true
+    }
+  ],
+  "materials": [
+    {
+      "name": "example",
+      "path": "models/heroes/example/materials/example.vmat",
+      "shader": "pbr.vfx",
+      "extra_textures": {
+        "g_tTintMaskRimLightMask": "extra_textures/example_tint_rim_mask.png"
+      }
+    }
+  ],
+  "warnings": [
+    "a warning"
+  ]
+}
