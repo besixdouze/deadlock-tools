@@ -1,0 +1,69 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using DeadlockTools.Core.Blender;
+using DeadlockTools.Core.Cache;
+
+namespace DeadlockTools.Core.Settings;
+
+/// <summary>The app's settings, in <c>settings.json</c> in the data folder. Every value has a working default.</summary>
+public sealed record AppSettings
+{
+    public const string FileName = "settings.json";
+
+    public static string DefaultPath => Path.Combine(Branding.DataFolder, FileName);
+
+    public static string DefaultExportFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), Branding.ProductName, "Exports");
+
+    /// <summary>The Deadlock folder the user confirmed; null means detect it through Steam.</summary>
+    public string? GameFolder { get; init; }
+
+    public string ExportFolder { get; init; } = DefaultExportFolder;
+
+    /// <summary>blender.exe for installing the add-on; null means the newest one in Program Files.</summary>
+    public string? BlenderPath { get; init; }
+
+    public long ImageCacheBytes { get; init; } = ImageCache.DefaultMaxBytes;
+
+    /// <summary>Show heroes the game has not released on the Characters screen.</summary>
+    public bool ShowUnreleased { get; init; }
+
+    /// <summary>What Blender does when the scene's frame rate differs from the clips'.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<FrameRateChoice>))]
+    public FrameRateChoice SendFrameRate { get; init; } = FrameRateChoice.Ask;
+
+    /// <summary>Export meshes the default body group hides.</summary>
+    public bool IncludeHiddenMeshes { get; init; }
+
+    /// <summary>Whether the first-run steps were finished or skipped.</summary>
+    public bool FirstRunDone { get; init; }
+
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+
+    /// <summary>Reads the settings; a missing file gives defaults, an unreadable one gives defaults and a note.</summary>
+    public static AppSettings Load(string path, out string? problem)
+    {
+        problem = null;
+        if (!File.Exists(path))
+        {
+            return new AppSettings();
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Json) ?? new AppSettings();
+        }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+        {
+            problem = $"{path} could not be read ({e.Message}); the defaults are used until the settings are saved again.";
+            return new AppSettings();
+        }
+    }
+
+    public void Save(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temporary = path + ".tmp";
+        File.WriteAllText(temporary, JsonSerializer.Serialize(this, Json));
+        File.Move(temporary, path, overwrite: true);
+    }
+}

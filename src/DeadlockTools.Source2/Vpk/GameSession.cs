@@ -82,6 +82,9 @@ public sealed class GameSession : IDisposable
 
     internal Stream? OpenRaw(string path) => Loader.GetFileStream(path);
 
+    /// <summary>The CRC32 the pak01 directory stores for a compiled file, or null when the file is not in it.</summary>
+    public uint? CompiledChecksum(string path) => package.FindEntry(path + GameFileLoader.CompiledFileSuffix)?.CRC32;
+
     /// <summary>Every entry of the pak01 directory, with the CRC32 and size the directory stores. Reads no file data.</summary>
     public IReadOnlyList<IndexEntry> ListEntries() =>
         [.. package.Entries!.SelectMany(static kv => kv.Value)

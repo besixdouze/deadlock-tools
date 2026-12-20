@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using DeadlockTools.Core;
 using DeadlockTools.Core.Blender;
 using DeadlockTools.Core.Export;
@@ -8,7 +7,7 @@ namespace DeadlockTools.Cli;
 /// <summary>send, blender status and blender install: the commands that talk to Blender rather than the game.</summary>
 internal static class BlenderCommand
 {
-    public const string AddonFolderName = "deadlock_tools_blender";
+    public const string AddonFolderName = AddonInstaller.AddonFolderName;
 
     public static int Send(CliArgs options)
     {
@@ -121,103 +120,25 @@ internal static class BlenderCommand
     private static int Install(CliArgs options)
     {
         var blender = FindBlender(options.Value("--blender"));
-        var source = FindAddonSource();
-        var build = Path.Combine(Path.GetTempPath(), $"{Branding.DataFolderName}-addon-{Environment.ProcessId}");
-        Directory.CreateDirectory(build);
-        try
+        var source = AddonInstaller.FindAddonSource()
+            ?? throw new FileNotFoundException($"blender/{AddonFolderName} was not found next to the executable or in this folder's parents.");
+        var progress = new Commands.SyncProgress<string>(step => Console.Error.WriteLine($"  {step}"));
+        var result = AddonInstaller.InstallAsync(blender, source, progress, CancellationToken.None).GetAwaiter().GetResult();
+        if (!result.Installed)
         {
-            Console.Error.WriteLine($"  Building the add-on from {source}");
-            var (code, output) = Run(blender, ["--background", "--factory-startup", "--command", "extension", "build",
-                "--source-dir", source, "--output-dir", build]);
-            var zip = Directory.EnumerateFiles(build, "*.zip").SingleOrDefault();
-            if (code != 0 || zip is null)
-            {
-                Console.Error.WriteLine(output);
-                Console.Error.WriteLine($"Blender could not build the add-on (exit {code}).");
-                return ExitCodes.Failed;
-            }
-
-            // Not --factory-startup: installing and enabling updates the user's own preferences.
-            Console.Error.WriteLine($"  Installing {Path.GetFileName(zip)} into {blender}");
-            (code, output) = Run(blender, ["--command", "extension", "install-file", "--repo", "user_default", "--enable", zip]);
-            Console.WriteLine(output.Trim());
-            if (code != 0)
-            {
-                Console.Error.WriteLine($"Blender could not install the add-on (exit {code}).");
-                return ExitCodes.Failed;
-            }
-
-            Console.WriteLine($"Installed and enabled {Path.GetFileName(zip)}. Restart Blender if it is open; the add-on then listens for {Branding.ExeName} send.");
-            return ExitCodes.Ok;
-        }
-        finally
-        {
-            try
-            {
-                Directory.Delete(build, recursive: true);
-            }
-            catch (IOException)
-            {
-            }
-        }
-    }
-
-    private static (int Code, string Output) Run(string exe, IEnumerable<string> args)
-    {
-        var start = new ProcessStartInfo(exe) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-        foreach (var arg in args)
-        {
-            start.ArgumentList.Add(arg);
+            Console.Error.WriteLine(result.Output);
+            Console.Error.WriteLine(result.Message);
+            return ExitCodes.Failed;
         }
 
-        using var process = Process.Start(start) ?? throw new InvalidOperationException($"Could not start {exe}.");
-        var stderr = process.StandardError.ReadToEndAsync();
-        var stdout = process.StandardOutput.ReadToEnd();
-        process.WaitForExit();
-        return (process.ExitCode, stdout + stderr.GetAwaiter().GetResult());
+        Console.WriteLine(result.Output.Trim());
+        Console.WriteLine($"{result.Message} The add-on then listens for {Branding.ExeName} send.");
+        return ExitCodes.Ok;
     }
 
     /// <summary>--blender, DEADLOCK_TOOLS_BLENDER, else the newest Blender in Program Files.</summary>
-    internal static string FindBlender(string? given)
-    {
-        var path = given ?? Environment.GetEnvironmentVariable("DEADLOCK_TOOLS_BLENDER");
-        if (path is not null)
-        {
-            return File.Exists(path) ? path : throw new UsageException($"No Blender at {path}.");
-        }
-
-        var foundation = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Blender Foundation");
-        var newest = Directory.Exists(foundation)
-            ? Directory.EnumerateDirectories(foundation)
-                .Select(static d => (Folder: d, Version: Version.TryParse(Path.GetFileName(d).Replace("Blender", "").Trim(), out var v) ? v : null))
-                .Where(static x => x.Version is not null && x.Version >= new Version(5, 2) && File.Exists(Path.Combine(x.Folder, "blender.exe")))
-                .OrderByDescending(static x => x.Version)
-                .Select(static x => Path.Combine(x.Folder, "blender.exe"))
-                .FirstOrDefault()
-            : null;
-        return newest ?? throw new UsageException($"No Blender 5.2 or newer found in {foundation}. Pass --blender <blender.exe>.");
-    }
-
-    /// <summary>blender/deadlock_tools_blender next to the executable, else in the repository the command runs from.</summary>
-    private static string FindAddonSource()
-    {
-        var beside = Path.Combine(AppContext.BaseDirectory, "blender", AddonFolderName);
-        if (File.Exists(Path.Combine(beside, "blender_manifest.toml")))
-        {
-            return beside;
-        }
-
-        for (var folder = new DirectoryInfo(Environment.CurrentDirectory); folder is not null; folder = folder.Parent)
-        {
-            var candidate = Path.Combine(folder.FullName, "blender", AddonFolderName);
-            if (File.Exists(Path.Combine(candidate, "blender_manifest.toml")))
-            {
-                return candidate;
-            }
-        }
-
-        throw new FileNotFoundException($"blender/{AddonFolderName} was not found next to the executable or in this folder's parents.");
-    }
+    internal static string FindBlender(string? given) =>
+        AddonInstaller.FindBlender(given, out var problem) ?? throw new UsageException($"{problem} Pass --blender <blender.exe>.");
 
     private static FrameRateChoice ParseFrameRate(string? value) => value?.ToLowerInvariant() switch
     {

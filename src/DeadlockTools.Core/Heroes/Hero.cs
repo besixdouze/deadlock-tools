@@ -6,6 +6,9 @@ namespace DeadlockTools.Core.Heroes;
 /// <param name="ModelPath">m_strModelName, e.g. <c>models/heroes_staging/haze/haze.vmdl</c>.</param>
 /// <param name="DevelopmentState">m_eHeroDevelopmentState, e.g. <c>EHeroDevState_Release</c>.</param>
 /// <param name="WeaponAbility">m_mapBoundAbilities.ESlot_Weapon_Primary, e.g. <c>citadel_weapon_haze_set</c>.</param>
+/// <param name="CardImage">
+/// m_strIconHeroCard as a compiled resource path, e.g. <c>panorama/images/heroes/haze_card_psd.vtex</c>.
+/// </param>
 public sealed record HeroSummary(
     string Id,
     string Name,
@@ -14,7 +17,8 @@ public sealed record HeroSummary(
     string? DevelopmentState,
     bool Disabled,
     bool InDevelopment,
-    string? WeaponAbility)
+    string? WeaponAbility,
+    string? CardImage = null)
 {
     public bool IsReleased => HeroRules.IsReleased(DevelopmentState, Disabled, InDevelopment);
 }

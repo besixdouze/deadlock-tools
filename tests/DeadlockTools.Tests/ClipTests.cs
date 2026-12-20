@@ -72,3 +72,53 @@ public class ClipNameTests
         Assert.That(clip.Group, Is.EqualTo("Jump"));
     }
 }
+
+public class ClipPresetTests
+{
+    private static ClipInfo Clip(string leaf, int frames = 30, bool additive = false) =>
+        new($"models/heroes/example/clips/{leaf}.vnmclip", frames, 30, frames / 30f, additive, "example.vnmskel", true);
+
+    // Names as Haze's graphs have them (build 6916), trimmed to the ones that compete.
+    private static readonly ClipInfo[] HazeLike =
+    [
+        Clip("weapon_stand_idle"), Clip("item_stand_idle"), Clip("weapon_crouch_idle", frames: 1),
+        Clip("hideout_crouch_walk_n"), Clip("hideout_crouch_walk_center"),
+        Clip("weapon_run_center"), Clip("weapon_run_n"), Clip("invis_run_n"), Clip("weapon_crouch_run_n"),
+        Clip("jump_zipline"), Clip("jump_ground"), Clip("jump_hideout_start"), Clip("dash_air_forward"),
+        Clip("in_air_loop_down"), Clip("jump_hideout_in_air_loop"),
+        Clip("landing_impact_idle", additive: true),
+        Clip("shoot_idle_l", additive: true), Clip("ability_bullet_flurry"),
+    ];
+
+    [Test]
+    public void EssentialsTakeTheStartClipAndOnePlainClipPerMotion()
+    {
+        var names = ClipPresets.Essentials(HazeLike, null).Select(static c => c.Name);
+
+        // No plain walk: the crouch walk is the only one. No landing: the only one is an offset clip.
+        Assert.That(names, Is.EqualTo(new[] { "weapon_stand_idle", "hideout_crouch_walk_n", "weapon_run_n", "jump_ground", "in_air_loop_down" }));
+    }
+
+    [Test]
+    public void EssentialsFollowTheStartClipOverride()
+    {
+        var names = ClipPresets.Essentials(HazeLike, "item_stand_idle").Select(static c => c.Name).ToList();
+        Assert.That(names[0], Is.EqualTo("item_stand_idle"));
+        Assert.That(names, Does.Contain("weapon_run_n"), "no item run exists, so the forward run with the fewest tokens");
+    }
+
+    [Test]
+    public void AllMovementIsTheIdleMovementAndJumpGroups()
+    {
+        var groups = ClipPresets.Select(ClipPreset.AllMovement, HazeLike, null).Select(static c => c.Group).Distinct();
+        Assert.That(groups, Is.EquivalentTo(new[] { "Idle", "Movement", "Jump" }));
+    }
+
+    [Test]
+    public void EverythingIsEveryClip() =>
+        Assert.That(ClipPresets.Select(ClipPreset.Everything, HazeLike, null), Is.EqualTo(HazeLike));
+
+    [Test]
+    public void EssentialsOfNoClipsIsEmpty() =>
+        Assert.That(ClipPresets.Essentials([], null), Is.Empty);
+}

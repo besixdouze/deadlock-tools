@@ -1,3 +1,5 @@
+using DeadlockTools.Core.Clips;
+using DeadlockTools.Source2.Textures;
 using System.Text.Json.Nodes;
 using DeadlockTools.Core.Compatibility;
 using DeadlockTools.Core.Export;
@@ -65,6 +67,29 @@ public class GameTests
         Assert.That(detail.Weapon.Confidence, Is.EqualTo(WeaponConfidence.High));
         Assert.That(detail.Weapon.Meshes, Has.Count.EqualTo(2), "Haze carries two guns");
         Assert.That(detail.Materials.All(static m => m.Loaded), Is.True);
+    }
+
+    [Test]
+    public void HazeEssentialsCoverIdleRunAndJump()
+    {
+        var catalog = new HeroCatalog(Session);
+        var detail = catalog.Load("hero_haze");
+        var names = ClipPresets.Essentials(detail.Clips, catalog.DefaultClipOverride("hero_haze")).Select(static c => c.Name).ToList();
+
+        Assert.That(names[0], Is.EqualTo("weapon_stand_idle"));
+        Assert.That(names, Does.Contain("weapon_run_n").And.Contain("jump_ground"));
+    }
+
+    [Test]
+    public void EveryReleasedHeroHasACardImage()
+    {
+        var images = new PanoramaImages(Session);
+        var heroes = new HeroCatalog(Session).List().Where(static h => h.IsReleased).ToList();
+
+        Assert.That(heroes.Where(h => h.CardImage is null || images.Checksum(h.CardImage) is null).Select(static h => h.Id), Is.Empty);
+
+        var png = images.ReadPng(heroes.Single(static h => h.Id == "hero_haze").CardImage!, maxHeight: 256);
+        Assert.That(png.Take(4), Is.EqualTo(new byte[] { 0x89, 0x50, 0x4E, 0x47 }), "PNG signature");
     }
 
     [Test]

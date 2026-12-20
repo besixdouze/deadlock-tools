@@ -48,6 +48,7 @@ internal static class HeroRecordReader
                 DevelopmentState: record.GetNonEmptyStringProperty("m_eHeroDevelopmentState"),
                 Disabled: record.GetBooleanProperty("m_bDisabled"),
                 InDevelopment: record.GetBooleanProperty("m_bInDevelopment"),
+                CardImage: Textures.PanoramaImages.ResourcePath(record.GetNonEmptyStringProperty("m_strIconHeroCard")),
                 WeaponAbility: weapon));
         }
 
