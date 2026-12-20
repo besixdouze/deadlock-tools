@@ -1,4 +1,5 @@
 using DeadlockTools.Core.Clips;
+using DeadlockTools.Core.Diagnostics;
 using DeadlockTools.Source2.Textures;
 using System.Text.Json.Nodes;
 using DeadlockTools.Core.Compatibility;
@@ -90,6 +91,39 @@ public class GameTests
 
         var png = images.ReadPng(heroes.Single(static h => h.Id == "hero_haze").CardImage!, maxHeight: 256);
         Assert.That(png.Take(4), Is.EqualTo(new byte[] { 0x89, 0x50, 0x4E, 0x47 }), "PNG signature");
+    }
+
+    [Test]
+    public void EveryReleasedHeroHasAHandLetteredNameAndBackgroundArt()
+    {
+        var images = new PanoramaImages(Session);
+        var catalog = new HeroCatalog(Session);
+        var heroes = catalog.List().Where(static h => h.IsReleased).ToList();
+
+        Assert.That(catalog.ArtProblem, Is.Null);
+        Assert.That(heroes.Where(h => h.BackgroundImage is null || images.Checksum(h.BackgroundImage) is null).Select(static h => h.Id), Is.Empty,
+            "background art named by the hero background stylesheet and present in pak01");
+
+        var unreadable = new List<string>();
+        foreach (var hero in heroes)
+        {
+            try
+            {
+                var name = images.ReadVector(hero.NameImage ?? throw new InvalidOperationException("no m_strLogoImageEnglish"));
+                if (name.Paths.Count == 0 || name.Width <= 0)
+                {
+                    unreadable.Add($"{hero.Id}: empty");
+                }
+            }
+            catch (Exception e) when (e is AssetFailureException or InvalidOperationException)
+            {
+                unreadable.Add($"{hero.Id}: {e.Message}");
+            }
+        }
+
+        Assert.That(unreadable, Is.Empty, "hand-lettered names the app draws itself");
+        // Not every background follows the hero id: Abrams' record is hero_atlas.
+        Assert.That(heroes.Single(static h => h.Id == "hero_atlas").BackgroundImage, Is.EqualTo("panorama/images/heroes/backgrounds/abrams_bg_psd.vtex"));
     }
 
     [Test]

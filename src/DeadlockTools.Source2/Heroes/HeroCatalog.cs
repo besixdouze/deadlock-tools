@@ -27,10 +27,15 @@ public sealed class HeroCatalog(GameSession session, OverridesFile? overrides = 
             return cached;
         }
 
-        var heroes = HeroRecordReader.Read(session);
+        var backgrounds = HeroBackgrounds.Read(session);
+        ArtProblem = backgrounds.Problem;
+        var heroes = HeroRecordReader.Read(session, backgrounds);
         cached = [.. heroes.Select(ApplyOverrides)];
         return cached;
     }
+
+    /// <summary>Why heroes have no background art, when the game's hero background stylesheet could not be read.</summary>
+    public string? ArtProblem { get; private set; }
 
     public HeroSummary Find(string heroIdOrName)
     {

@@ -1,12 +1,14 @@
 using DeadlockTools.Core.Diagnostics;
+using DeadlockTools.Core.Images;
 using DeadlockTools.Source2.Vpk;
 using SkiaSharp;
+using ValveResourceFormat;
 using ValveResourceFormat.IO;
 using ValveResourceFormat.ResourceTypes;
 
 namespace DeadlockTools.Source2.Textures;
 
-/// <summary>Interface images of the game (hero cards), decoded for the app's own interface.</summary>
+/// <summary>Interface images of the game (hero cards, backgrounds, hand-lettered names), decoded for the app's own interface.</summary>
 public sealed class PanoramaImages(GameSession session)
 {
     private const string ImagesScheme = "file://{images}/";
@@ -33,6 +35,39 @@ public sealed class PanoramaImages(GameSession session)
         }
 
         return $"{ImagesFolder}{relative[..dot]}_{relative[(dot + 1)..]}.vtex".ToLowerInvariant();
+    }
+
+    /// <summary>
+    /// The compiled resource a vector image path names: <c>file://{images}/heroes/hero_names/haze.svg</c> compiles to
+    /// <c>panorama/images/heroes/hero_names/haze.vsvg_c</c> (pak01, build 6916): the extension changes, the name does
+    /// not. Null for null, empty, other schemes or other extensions.
+    /// </summary>
+    public static string? VectorResourcePath(string? imageUri)
+    {
+        if (string.IsNullOrWhiteSpace(imageUri) || !imageUri.StartsWith(ImagesScheme, StringComparison.OrdinalIgnoreCase) ||
+            !imageUri.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var relative = imageUri[ImagesScheme.Length..^".svg".Length].Replace('\\', '/');
+        return relative.Length == 0 || relative.EndsWith('/') ? null : $"{ImagesFolder}{relative}.vsvg".ToLowerInvariant();
+    }
+
+    /// <summary>Reads a compiled SVG (the hand-lettered hero names) as filled paths.</summary>
+    /// <exception cref="AssetFailureException">The file is missing, is not an SVG, or uses SVG the app does not draw.</exception>
+    public VectorGraphic ReadVector(string resourcePath)
+    {
+        using var resource = session.LoadCompiled(resourcePath);
+        if (resource.DataBlock is not Panorama { } panorama || resource.ResourceType != ResourceType.PanoramaVectorGraphic)
+        {
+            throw new AssetFailureException(FailureKind.UnsupportedFormat, resourcePath, $"{resourcePath} is not a vector image.");
+        }
+
+        var result = SvgPaths.Read(System.Text.Encoding.UTF8.GetString(panorama.Data));
+        return result.IsSuccess
+            ? result.Value
+            : throw new AssetFailureException(FailureKind.UnsupportedFormat, resourcePath, $"{resourcePath}: {result.Error}");
     }
 
     /// <summary>The checksum the game stores for an image, to key a cache by; null when the image is not in pak01.</summary>

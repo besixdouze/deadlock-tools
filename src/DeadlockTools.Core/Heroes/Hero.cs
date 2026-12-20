@@ -9,6 +9,14 @@ namespace DeadlockTools.Core.Heroes;
 /// <param name="CardImage">
 /// m_strIconHeroCard as a compiled resource path, e.g. <c>panorama/images/heroes/haze_card_psd.vtex</c>.
 /// </param>
+/// <param name="NameImage">
+/// m_strLogoImageEnglish, the hand-lettered name, as a compiled resource path, e.g.
+/// <c>panorama/images/heroes/hero_names/haze.vsvg</c>.
+/// </param>
+/// <param name="BackgroundImage">
+/// The hero's background art as the game's hero background stylesheet assigns it (its default when the hero has no
+/// rule), e.g. <c>panorama/images/heroes/backgrounds/haze_bg_psd.vtex</c>.
+/// </param>
 public sealed record HeroSummary(
     string Id,
     string Name,
@@ -18,7 +26,9 @@ public sealed record HeroSummary(
     bool Disabled,
     bool InDevelopment,
     string? WeaponAbility,
-    string? CardImage = null)
+    string? CardImage = null,
+    string? NameImage = null,
+    string? BackgroundImage = null)
 {
     public bool IsReleased => HeroRules.IsReleased(DevelopmentState, Disabled, InDevelopment);
 }

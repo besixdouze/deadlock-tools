@@ -14,7 +14,7 @@ internal static class HeroRecordReader
     public const string NamesFile = "resource/localization/citadel_gc_hero_names/citadel_gc_hero_names_english.txt";
     public const string HeroKeyPrefix = "hero_";
 
-    public static List<HeroSummary> Read(GameSession session)
+    public static List<HeroSummary> Read(GameSession session, HeroBackgrounds.Map backgrounds)
     {
         var names = ReadDisplayNames(session);
 
@@ -49,7 +49,9 @@ internal static class HeroRecordReader
                 Disabled: record.GetBooleanProperty("m_bDisabled"),
                 InDevelopment: record.GetBooleanProperty("m_bInDevelopment"),
                 CardImage: Textures.PanoramaImages.ResourcePath(record.GetNonEmptyStringProperty("m_strIconHeroCard")),
-                WeaponAbility: weapon));
+                WeaponAbility: weapon,
+                NameImage: Textures.PanoramaImages.VectorResourcePath(record.GetNonEmptyStringProperty("m_strLogoImageEnglish")),
+                BackgroundImage: backgrounds.ByHero.GetValueOrDefault(key) ?? backgrounds.Default));
         }
 
         return heroes;

@@ -5,6 +5,7 @@ using DeadlockTools.Core.Diagnostics;
 using DeadlockTools.Core.Export;
 using DeadlockTools.Core.Game;
 using DeadlockTools.Core.Heroes;
+using DeadlockTools.Core.Images;
 using DeadlockTools.Core.Index;
 using DeadlockTools.Source2;
 using DeadlockTools.Source2.Heroes;
@@ -39,6 +40,9 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
 {
     /// <summary>Card images are 280 x 380 in the game; decoding at full height keeps them sharp at 200 %.</summary>
     public const int PortraitHeight = 380;
+
+    /// <summary>Background art height: sharp on a 1440-pixel-tall hero page (a 1080p screen at 150% or a 1440p one).</summary>
+    public const int BackgroundHeight = 1440;
 
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly ILogger logger = loggers.CreateLogger("game");
@@ -131,7 +135,17 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
     }
 
     public Task<IReadOnlyList<HeroSummary>> ListHeroesAsync(CancellationToken ct) =>
-        RunAsync(c => c.List(), ct);
+        RunAsync(c =>
+        {
+            var heroes = c.List();
+            if (c.ArtProblem is { } problem)
+            {
+                // Pages fall back to plain cards and the name in the block font; the reason goes in the log.
+                logger.LogWarning("{Problem}", problem);
+            }
+
+            return heroes;
+        }, ct);
 
     /// <summary>
     /// Brings the asset index (<see cref="IndexStore.DefaultPath"/>) up to date with the open game and says what the
@@ -169,9 +183,40 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
     /// A hero's card image as PNG: from the cache when the game's copy has not changed, else decoded and cached.
     /// Null when the hero has none.
     /// </summary>
-    public async Task<byte[]?> ReadPortraitAsync(HeroSummary hero, CancellationToken ct)
+    public Task<byte[]?> ReadPortraitAsync(HeroSummary hero, CancellationToken ct) =>
+        ReadImageAsync(hero, hero.CardImage, PortraitHeight, "card image", ct);
+
+    /// <summary>
+    /// A hero's background art as PNG, scaled to <see cref="BackgroundHeight"/> (the game's are 4096 x 2312, 37 MB
+    /// each, so they are decoded once per game build and cached). Null when the hero has none.
+    /// </summary>
+    public Task<byte[]?> ReadBackgroundAsync(HeroSummary hero, CancellationToken ct) =>
+        ReadImageAsync(hero, hero.BackgroundImage, BackgroundHeight, "background art", ct);
+
+    /// <summary>A hero's hand-lettered name as vector paths. Null when the hero has none.</summary>
+    /// <exception cref="AssetFailureException">The file is missing or uses SVG the app does not draw.</exception>
+    public async Task<VectorGraphic?> ReadNameGraphicAsync(HeroSummary hero, CancellationToken ct)
     {
-        if (hero.CardImage is null)
+        if (hero.NameImage is null)
+        {
+            return null;
+        }
+
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var source = panorama ?? throw new InvalidOperationException("The game is not open.");
+            return await Task.Run(() => source.ReadVector(hero.NameImage), ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<byte[]?> ReadImageAsync(HeroSummary hero, string? path, int height, string what, CancellationToken ct)
+    {
+        if (path is null)
         {
             return null;
         }
@@ -182,21 +227,24 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
             return await Task.Run(() =>
             {
                 var source = panorama ?? throw new InvalidOperationException("The game is not open.");
-                if (source.Checksum(hero.CardImage) is not { } checksum)
+                if (source.Checksum(path) is not { } checksum)
                 {
-                    logger.LogWarning("{Hero}: card image {Path} is not in the game files", hero.Id, hero.CardImage);
+                    logger.LogWarning("{Hero}: {What} {Path} is not in the game files", hero.Id, what, path);
                     return null;
                 }
 
-                var key = ImageCache.Key(hero.Id, checksum, PortraitHeight);
+                // The path is part of the key: a hero's card and background share its id and size class.
+                var key = ImageCache.Key($"{hero.Id}-{Path.GetFileNameWithoutExtension(path)}", checksum, height);
                 if (ImageCacheRead(key) is { } cached)
                 {
                     return cached;
                 }
 
                 ct.ThrowIfCancellationRequested();
-                var png = source.ReadPng(hero.CardImage, PortraitHeight);
+                var started = System.Diagnostics.Stopwatch.StartNew();
+                var png = source.ReadPng(path, height);
                 ImageCacheWrite(key, png);
+                logger.LogInformation("{Hero}: decoded {What} in {Ms} ms", hero.Id, what, started.ElapsedMilliseconds);
                 return png;
             }, ct).ConfigureAwait(false);
         }
