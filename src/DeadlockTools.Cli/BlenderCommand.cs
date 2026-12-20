@@ -24,8 +24,11 @@ internal static class BlenderCommand
         return SendManifest(manifest, options);
     }
 
-    /// <summary>Sends one package to the Blender that wrote the connection file and prints Blender's answer.</summary>
-    public static int SendManifest(string manifest, CliArgs options)
+    /// <summary>
+    /// Sends one package to the Blender that wrote the connection file and prints Blender's answer, leaving out
+    /// warnings already printed (the export's own).
+    /// </summary>
+    public static int SendManifest(string manifest, CliArgs options, IReadOnlyCollection<string>? shown = null)
     {
         var frameRate = ParseFrameRate(options.Value("--fps"));
         try
@@ -45,7 +48,7 @@ internal static class BlenderCommand
                 }
             });
             var result = link.ImportAsync(manifest, frameRate, progress, CancellationToken.None).GetAwaiter().GetResult();
-            return Print(result, where);
+            return Print(result, where, shown ?? []);
         }
         catch (BlenderLinkException e)
         {
@@ -54,7 +57,7 @@ internal static class BlenderCommand
         }
     }
 
-    private static int Print(BlenderImportResult result, string where)
+    private static int Print(BlenderImportResult result, string where, IReadOnlyCollection<string> shown)
     {
         if (result.NeedsAnswer)
         {
@@ -75,7 +78,7 @@ internal static class BlenderCommand
         Console.WriteLine(result.StartAction is null
             ? "No start clip: nothing is playing."
             : $"Playing \"{result.StartAction}\" ({range} at {result.Fps:0.###} fps).");
-        foreach (var warning in result.Warnings)
+        foreach (var warning in result.Warnings.Where(w => !shown.Contains(w)))
         {
             Console.WriteLine($"Warning: {warning}");
         }

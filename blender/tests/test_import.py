@@ -226,6 +226,20 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(self.scene.render.fps, 30)
         self.assertIn("switched from 24 to 30 fps", " ".join(switched["warnings"]))
 
+    def test_a_rate_a_hair_off_30_counts_as_30(self):
+        """Game clips store frames over a rounded duration (Haze's idle: 55 / 1.8333 s = 30.0005 fps)."""
+        data = synthetic.manifest()
+        for clip in data["clips"]:
+            clip["fps"] = 30.000546
+        folder = os.path.join(self.temp, "rounded")
+        os.makedirs(folder, exist_ok=True)
+        for name in ("testy.gltf", "testy.bin"):
+            shutil.copy(os.path.join(os.path.dirname(self.manifest), name), folder)
+        self.scene.render.fps = 24
+        result = importer.import_package(package.load(synthetic.write_manifest(folder, data)), bpy.context)
+        self.assertEqual((self.scene.render.fps, self.scene.render.fps_base), (30, 1.0))
+        self.assertEqual(result["fps"], 30)
+
     def test_an_empty_scene_takes_the_clips_rate_without_asking(self):
         self.scene.render.fps = 24
         result = self.load("ask")

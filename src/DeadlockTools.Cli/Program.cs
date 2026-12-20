@@ -156,7 +156,7 @@ try
             if (options.Has("--send"))
             {
                 // The export stands even if Blender is not there; the exit code reports the worse of the two.
-                return Math.Max(code, BlenderCommand.SendManifest(exported.ManifestPath, options));
+                return Math.Max(code, BlenderCommand.SendManifest(exported.ManifestPath, options, exported.Warnings));
             }
 
             return code;

@@ -44,17 +44,30 @@ def scene_has_animation(scene):
     return False
 
 
+# Clip rates in the game files are frames over a rounded duration: 55 / 1.8333 s is 30.0005. Rates this close to a
+# whole number are that number.
+NOMINAL_FPS_TOLERANCE = 0.05
+
+
+def nominal_fps(fps):
+    whole = round(fps)
+    return float(whole) if whole >= 1 and abs(fps - whole) <= NOMINAL_FPS_TOLERANCE else fps
+
+
 def _fps_pair(fps):
-    """Blender stores a rate as fps / fps_base; 29.97 is 30 / 1.001."""
+    """Blender stores a rate as fps / fps_base; 29.97 is 30 / 1.001. A whole rate keeps fps_base 1, which the glTF
+    importer needs (it converts seconds with fps * fps_base)."""
     whole = max(1, round(fps))
-    return whole, whole / fps
+    return whole, 1.0 if fps == whole else whole / fps
 
 
 def choose_frame_rate(scene, pkg, frame_rate):
     """Set the scene's rate before import (the glTF importer turns seconds into frames at the scene's rate).
     Returns a warning, or None. Raises NeedsAnswer when the user must decide."""
-    target = pkg.fps
-    if target is None or abs(effective_fps(scene) - target) < 1e-3:
+    if pkg.fps is None:
+        return None
+    target = nominal_fps(pkg.fps)
+    if abs(effective_fps(scene) - target) <= NOMINAL_FPS_TOLERANCE:
         return None
     current = effective_fps(scene)
     if scene_has_animation(scene):
