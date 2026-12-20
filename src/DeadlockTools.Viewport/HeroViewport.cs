@@ -108,6 +108,16 @@ public sealed class HeroViewport : IModelViewport
     private float distance = 200f;
     private float framedDistance = 200f;
     private Vector3 framedTarget;
+    private Vector3 framedExtent;
+
+    /// <summary>True until the user moves the camera: a framed camera follows the viewport's shape.</summary>
+    private bool framed = true;
+
+    /// <summary>
+    /// Half the vertical view angle's tangent. VRF's <c>FieldOfView</c> is horizontal at 4:3, and the projection
+    /// uses the matching vertical angle at every aspect (Camera.Calculate4By3Fov).
+    /// </summary>
+    private static readonly float TanHalfVertical = MathF.Tan(FieldOfView * MathF.PI / 360f) / (4f / 3f);
 
     // Off-screen frames: two buffers, one being drawn while the other is shown.
     private readonly ViewportFrame?[] frames = new ViewportFrame?[2];
@@ -273,7 +283,8 @@ public sealed class HeroViewport : IModelViewport
     {
         yaw = 20f;
         pitch = 8f;
-        distance = framedDistance;
+        framed = true;
+        distance = framedDistance = FramedDistance();
         target = framedTarget;
         dirty = true;
     });
@@ -282,6 +293,7 @@ public sealed class HeroViewport : IModelViewport
     {
         yaw -= dx * 0.4f;
         pitch = Math.Clamp(pitch + dy * 0.4f, -85f, 85f);
+        framed = false;
         dirty = true;
     });
 
@@ -293,14 +305,16 @@ public sealed class HeroViewport : IModelViewport
         }
 
         // Move the target in the camera's plane, scaled so the hero follows the pointer.
-        var scale = distance * MathF.Tan(FieldOfView * MathF.PI / 360f) * 2f / Math.Max(1, size.Height);
+        var scale = distance * TanHalfVertical * 2f / Math.Max(1, size.Height);
         target += (-renderer.Camera.Right * dx + renderer.Camera.Up * dy) * scale;
+        framed = false;
         dirty = true;
     });
 
     public void Zoom(float notches) => Post(() =>
     {
         distance = Math.Clamp(distance * MathF.Pow(0.85f, notches), framedDistance * 0.1f, framedDistance * 6f);
+        framed = false;
         dirty = true;
     });
 
@@ -559,11 +573,21 @@ public sealed class HeroViewport : IModelViewport
     {
         var box = modelNode!.BoundingBox;
         framedTarget = box.Center;
-        var extent = box.Size * 1.15f;
-        var halfFov = FieldOfView * MathF.PI / 360f;
-        framedDistance = Math.Max(extent.Z, Math.Max(extent.X, extent.Y)) * 0.5f / MathF.Tan(halfFov) + extent.X * 0.5f;
+        framedExtent = box.Size * 1.1f;
+        framed = true;
         target = framedTarget;
-        distance = framedDistance;
+        distance = framedDistance = FramedDistance();
+    }
+
+    /// <summary>How far back the camera must stand to see the whole hero, in the viewport's current shape.</summary>
+    private float FramedDistance()
+    {
+        var aspect = size.Height > 0 ? (float)size.Width / size.Height : 4f / 3f;
+        var tanHalfHorizontal = TanHalfVertical * aspect;
+        // The camera looks across the hero at a slight angle: fit the larger ground extent across, the height up.
+        var across = Math.Max(framedExtent.X, framedExtent.Y);
+        var depth = Math.Min(framedExtent.X, framedExtent.Y);
+        return Math.Max(framedExtent.Z * 0.5f / TanHalfVertical, across * 0.5f / tanHalfHorizontal) + depth * 0.5f;
     }
 
     private void PlayClip(string clipPath)
@@ -733,6 +757,10 @@ public sealed class HeroViewport : IModelViewport
             mainFramebuffer!.Resize(size.Width, size.Height);
             outputFramebuffer!.Resize(size.Width, size.Height);
             renderer!.Camera.SetViewportSize(size.Width, size.Height);
+            if (framed && modelNode is not null)
+            {
+                distance = framedDistance = FramedDistance();
+            }
         }
 
         ViewportFrame? frame = null;
