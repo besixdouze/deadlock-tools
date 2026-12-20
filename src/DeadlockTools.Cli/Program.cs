@@ -42,6 +42,23 @@ if (options.Command is "--version" or "version")
     return ExitCodes.Ok;
 }
 
+// Commands that talk to Blender, not the game: they work without a Deadlock install.
+try
+{
+    switch (options.Command)
+    {
+        case "send":
+            return BlenderCommand.Send(options);
+        case "blender":
+            return BlenderCommand.Blender(options);
+    }
+}
+catch (UsageException e)
+{
+    Console.Error.WriteLine(e.Message);
+    return ExitCodes.Usage;
+}
+
 using var loggerFactory = LoggerFactory.Create(builder =>
 {
     // Logs go to stderr so command output stays clean for scripts.
@@ -124,7 +141,7 @@ try
                 KeepEveryFrame: options.Has("--keep-every-frame"),
                 Overwrite: options.Has("--overwrite"));
 
-            var code = Commands.Export(exporter, request, options.Verbose);
+            var code = Commands.Export(exporter, request, options.Verbose, out var exported);
             if (code == ExitCodes.Failed)
             {
                 return code;
@@ -134,6 +151,12 @@ try
             {
                 store.Set("last_export_utc", DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture));
                 store.Set("last_export_hero", catalog.Find(hero).Name);
+            }
+
+            if (options.Has("--send"))
+            {
+                // The export stands even if Blender is not there; the exit code reports the worse of the two.
+                return Math.Max(code, BlenderCommand.SendManifest(exported.ManifestPath, options));
             }
 
             return code;
@@ -398,7 +421,7 @@ internal static class Commands
         return detail.Warnings.Count > 0 ? ExitCodes.Warnings : ExitCodes.Ok;
     }
 
-    public static int Export(GltfPackageExporter exporter, ExportRequest request, bool verbose)
+    public static int Export(GltfPackageExporter exporter, ExportRequest request, bool verbose, out ExportResult result)
     {
         using var cancel = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) =>
@@ -418,7 +441,7 @@ internal static class Commands
             }
         });
 
-        var result = exporter.Export(request, progress, cancel.Token);
+        result = exporter.Export(request, progress, cancel.Token);
 
         Console.WriteLine($"Package: {result.PackageFolder}");
         Console.WriteLine($"Files:   {result.FileCount}, {result.TotalBytes / 1024.0 / 1024.0:0.0} MB");
@@ -482,5 +505,11 @@ internal static class Commands
     public sealed class SyncProgress(Action<JobProgress> report) : IProgress<JobProgress>
     {
         public void Report(JobProgress value) => report(value);
+    }
+
+    /// <summary>Reports on the calling thread, unlike Progress&lt;T&gt;, so lines print in order.</summary>
+    public sealed class SyncProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
     }
 }

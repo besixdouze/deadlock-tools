@@ -13,6 +13,9 @@
     <None Include="..\..\data\overrides.json" Link="data\overrides.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- The Blender checks doctor runs with its blender option. -->
     <None Include="..\..\tools\blender\*.py" Link="tools\blender\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The Blender add-on's source, which blender install builds with Blender's extension tool. -->
+    <None Include="..\..\blender\deadlock_tools_blender\**\*" Exclude="..\..\blender\deadlock_tools_blender\**\__pycache__\**"
+          LinkBase="blender\deadlock_tools_blender" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DeadlockTools.Core\DeadlockTools.Core.csproj" />

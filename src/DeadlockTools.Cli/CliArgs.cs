@@ -3,7 +3,7 @@ namespace DeadlockTools.Cli;
 /// <summary>Command line: a command, positional values, <c>--flags</c> and <c>--option value</c> pairs.</summary>
 internal sealed class CliArgs
 {
-    private static readonly HashSet<string> OptionsWithValue = ["--game", "--out", "--clips", "--db", "--baseline", "--report-file", "--blender"];
+    private static readonly HashSet<string> OptionsWithValue = ["--game", "--out", "--clips", "--db", "--baseline", "--report-file", "--blender", "--fps", "--connection"];
 
     private readonly Dictionary<string, string> values = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> flags = new(StringComparer.OrdinalIgnoreCase);
@@ -29,7 +29,17 @@ internal sealed class CliArgs
                                       (--full: read every hero again).
           changes                     Print what the last index scan found, without scanning.
           export <hero> --out <folder> [--clips a,b,c] [--include-hidden] [--keep-every-frame] [--overwrite]
+                 [--send [--fps ask|keep|switch]]
                                       Write a glTF package for Blender. Without --clips, every graph clip.
+                                      --send: then send it to the open Blender, as send does.
+          send <package folder | manifest.json> [--fps ask|keep|switch]
+                                      Send a package to the open Blender (the add-on's listener). It arrives
+                                      in its own collection, playing its start clip. --fps: what to do when
+                                      the scene already has animation at another frame rate (default: ask).
+          blender status              Show whether a Blender with the add-on is listening.
+          blender install [--blender <blender.exe>]
+                                      Build the add-on and install it into Blender's user extensions (default:
+                                      DEADLOCK_TOOLS_BLENDER, else the newest Blender in Program Files).
           doctor [<hero> ...] [--update-baseline] [--blender <blender.exe>] [--keep | --out <folder>]
                                       Check every released hero: load, count bones and clips, find the weapon,
                                       check textures, test-export one clip and check the package (with
@@ -42,6 +52,7 @@ internal sealed class CliArgs
           --game <folder>             Use this Deadlock folder instead of asking Steam.
                                       DEADLOCK_TOOLS_GAME_DIR does the same.
           --db <file>                 Index database (default: %LOCALAPPDATA%\{Core.Branding.DataFolderName}\index.db).
+          --connection <file>         The add-on's connection file (default: %LOCALAPPDATA%\{Core.Branding.DataFolderName}\blender.json).
           --offline                   Do not look for newer overrides.json online.
           --verbose, -v               More output, and the full error report on failure.
           --report                    Print the full error report on failure.
