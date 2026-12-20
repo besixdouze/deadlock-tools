@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Avalonia interface, talks to Core interfaces only. Screens arrive in Milestone 3. -->
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DeadlockTools.Core\DeadlockTools.Core.csproj" />
+  </ItemGroup>
+</Project>

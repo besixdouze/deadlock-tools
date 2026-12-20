@@ -1,0 +1,360 @@
+using System.Diagnostics;
+using System.Text.Json.Nodes;
+using DeadlockTools.Core;
+using DeadlockTools.Core.Clips;
+using DeadlockTools.Core.Compatibility;
+using DeadlockTools.Core.Diagnostics;
+using DeadlockTools.Core.Export;
+using DeadlockTools.Core.Heroes;
+using DeadlockTools.Core.Weapons;
+using DeadlockTools.Source2.Heroes;
+using DeadlockTools.Source2.Models;
+using DeadlockTools.Source2.Textures;
+using DeadlockTools.Source2.Vpk;
+using ValveResourceFormat.IO;
+
+namespace DeadlockTools.Source2.Export;
+
+/// <summary>
+/// Writes an export package: glTF 2.0 with satellite PNGs, the extra NPR textures, manifest.json and report.md.
+/// The package is the destination-independent intermediate: Blender reads it today, another importer can later.
+/// </summary>
+public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog, OverridesFile? overrides = null) : IExportTarget
+{
+    public string Id => "gltf-package";
+
+    public Task<ExportResult> ExportAsync(ExportRequest request, IProgress<JobProgress> progress, CancellationToken ct) =>
+        Task.Run(() => Export(request, progress, ct), ct);
+
+    public ExportResult Export(ExportRequest request, IProgress<JobProgress> progress, CancellationToken ct)
+    {
+        var stopwatch = Stopwatch.StartNew();
+
+        progress.Report(new JobProgress("Reading hero"));
+        var detail = catalog.Load(request.HeroId, ct);
+        var hero = detail.Hero;
+        var clips = ResolveClips(detail, request.Clips);
+        var warnings = new List<string>(detail.Warnings);
+
+        var packageName = $"{SafeFileName(hero.Name)}_{session.Install.Build}";
+        Directory.CreateDirectory(request.OutputFolder);
+        var finalFolder = Path.Combine(request.OutputFolder, packageName);
+
+        if (Directory.Exists(finalFolder) && !request.Overwrite)
+        {
+            throw new IOException($"{finalFolder} already exists. Pass --overwrite to replace it.");
+        }
+
+        // A cancelled or failed export leaves no folder that looks complete.
+        var workFolder = Path.Combine(request.OutputFolder, $".{packageName}.partial-{Guid.NewGuid().ToString("N")[..8]}");
+        Directory.CreateDirectory(workFolder);
+
+        try
+        {
+            var gltfFileName = Path.GetFileNameWithoutExtension(hero.ModelPath!) + ".gltf";
+            var gltfPath = Path.Combine(workFolder, gltfFileName);
+
+            List<(string GltfName, string Name, bool VisibleByDefault)> meshEntries;
+            using (var model = LoadedModel.Load(session, hero.ModelPath!))
+            {
+                meshEntries = [.. model.Meshes.Select(static m => (m.GltfName, m.Name, m.VisibleByDefault))];
+                RunGltfExport(model, clips, request, gltfPath, warnings, progress, ct);
+            }
+
+            warnings.AddRange(RemovePhysicsFile(gltfPath));
+
+            var gltf = JsonNode.Parse(File.ReadAllText(gltfPath))!;
+            var animationNames = (gltf["animations"]?.AsArray() ?? []).Select(static a => (string?)a?["name"]).OfType<string>().ToHashSet(StringComparer.Ordinal);
+            var meshNames = (gltf["meshes"]?.AsArray() ?? []).Select(static m => (string?)m?["name"]).OfType<string>().ToHashSet(StringComparer.Ordinal);
+
+            foreach (var clip in clips.Where(c => !animationNames.Contains(c.GltfName)))
+            {
+                warnings.Add($"{FailureKinds.Describe(FailureKind.ExportConversion)}: clip {clip.Path} was requested but is not in the glTF.");
+            }
+
+            var exportedClips = clips.Where(c => animationNames.Contains(c.GltfName)).ToList();
+            var materials = WriteExtraTextures(detail, gltf, workFolder, warnings, progress, ct);
+
+            var manifest = BuildManifest(detail, exportedClips, materials, meshEntries, meshNames, gltfFileName, warnings);
+            File.WriteAllText(Path.Combine(workFolder, PackageManifest.FileName), manifest.ToJson());
+            File.WriteAllText(Path.Combine(workFolder, "report.md"), ReportWriter.Write(manifest, detail, request, stopwatch.Elapsed));
+
+            progress.Report(new JobProgress("Finishing"));
+            if (Directory.Exists(finalFolder))
+            {
+                // Only replace something that is one of our packages.
+                if (!File.Exists(Path.Combine(finalFolder, PackageManifest.FileName)))
+                {
+                    throw new IOException($"{finalFolder} exists and is not an export package; it was left alone.");
+                }
+
+                Directory.Delete(finalFolder, recursive: true);
+            }
+
+            Directory.Move(workFolder, finalFolder);
+
+            var files = Directory.GetFiles(finalFolder, "*", SearchOption.AllDirectories);
+            return new ExportResult(finalFolder, Path.Combine(finalFolder, PackageManifest.FileName), stopwatch.Elapsed,
+                files.Sum(static f => new FileInfo(f).Length), files.Length, manifest.Warnings);
+        }
+        catch
+        {
+            TryDelete(workFolder);
+            throw;
+        }
+    }
+
+    private void RunGltfExport(LoadedModel model, IReadOnlyList<ClipInfo> clips, ExportRequest request, string gltfPath,
+        List<string> warnings, IProgress<JobProgress> progress, CancellationToken ct)
+    {
+        var exporter = new GltfModelExporter(session.Loader)
+        {
+            ExportAnimations = clips.Count > 0,
+            ExportMaterials = true,
+            AdaptTextures = true,
+            SatelliteImages = true,
+            ExportExtras = true,
+            ComposeAdditiveAnimations = true,
+            ReduceAnimationKeyframes = !request.KeepEveryFrame,
+            ProgressReporter = new ForwardingProgress(message =>
+            {
+                // Messages that describe a problem go into the report as well. Textures export in parallel.
+                if (message.StartsWith("glTF animation filter matched no", StringComparison.Ordinal)
+                    || message.StartsWith("Skipping", StringComparison.Ordinal))
+                {
+                    lock (warnings)
+                    {
+                        warnings.Add(message);
+                    }
+                }
+
+                progress.Report(new JobProgress(message));
+            }),
+        };
+
+        // Full glTF names, so a legacy sequence with the same leaf name is never matched.
+        foreach (var clip in clips)
+        {
+            exporter.AnimationFilter.Add(clip.GltfName);
+        }
+
+        var hidden = model.Meshes.Where(static m => !m.VisibleByDefault).ToList();
+        if (!request.IncludeHiddenMeshes && hidden.Count > 0)
+        {
+            foreach (var mesh in model.Meshes.Where(static m => m.VisibleByDefault))
+            {
+                exporter.MeshFilter.Add(mesh.Name.Split('.')[^1]);
+            }
+        }
+
+        try
+        {
+            exporter.Export(model.Resource, gltfPath, ct);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            throw new AssetFailureException(FailureKind.ExportConversion, model.Path, $"The glTF export of {model.Path} failed: {e.Message}", e);
+        }
+    }
+
+    /// <summary>The exporter writes collision to *_physics.gltf. It must not go to Blender, so it is removed.</summary>
+    private static IEnumerable<string> RemovePhysicsFile(string gltfPath)
+    {
+        var physicsPath = Path.Combine(Path.GetDirectoryName(gltfPath)!, Path.GetFileNameWithoutExtension(gltfPath) + "_physics.gltf");
+        if (!File.Exists(physicsPath))
+        {
+            yield break;
+        }
+
+        var mainUris = ReferencedUris(gltfPath);
+        foreach (var uri in ReferencedUris(physicsPath).Where(u => !mainUris.Contains(u)))
+        {
+            File.Delete(Path.Combine(Path.GetDirectoryName(gltfPath)!, uri));
+        }
+
+        File.Delete(physicsPath);
+        yield return "The collision model (physics) was left out; it is not needed in Blender.";
+    }
+
+    private static HashSet<string> ReferencedUris(string gltfPath)
+    {
+        var json = JsonNode.Parse(File.ReadAllText(gltfPath))!;
+        return [.. new[] { "buffers", "images" }
+            .SelectMany(key => json[key]?.AsArray() ?? [])
+            .Select(static n => (string?)n?["uri"])
+            .OfType<string>()
+            .Where(static u => !u.StartsWith("data:", StringComparison.Ordinal))
+            .Select(Uri.UnescapeDataString)];
+    }
+
+    private List<ManifestMaterial> WriteExtraTextures(HeroDetail detail, JsonNode gltf, string workFolder, List<string> warnings, IProgress<JobProgress> progress, CancellationToken ct)
+    {
+        var gltfMaterials = (gltf["materials"]?.AsArray() ?? []).Select(static m => (string?)m?["name"]).OfType<string>().ToList();
+        var result = new List<ManifestMaterial>();
+        var loaded = detail.Materials.Where(static m => m.Loaded).ToList();
+
+        for (var i = 0; i < loaded.Count; i++)
+        {
+            var material = loaded[i];
+            progress.Report(new JobProgress("Extra textures", i + 1, loaded.Count));
+            var extra = ExtraTextureWriter.Write(session, material, workFolder, warnings, ct);
+            var gltfName = MatchGltfMaterial(material.Path, gltfMaterials);
+            if (gltfName is null)
+            {
+                warnings.Add($"Material {material.Path} is not in the glTF; its meshes may have been left out.");
+                continue;
+            }
+
+            result.Add(new ManifestMaterial(gltfName, material.Path, material.Shader, extra));
+        }
+
+        return result;
+    }
+
+    /// <summary>VRF names glTF materials after the vmat file; match on that, ignoring case.</summary>
+    private static string? MatchGltfMaterial(string vmatPath, List<string> gltfMaterials)
+    {
+        var fileName = Path.GetFileNameWithoutExtension(vmatPath);
+        return gltfMaterials.FirstOrDefault(n => n.Equals(vmatPath, StringComparison.OrdinalIgnoreCase))
+            ?? gltfMaterials.FirstOrDefault(n => n.Equals(fileName, StringComparison.OrdinalIgnoreCase))
+            ?? gltfMaterials.FirstOrDefault(n => Path.GetFileNameWithoutExtension(n).Equals(fileName, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private PackageManifest BuildManifest(HeroDetail detail, List<ClipInfo> clips, List<ManifestMaterial> materials,
+        List<(string GltfName, string Name, bool VisibleByDefault)> meshEntries, HashSet<string> gltfMeshNames, string gltfFileName, List<string> warnings)
+    {
+        var hero = detail.Hero;
+        var duplicateLeaves = clips.GroupBy(static c => c.Name, StringComparer.OrdinalIgnoreCase).Where(static g => g.Count() > 1).Select(static g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var manifestClips = clips.Select(c =>
+        {
+            var label = duplicateLeaves.Contains(c.Name)
+                ? $"{c.Path.Split('/')[^2]}/{c.Name}"
+                : c.Name;
+            return new ManifestClip(c.GltfName, $"{hero.Name} | {label}", c.Path, c.Fps, c.Frames, c.Duration, c.Additive, c.Group);
+        }).ToList();
+
+        var weaponMeshNames = detail.Weapon.Meshes.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var meshes = meshEntries
+            .Where(m => gltfMeshNames.Contains(m.GltfName))
+            .Select(m => new ManifestMesh(m.GltfName, m.Name, m.VisibleByDefault, weaponMeshNames.Contains(m.Name)))
+            .ToList();
+
+        var weapon = new ManifestWeapon(
+            [.. meshes.Where(static m => m.IsWeapon).Select(static m => m.GltfName)],
+            [.. detail.Weapon.Bones],
+            detail.Weapon.Confidence,
+            detail.Weapon.Explanation,
+            [.. detail.RelatedModels]);
+
+        if (detail.Weapon.Confidence != WeaponConfidence.NotFound && weapon.Meshes.Count == 0)
+        {
+            warnings.Add("The weapon meshes were detected but are not in the glTF.");
+        }
+
+        return new PackageManifest
+        {
+            AppVersion = Branding.AppVersion,
+            GameBuild = session.Install.Build,
+            TestedBuild = overrides?.LastTestedBuild,
+            Parser = ParserInfo.Description,
+            Hero = new ManifestHero(hero.Id, hero.Name, hero.ModelPath!),
+            Gltf = gltfFileName,
+            StartClip = ChooseStartClip(hero.Id, manifestClips),
+            Clips = manifestClips,
+            Weapon = weapon,
+            Meshes = meshes,
+            Materials = materials,
+            Warnings = [.. warnings.Distinct()],
+        };
+    }
+
+    /// <summary>An idle clip, never the bind pose: the override, else the shortest-named full-pose Idle clip.</summary>
+    private string? ChooseStartClip(string heroId, List<ManifestClip> clips)
+    {
+        if (catalog.DefaultClipOverride(heroId) is { } forced)
+        {
+            var match = clips.FirstOrDefault(c => c.GltfName.Equals(forced, StringComparison.OrdinalIgnoreCase)
+                || ClipNames.LeafName(c.Path).Equals(forced, StringComparison.OrdinalIgnoreCase));
+            if (match is not null)
+            {
+                return match.GltfName;
+            }
+        }
+
+        return clips.Where(static c => c.Group == "Idle" && !c.Additive).OrderBy(static c => c.GltfName.Length).FirstOrDefault()?.GltfName
+            ?? clips.FirstOrDefault(static c => !c.Additive)?.GltfName
+            ?? clips.FirstOrDefault()?.GltfName;
+    }
+
+    /// <summary>Matches each requested name to exactly one graph clip, by full path, glTF name or leaf name.</summary>
+    internal static List<ClipInfo> ResolveClips(HeroDetail detail, IReadOnlyList<string> requested)
+    {
+        var available = detail.Clips.Where(static c => c.Loaded).ToList();
+        if (requested.Count == 0)
+        {
+            return available;
+        }
+
+        var result = new List<ClipInfo>();
+        foreach (var name in requested)
+        {
+            var matches = available.Where(c =>
+                c.Path.Equals(name, StringComparison.OrdinalIgnoreCase)
+                || c.GltfName.Equals(name, StringComparison.OrdinalIgnoreCase)
+                || c.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            if (matches.Count == 0)
+            {
+                throw new AssetFailureException(FailureKind.BrokenRelationship, detail.Hero.ModelPath ?? detail.Hero.Id,
+                    $"{detail.Hero.Name} has no clip \"{name}\" in its animation graphs. Run the clips command for the list.");
+            }
+
+            if (matches.Count > 1)
+            {
+                throw new AssetFailureException(FailureKind.BrokenRelationship, detail.Hero.ModelPath ?? detail.Hero.Id,
+                    $"\"{name}\" matches {matches.Count} clips; use the full path: {string.Join(", ", matches.Select(static m => m.Path))}");
+            }
+
+            if (!result.Contains(matches[0]))
+            {
+                result.Add(matches[0]);
+            }
+        }
+
+        return result;
+    }
+
+    internal static string SafeFileName(string name)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var cleaned = new string([.. name.Select(ch => invalid.Contains(ch) || ch is ' ' or '&' ? '_' : ch)]);
+        while (cleaned.Contains("__", StringComparison.Ordinal))
+        {
+            cleaned = cleaned.Replace("__", "_", StringComparison.Ordinal);
+        }
+
+        return cleaned.Trim('_');
+    }
+
+    private static void TryDelete(string folder)
+    {
+        try
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+        catch (IOException)
+        {
+            // Left for the next run to clean up; it never looks like a finished package.
+        }
+    }
+
+    /// <summary>Reports on the calling thread, unlike Progress&lt;T&gt;, so messages keep their order.</summary>
+    private sealed class ForwardingProgress(Action<string> report) : IProgress<string>
+    {
+        public void Report(string value) => report(value);
+    }
+}

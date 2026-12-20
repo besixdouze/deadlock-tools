@@ -1,0 +1,24 @@
+<Project>
+  <!-- Exact versions. ValveResourceFormat and ValveResourceFormat.Renderer must always share one version. -->
+  <PropertyGroup>
+    <VrfVersion>21.2.7894</VrfVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="ValveResourceFormat" Version="[$(VrfVersion)]" />
+    <PackageVersion Include="ValveResourceFormat.Renderer" Version="[$(VrfVersion)]" />
+    <PackageVersion Include="OpenTK.Windowing.Desktop" Version="[4.9.4]" />
+
+    <PackageVersion Include="Avalonia" Version="[12.2.2]" />
+    <PackageVersion Include="Avalonia.Desktop" Version="[12.2.2]" />
+    <PackageVersion Include="CommunityToolkit.Mvvm" Version="[8.4.2]" />
+
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="[11.0.1]" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="[11.0.1]" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="[11.0.1]" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="[11.0.1]" />
+
+    <PackageVersion Include="NUnit" Version="[4.6.1]" />
+    <PackageVersion Include="NUnit3TestAdapter" Version="[6.4.0]" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="[18.13.0]" />
+  </ItemGroup>
+</Project>

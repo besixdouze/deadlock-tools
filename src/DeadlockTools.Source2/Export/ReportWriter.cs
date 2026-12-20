@@ -1,0 +1,80 @@
+using System.Globalization;
+using System.Text;
+using DeadlockTools.Core;
+using DeadlockTools.Core.Compatibility;
+using DeadlockTools.Core.Export;
+using DeadlockTools.Core.Heroes;
+using DeadlockTools.Source2.Textures;
+
+namespace DeadlockTools.Source2.Export;
+
+/// <summary>report.md: what is in the package and what to watch for, in plain language.</summary>
+internal static class ReportWriter
+{
+    public static string Write(PackageManifest manifest, HeroDetail detail, ExportRequest request, TimeSpan elapsed)
+    {
+        var text = new StringBuilder();
+        var inv = CultureInfo.InvariantCulture;
+
+        text.AppendLine(inv, $"# {manifest.Hero.Name}, game build {manifest.GameBuild}");
+        text.AppendLine();
+        text.AppendLine(inv, $"Exported by {Branding.ProductName} {manifest.AppVersion} ({Branding.Disclaimer}) with {manifest.Parser}.");
+        if (manifest.TestedBuild is { } tested)
+        {
+            text.AppendLine(inv, $"{Compatibility.Describe(manifest.GameBuild, tested)}");
+        }
+
+        text.AppendLine(inv, $"Export took {elapsed.TotalSeconds:0.0} s.");
+        text.AppendLine();
+
+        text.AppendLine("## Contents");
+        text.AppendLine();
+        text.AppendLine(inv, $"- Model: `{manifest.Hero.Model}`, {detail.BoneCount} bones, roots {string.Join(" and ", detail.RootBones)}.");
+        text.AppendLine(inv, $"- Meshes: {string.Join(", ", manifest.Meshes.Select(static m => m.GltfName))}.");
+        text.AppendLine(inv, $"- Clips: {manifest.Clips.Count} of {detail.Clips.Count} in the animation graphs. Start clip: {manifest.StartClip ?? "none"}.");
+        text.AppendLine(inv, $"- Weapon: {(manifest.Weapon.Meshes.Count > 0 ? string.Join(", ", manifest.Weapon.Meshes) : "not found")} ({manifest.Weapon.Confidence.ToString().ToLowerInvariant()} confidence). {manifest.Weapon.Explanation}");
+        if (manifest.Weapon.RelatedModels.Count > 0)
+        {
+            text.AppendLine(inv, $"- Separate weapon models beside the hero, not attached: {string.Join(", ", manifest.Weapon.RelatedModels)}.");
+        }
+
+        var hidden = detail.Meshes.Where(static m => !m.VisibleByDefault).Select(static m => m.Name).ToList();
+        if (hidden.Count > 0)
+        {
+            text.AppendLine(request.IncludeHiddenMeshes
+                ? $"- Included meshes the game hides by default: {string.Join(", ", hidden)}."
+                : $"- Left out meshes the game hides by default: {string.Join(", ", hidden)}.");
+        }
+
+        text.AppendLine();
+        text.AppendLine("## What glTF cannot carry");
+        text.AppendLine();
+        text.AppendLine("- Colour, normal, roughness, ambient occlusion and glow are in the glTF materials.");
+        text.AppendLine(inv, $"- These have no glTF slot and are saved as PNG in `{ExtraTextureWriter.FolderName}/`, listed per material in manifest.json:");
+        foreach (var (param, (_, meaning)) in ExtraTextureWriter.Params)
+        {
+            text.AppendLine(inv, $"  - `{param}`: {meaning}.");
+        }
+
+        text.AppendLine("- Every material keeps all of its shader parameters in `extras.vmat`; Blender shows them as custom properties.");
+        text.AppendLine("- Cloth bones are pinned stiffly to their anchors: there is no cloth simulation in the animation.");
+        text.AppendLine("- Face-shape (morph) animation is not written for animation graph clips.");
+        text.AppendLine("- Additive clips are composed over the bind pose, so they show as full poses.");
+        text.AppendLine(inv, $"- Root motion is baked into the parentless bones ({string.Join(", ", detail.RootBones.Select(static b => $"`{b}`"))}).");
+        text.AppendLine();
+
+        text.AppendLine("## Warnings");
+        text.AppendLine();
+        if (manifest.Warnings.Count == 0)
+        {
+            text.AppendLine("None.");
+        }
+
+        foreach (var warning in manifest.Warnings)
+        {
+            text.AppendLine(inv, $"- {warning}");
+        }
+
+        return text.ToString();
+    }
+}

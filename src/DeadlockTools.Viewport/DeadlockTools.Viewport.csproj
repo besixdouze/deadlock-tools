@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Hosts the VRF renderer behind IModelViewport from Core. Code arrives in Milestone 3. -->
+  <ItemGroup>
+    <PackageReference Include="ValveResourceFormat.Renderer" PrivateAssets="compile;contentfiles;analyzers;build" />
+    <PackageReference Include="OpenTK.Windowing.Desktop" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DeadlockTools.Core\DeadlockTools.Core.csproj" />
+  </ItemGroup>
+</Project>

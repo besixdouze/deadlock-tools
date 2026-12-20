@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DeadlockTools.Core/DeadlockTools.Core.csproj" />
+    <Project Path="src/DeadlockTools.Source2/DeadlockTools.Source2.csproj" />
+    <Project Path="src/DeadlockTools.Viewport/DeadlockTools.Viewport.csproj" />
+    <Project Path="src/DeadlockTools.Cli/DeadlockTools.Cli.csproj" />
+    <Project Path="src/DeadlockTools.App/DeadlockTools.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DeadlockTools.Tests/DeadlockTools.Tests.csproj" />
+  </Folder>
+</Solution>

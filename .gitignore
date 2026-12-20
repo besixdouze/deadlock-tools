@@ -1,0 +1,46 @@
+# Build output
+bin/
+obj/
+artifacts/
+*.user
+*.suo
+.vs/
+.idea/
+*.DotSettings.user
+TestResults/
+
+# Reference sources cloned for reading (VRF), never committed
+reference/
+
+# Exports, caches and anything extracted from the game. Never commit game content.
+/exports/
+/out/
+/cache/
+/renders/
+*.gltf
+*.glb
+*.bin
+*.vpk
+*_c
+*.vmdl
+*.vtex
+*.vmat
+*.vnmclip
+*.vnmgraph
+*.vnmskel
+*.vtex_c
+patch-report.md
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Blender
+*.blend
+*.blend1
+
+# Logs
+logs/
+*.log

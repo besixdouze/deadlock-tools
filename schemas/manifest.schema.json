@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://deadlock.tools/schemas/manifest.schema.json",
+  "title": "Export package manifest",
+  "description": "manifest.json of an export package: the contract between the app and the Blender add-on. Schema 1.",
+  "type": "object",
+  "required": ["schema", "app_version", "game_build", "hero", "gltf", "clips", "weapon", "meshes", "materials", "warnings"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": 1 },
+    "app_version": { "type": "string", "description": "Version of the app that wrote the package." },
+    "game_build": { "type": "integer", "description": "ClientVersion of steam.inf when the package was written." },
+    "tested_build": { "type": ["integer", "null"], "description": "Game build the app had been tested against." },
+    "parser": { "type": ["string", "null"], "description": "Parser library and version." },
+    "hero": {
+      "type": "object",
+      "required": ["id", "name", "model"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "model": { "type": "string" }
+      }
+    },
+    "gltf": { "type": "string", "description": "glTF file name relative to the manifest." },
+    "start_clip": { "type": ["string", "null"], "description": "gltf_name of the clip to play after import." },
+    "clips": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["gltf_name", "action_name", "path", "fps", "frames", "duration", "additive", "group"],
+        "additionalProperties": false,
+        "properties": {
+          "gltf_name": { "type": "string", "description": "Animation name in the glTF: the clip path without its final extension." },
+          "action_name": { "type": "string", "description": "Readable Blender action name." },
+          "path": { "type": "string" },
+          "fps": { "type": "number" },
+          "frames": { "type": "integer", "description": "Frame samples; the clip spans frames - 1 intervals." },
+          "duration": { "type": "number", "description": "Seconds." },
+          "additive": { "type": "boolean" },
+          "group": { "type": "string" }
+        }
+      }
+    },
+    "weapon": {
+      "type": "object",
+      "required": ["meshes", "bones", "confidence", "explanation", "related_models"],
+      "additionalProperties": false,
+      "properties": {
+        "meshes": { "type": "array", "items": { "type": "string" }, "description": "glTF mesh names." },
+        "bones": { "type": "array", "items": { "type": "string" } },
+        "confidence": { "enum": ["not_found", "medium", "high", "override"] },
+        "explanation": { "type": "string" },
+        "related_models": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "meshes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["gltf_name", "source_name", "visible_by_default", "is_weapon"],
+        "additionalProperties": false,
+        "properties": {
+          "gltf_name": { "type": "string" },
+          "source_name": { "type": "string" },
+          "visible_by_default": { "type": "boolean" },
+          "is_weapon": { "type": "boolean" }
+        }
+      }
+    },
+    "materials": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "path", "shader", "extra_textures"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "description": "Material name in the glTF." },
+          "path": { "type": "string" },
+          "shader": { "type": "string" },
+          "extra_textures": { "type": "object", "additionalProperties": { "type": "string" } }
+        }
+      }
+    },
+    "warnings": { "type": "array", "items": { "type": "string" } }
+  }
+}

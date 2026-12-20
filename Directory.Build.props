@@ -1,0 +1,39 @@
+<Project>
+  <!--
+    Branding. Change the product name, executable name, data folder or add-on ID here only.
+    DeadlockTools.Core's Branding class reads these values at run time.
+  -->
+  <PropertyGroup>
+    <DtProductName>Deadlock Tools</DtProductName>
+    <DtProductSite>deadlock.tools</DtProductSite>
+    <DtExeName>deadlock-tools</DtExeName>
+    <DtDataFolderName>DeadlockTools</DtDataFolderName>
+    <DtAddonId>deadlock_tools</DtAddonId>
+    <DtDisclaimer>Unofficial, not affiliated with Valve.</DtDisclaimer>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Product>$(DtProductName)</Product>
+    <Company>$(DtProductName) contributors</Company>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="DtProductName" Value="$(DtProductName)" />
+    <AssemblyMetadata Include="DtProductSite" Value="$(DtProductSite)" />
+    <AssemblyMetadata Include="DtExeName" Value="$(DtExeName)" />
+    <AssemblyMetadata Include="DtDataFolderName" Value="$(DtDataFolderName)" />
+    <AssemblyMetadata Include="DtAddonId" Value="$(DtAddonId)" />
+    <AssemblyMetadata Include="DtDisclaimer" Value="$(DtDisclaimer)" />
+  </ItemGroup>
+</Project>

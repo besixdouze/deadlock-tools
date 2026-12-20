@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The only project that references VRF for parsing and export.
+    PrivateAssets="compile" keeps VRF types out of the compile references of projects that use this one.
+  -->
+  <ItemGroup>
+    <PackageReference Include="ValveResourceFormat" PrivateAssets="compile;contentfiles;analyzers;build" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DeadlockTools.Core\DeadlockTools.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DeadlockTools.Tests" />
+  </ItemGroup>
+</Project>
