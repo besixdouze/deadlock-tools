@@ -71,16 +71,32 @@ public class ImageCacheTests
 public class AppSettingsTests
 {
     [Test]
+    public void RecentHeroesPutTheLatestFirstWithoutRepeats()
+    {
+        var settings = new AppSettings();
+        foreach (var id in new[] { "a", "b", "c", "b", "d", "e", "f", "g" })
+        {
+            settings = settings.WithRecentHero(id);
+        }
+
+        Assert.That(settings.RecentHeroes, Is.EqualTo(new[] { "g", "f", "e", "d", "b", "c" }));
+        Assert.That(settings.RecentHeroes, Has.Count.EqualTo(AppSettings.RecentHeroLimit));
+    }
+
+    [Test]
     public void SettingsRoundTrip()
     {
         var path = Path.Combine(Path.GetTempPath(), $"dt-settings-{Guid.NewGuid():N}.json");
         try
         {
-            var settings = new AppSettings { GameFolder = @"D:\Games\Deadlock", ShowUnreleased = true, SendFrameRate = FrameRateChoice.Switch, FirstRunDone = true };
+            var settings = new AppSettings { GameFolder = @"D:\Games\Deadlock", ShowUnreleased = true, SendFrameRate = FrameRateChoice.Switch, FirstRunDone = true }
+                .WithRecentHero("hero_haze").WithRecentHero("hero_atlas");
             settings.Save(path);
 
             Assert.That(File.ReadAllText(path), Does.Contain("\"Switch\""), "the frame rate choice is stored by name");
-            Assert.That(AppSettings.Load(path, out var problem), Is.EqualTo(settings));
+            var loaded = AppSettings.Load(path, out var problem);
+            Assert.That(loaded.RecentHeroes, Is.EqualTo(new[] { "hero_atlas", "hero_haze" }));
+            Assert.That(loaded with { RecentHeroes = settings.RecentHeroes }, Is.EqualTo(settings), "the list is compared above; records compare lists by reference");
             Assert.That(problem, Is.Null);
         }
         finally

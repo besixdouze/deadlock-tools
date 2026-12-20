@@ -37,6 +37,18 @@ public sealed record AppSettings
     /// <summary>Whether the first-run steps were finished or skipped.</summary>
     public bool FirstRunDone { get; init; }
 
+    /// <summary>How many opened heroes Home remembers.</summary>
+    public const int RecentHeroLimit = 6;
+
+    /// <summary>Hero ids the user opened, the latest first.</summary>
+    public IReadOnlyList<string> RecentHeroes { get; init; } = [];
+
+    /// <summary>These settings with a hero moved to the front of <see cref="RecentHeroes"/>.</summary>
+    public AppSettings WithRecentHero(string heroId) => this with
+    {
+        RecentHeroes = [heroId, .. RecentHeroes.Where(id => !string.Equals(id, heroId, StringComparison.Ordinal)).Take(RecentHeroLimit - 1)],
+    };
+
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     /// <summary>Reads the settings; a missing file gives defaults, an unreadable one gives defaults and a note.</summary>

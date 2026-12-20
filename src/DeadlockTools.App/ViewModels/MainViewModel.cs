@@ -104,6 +104,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         await Home.OpenGameAsync();
         await Characters.LoadAsync();
+        Home.RefreshRecentHeroes();
+        if (services.Game.State.IsOpen)
+        {
+            _ = Home.ScanAsync();
+        }
     }
 
     public async Task FinishFirstRunAsync()
@@ -117,6 +122,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void OpenHero(HeroSummary summary)
     {
         CloseHero();
+        services.UpdateSettings(s => s.WithRecentHero(summary.Id));
+        Home.RefreshRecentHeroes();
         hero = new HeroViewModel(services, summary, this);
         CurrentPage = hero;
         // A hero page belongs to Characters: highlight it without leaving the hero.
@@ -152,6 +159,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         CloseHero();
+        Home.Dispose();
         ExportBar.Dispose();
     }
 }

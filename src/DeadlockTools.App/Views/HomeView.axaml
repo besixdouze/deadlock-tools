@@ -36,6 +36,72 @@
         </Border>
       </UniformGrid>
 
+      <!-- What changed in the last patch -->
+      <Border Classes="panel">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="section" Text="WHAT CHANGED IN THE LAST PATCH" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="quiet" Content="Scan again" Command="{Binding ScanCommand}" />
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <ProgressBar IsIndeterminate="True" Width="48" IsVisible="{Binding Scanning}" VerticalAlignment="Center" />
+            <TextBlock Classes="title" Text="{Binding ChangesTitle}" TextWrapping="Wrap" />
+          </StackPanel>
+          <TextBlock Classes="secondary" Text="{Binding ChangesDetail}" TextWrapping="Wrap"
+                     IsVisible="{Binding ChangesDetail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock Text="{Binding ChangesKinds}" TextWrapping="Wrap" LineHeight="20"
+                     IsVisible="{Binding ChangesKinds, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <ItemsControl ItemsSource="{Binding ChangedHeroes}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:ChangedHeroViewModel">
+                <Grid ColumnDefinitions="160,*" Margin="0,2">
+                  <Button Classes="link" Content="{Binding Name}" IsEnabled="{Binding CanOpen}" HorizontalAlignment="Left"
+                          AutomationProperties.Name="{Binding Name, StringFormat='Open {0}'}"
+                          Command="{Binding $parent[views:HomeView].((vm:HomeViewModel)DataContext).OpenChangedHeroCommand}" CommandParameter="{Binding}" />
+                  <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding What}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="secondary" Text="{Binding MoreChangedHeroes}"
+                     IsVisible="{Binding MoreChangedHeroes, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <views:StatusText Tone="{Binding ChangesTone}" Text="{Binding ChangesNote}" />
+        </StackPanel>
+      </Border>
+
+      <!-- Recent heroes -->
+      <Border Classes="panel">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="RECENT HEROES" />
+          <TextBlock Classes="secondary" IsVisible="{Binding !HasRecentHeroes}"
+                     Text="Heroes you open appear here." />
+          <ItemsControl ItemsSource="{Binding RecentHeroes}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel ItemSpacing="8" LineSpacing="8" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:HeroCardViewModel">
+                <views:HeroCard Classes="card" AutomationProperties.Name="{Binding Name}"
+                                Command="{Binding $parent[views:HomeView].((vm:HomeViewModel)DataContext).OpenHeroCommand}" CommandParameter="{Binding}">
+                  <StackPanel Width="96" Spacing="6">
+                    <Border Height="130" CornerRadius="{StaticResource Radius}" ClipToBounds="True" Background="{StaticResource RaisedBrush}">
+                      <Panel>
+                        <Image Source="{Binding Portrait}" Stretch="UniformToFill" />
+                        <TextBlock Classes="secondary" Text="{Binding PortraitProblem}" TextWrapping="Wrap" TextAlignment="Center"
+                                   VerticalAlignment="Center" Margin="6" />
+                      </Panel>
+                    </Border>
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="2,0" />
+                  </StackPanel>
+                </views:HeroCard>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
       <!-- Recent exports -->
       <Border Classes="panel">
         <StackPanel Spacing="8">

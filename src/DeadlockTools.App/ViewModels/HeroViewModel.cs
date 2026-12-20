@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Text;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DeadlockTools.App.Services;
@@ -565,13 +566,16 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         closing.Cancel();
-        // Drop the hero's data: views and automation clients can outlive the page.
-        Previewed = null;
-        ClipItems.Clear();
-        rows = [];
-        Files.Clear();
-        Warnings.Clear();
-        Detail = null;
+        // Drop the hero's data once the page has faded out: views and automation clients can outlive the page.
+        DispatcherTimer.RunOnce(() =>
+        {
+            Previewed = null;
+            ClipItems.Clear();
+            rows = [];
+            Files.Clear();
+            Warnings.Clear();
+            Detail = null;
+        }, Theme.Motion.Slow * 2, DispatcherPriority.Background);
         services.Blender.StateChanged -= OnBlenderChanged;
         services.SettingsChanged -= OnSettingsChanged;
         if (Viewport is { } view)

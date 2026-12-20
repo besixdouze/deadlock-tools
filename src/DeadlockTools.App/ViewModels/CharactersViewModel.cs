@@ -138,6 +138,9 @@ public sealed partial class CharactersViewModel : ObservableObject
     [RelayCommand]
     private void Open(HeroCardViewModel card) => main.OpenHero(card.Hero);
 
+    /// <summary>The card of a hero the game lists, shared with Home so its portrait is read once.</summary>
+    public HeroCardViewModel? Find(string heroId) => all.FirstOrDefault(c => string.Equals(c.Hero.Id, heroId, StringComparison.Ordinal));
+
     [RelayCommand]
     private void ClearSearch() => Search = "";
 

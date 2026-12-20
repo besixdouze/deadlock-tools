@@ -2,10 +2,13 @@ using DeadlockTools.Core;
 using DeadlockTools.Core.Cache;
 using DeadlockTools.Core.Compatibility;
 using DeadlockTools.Core.Diagnostics;
+using DeadlockTools.Core.Export;
 using DeadlockTools.Core.Game;
 using DeadlockTools.Core.Heroes;
+using DeadlockTools.Core.Index;
 using DeadlockTools.Source2;
 using DeadlockTools.Source2.Heroes;
+using DeadlockTools.Source2.Index;
 using DeadlockTools.Source2.Textures;
 using DeadlockTools.Source2.Vpk;
 using Microsoft.Extensions.Logging;
@@ -21,6 +24,12 @@ public sealed record GameState(GameInstall? Install, OverridesChoice? Overrides,
         ? Compatibility.Compare(Install.Build, file.LastTestedBuild)
         : null;
 }
+
+/// <summary>What a scan of the game files found.</summary>
+/// <param name="Latest">This scan.</param>
+/// <param name="LastChange">The last scan that found a change (the last patch), which may be this one; null when none did.</param>
+/// <param name="FailedHeroes">Released heroes the index could not read, with the reason.</param>
+public sealed record IndexReport(IndexDiff Latest, IndexDiff? LastChange, int Heroes, int Released, IReadOnlyList<IndexedHero> FailedHeroes);
 
 /// <summary>
 /// The game files for browsing: one read-only session, used by one task at a time on a worker thread, so the
@@ -123,6 +132,31 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
 
     public Task<IReadOnlyList<HeroSummary>> ListHeroesAsync(CancellationToken ct) =>
         RunAsync(c => c.List(), ct);
+
+    /// <summary>
+    /// Brings the asset index (<see cref="IndexStore.DefaultPath"/>) up to date with the open game and says what the
+    /// last patch changed. It opens its own read-only session, so browsing does not wait for it.
+    /// </summary>
+    public Task<IndexReport> RefreshIndexAsync(IProgress<JobProgress> progress, CancellationToken ct)
+    {
+        var state = State;
+        if (!state.IsOpen)
+        {
+            throw new InvalidOperationException(state.Problem ?? "The game is not open.");
+        }
+
+        return Task.Run(() =>
+        {
+            using var indexSession = GameSession.Open(state.Install!, loggers.CreateLogger("vrf"));
+            using var store = IndexStore.Open(IndexStore.DefaultPath);
+            var diff = new AssetIndex(indexSession, store, state.Overrides?.File).Refresh(progress, ct);
+            var heroes = store.LoadHeroes().Values.ToList();
+            logger.LogInformation("Index: build {Build}, {Files} files, {Changes} changed, {Heroes} heroes read again, {Seconds:0.0} s",
+                diff.ToBuild, diff.EntryCount, diff.Changes.Count, diff.HeroesReindexed, diff.Elapsed.TotalSeconds);
+            return new IndexReport(diff, store.LastChangedDiff(), heroes.Count, heroes.Count(static h => h.Released),
+                [.. heroes.Where(static h => h.Released && h.Error is not null).OrderBy(static h => h.Name, StringComparer.CurrentCultureIgnoreCase)]);
+        }, ct);
+    }
 
     public Task<HeroDetail> LoadHeroAsync(string heroId, CancellationToken ct) =>
         RunAsync(c => c.Load(heroId, ct), ct);
