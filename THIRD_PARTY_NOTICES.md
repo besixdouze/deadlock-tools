@@ -14,6 +14,8 @@ The app reads the user's own installed game files; no game content is distribute
 | OpenTK | MIT | OpenGL context for the viewport |
 | Avalonia, CommunityToolkit.Mvvm | MIT | Interface |
 | Microsoft.Data.Sqlite, Microsoft.Extensions.Logging | MIT | Index, logging |
+| SQLitePCLRaw.bundle_e_sqlite3, SQLitePCLRaw.core (Microsoft.Data.Sqlite dependencies) | Apache-2.0 | Native SQLite binding |
+| SQLite (inside SQLitePCLRaw) | Public domain | Index database engine |
 | NUnit, NUnit3TestAdapter, Microsoft.NET.Test.Sdk | MIT | Tests |
 
 ValveResourceFormat: Copyright (c) ValveResourceFormat Contributors, MIT licence,

@@ -188,6 +188,39 @@ public class GameTests
         }
     }
 
+    /// <summary>
+    /// Doctor's pass on Sinclair, whose clip paths are the longest: the test export is rigged, and every name in
+    /// the package, the start clip included, fits Blender's 63 bytes.
+    /// </summary>
+    [Test]
+    public void DoctorPassOnTheHeroWithTheLongestClipNames()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), $"dt-doctor-{Guid.NewGuid():N}");
+        try
+        {
+            var run = new DeadlockTools.Source2.Doctor.DoctorRunner(Session, null).Run(folder, ["hero_magician"], null, new Progress<JobProgress>(), CancellationToken.None);
+            var hero = run.Heroes.Single();
+
+            Assert.That(hero.Errors, Is.Empty);
+            Assert.That(hero.Package!.Problems, Is.Empty);
+            Assert.That(hero.Package.Rigged, Is.True);
+            Assert.That(hero.MissingTextures, Is.Empty);
+            Assert.That(hero.TestClip, Does.EndWith("weapon_stand_idle"));
+
+            var manifest = PackageManifest.FromJson(File.ReadAllText(Path.Combine(hero.PackageFolder!, PackageManifest.FileName)));
+            Assert.That(manifest.StartClip, Is.EqualTo(manifest.Clips.Single().GltfName));
+            Assert.That(DeadlockTools.Core.Clips.ClipNames.Bytes(manifest.StartClip!), Is.LessThanOrEqualTo(DeadlockTools.Core.Clips.ClipNames.BlenderNameBytes));
+            Assert.That(manifest.Clips.Single().Path, Does.StartWith("models/heroes_staging/magician_v2/dmx/animation/ag2/"), "the full path stays in the manifest");
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+
     private sealed class CancelOnStep(string step, CancellationTokenSource cancel) : IProgress<JobProgress>
     {
         public void Report(JobProgress value)
