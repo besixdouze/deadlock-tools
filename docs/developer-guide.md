@@ -10,7 +10,14 @@ dotnet build DeadlockTools.slnx
 dotnet test tests/DeadlockTools.Tests                                   # unit + architecture; game tests skip
 $env:DEADLOCK_TOOLS_GAME_DIR="D:\Program Files\Steam Library\steamapps\common\Deadlock"
 dotnet test tests/DeadlockTools.Tests --filter Category=RequiresGame    # needs the game, about 10 s
+$env:DEADLOCK_TOOLS_BLENDER="C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
+dotnet test tests/DeadlockTools.Tests --filter Category=RequiresBlender # add-on tests in Blender, about 12 s
 ```
+
+The add-on tests alone: `blender --background --factory-startup --python-exit-code 1 --python
+blender/tests/run_tests.py` (add `-- -k <name>` for some; set `DEADLOCK_TOOLS_TEST_PACKAGE` to an export folder to
+also import, save and reopen a real hero). They are unittest cases run by Blender's own Python, because the `bpy`
+wheel needs Python 3.13.
 
 The CLI lands in `src/DeadlockTools.Cli/bin/Debug/net11.0-windows/win-x64/deadlock-tools.exe`; `deadlock-tools help`
 lists every command. Tests never commit or keep game content: game tests write to temp folders and delete them.
@@ -31,8 +38,8 @@ lists every command. Tests never commit or keep game content: game tests write t
    removes the physics glTF, renames animation names the glTF importer would cut (below), writes extra textures, the manifest
    and `report.md` into a `.partial` folder, then moves it into place. A failed or cancelled export leaves no folder
    that looks finished.
-5. `tools/blender/verify_package.py` shows the import recipe the add-on will use; `doctor_check.py` and
-   `clip_sheet.py` reuse it.
+5. The Blender add-on (`blender/deadlock_tools_blender`, below) imports the package: File > Import, or the app's
+   `send`. `doctor --blender` imports through it too.
 
 ### Rules that bite
 
@@ -46,6 +53,48 @@ lists every command. Tests never commit or keep game content: game tests write t
 - **Bind pose is not a clip.** Some weapons lie at the feet in the bind pose; the start clip
   (`StartClip.Choose`) is never the bind pose.
 - Booleans in vdata are text "0"/"1"; textures can genuinely be 1 x 1.
+
+## The Blender add-on
+
+A separate program, GPL-3.0-or-later, packaged as a Blender 5.2 extension (`blender_manifest.toml`). Install it with
+`deadlock-tools blender install`, which builds it with `blender --command extension build` and installs it with
+`extension install-file --repo user_default --enable`.
+
+| File | Job |
+| --- | --- |
+| `package.py` | Reads and checks `manifest.json`; pure Python, names every problem. Unknown keys are ignored within schema 1 |
+| `importer.py` | One collection per hero; every clip one action named `action_name`, with a fake user; the start clip playing with its slot; weapon toggle; frame-rate rule |
+| `listener.py` | HTTP on 127.0.0.1, random port, token in `%LOCALAPPDATA%\DeadlockTools\blender.json`; never touches bpy |
+| `jobs.py` | A `bpy.app.timers` callback takes queued requests and imports them on the main thread |
+| `properties.py`, `operators.py`, `ui.py` | Data saved in the .blend, the operators, the sidebar panel (View3D > Sidebar > Deadlock Tools) |
+| `branding.py` | Names shared with the app; `AddonContractTests` checks them against `Directory.Build.props` |
+
+How the import maps clips: the glTF importer puts each animation on an NLA track named after it, on every object it
+moves. The add-on reads the armature's tracks (track name = `gltf_name`), keeps the action and its slot identifier,
+then removes the tracks. A second copy of a hero gets `.001` names from Blender and still maps correctly. Never
+match actions by name.
+
+Rules:
+
+- **Slots.** Blender 5 actions have slots; assigning an action without its slot moves nothing. `importer.play` sets
+  both.
+- **Frame rate.** The glTF importer turns seconds into frames at the scene's rate (`fps * fps_base`), so the rate is
+  set before import. An empty scene takes the clips' rate. A scene that already has animation at another rate is
+  asked first: keep (clips converted, timing right) or switch. Game clip rates are frames over a rounded duration
+  (30.0005); within 0.05 of a whole number they count as it.
+- **Weapon sections** inside a body mesh are hidden by an inverted Mask modifier on a vertex group of their faces;
+  whole weapon meshes by `hide_viewport` and `hide_render`. Showing the weapon never reveals a mesh hidden by default.
+- **Listener security.** Loopback only; the token on every request (compared in constant time); requests with an
+  `Origin` header (web pages) or another `Host` (DNS rebinding) are refused; only an absolute path to a valid
+  `manifest.json` is accepted; bodies need `Content-Length` and stay under 16 KB; at most 4 queued imports. A
+  refusal closes the connection. The connection file is removed when the listener stops, only if it is still ours.
+- **Background Blender runs no timers.** Tests and `serve_once.py` call `jobs.process_one` themselves. The listener
+  never starts in background runs, so tests and doctor never replace the app's connection file.
+
+The app side is `Core/Blender/BlenderLink` (connection file, status, import, job polling) and the CLI's `send`,
+`export --send`, `blender status` and `blender install`. The contract: `manifest.json` (schema 1) and listener
+protocol 1 (`listener.py` docstring). `blender/tests/fixtures/app_manifest.json` must equal the app's sample
+manifest; regenerate it with `DEADLOCK_TOOLS_UPDATE_FIXTURES=1` after a deliberate change.
 
 ## The index
 
@@ -78,7 +127,8 @@ deadlock-tools doctor [<hero> ...] [--blender <blender.exe>] [--update-baseline]
 1. Refreshes the index, so the report can say what changed in the game files.
 2. For every released hero (`DoctorRunner`): load, count bones and clips, detect the weapon, check that every texture
    a material names exists, test-export the start clip, and check the package structurally (`PackageValidator`).
-3. With `--blender`: one Blender process runs `tools/blender/doctor_check.py` on every package. It checks one
+3. With `--blender`: one Blender process runs `tools/blender/doctor_check.py` on every package, importing it with the
+   add-on (an add-on warning about the package is a failure). It checks one
    armature, bound and weighted meshes, the clip imports and moves the mesh, height, textures load, and measures the
    weapon's distance to the nearest hand. It renders `renders/doctor-<build>/contact_sheet.png`.
 4. Compares with `baselines/last-good.json` (`BaselineComparer`) and writes `patch-report.md`.
@@ -105,12 +155,14 @@ Reports and renders are git-ignored.
 | `UnsupportedFormat` or `CorruptedResource` on files that load in the game | newer ValveResourceFormat: update `ValveResourceFormat` and `ValveResourceFormat.Renderer` together in `Directory.Packages.props`, check every VRF call against `reference/vrf` at the new tag, fix compile errors in Source2 (and Viewport) only |
 | `MissingDependency`, `BrokenRelationship` | read the hero with `deadlock-tools hero <id>` and `clips <id> -v`; usually a moved file, a code fix in the Source2 folder for that format |
 | `ExportConversion` | `Source2/Export` or `Source2/Textures` |
-| `BlenderImport` | `tools/blender/` and the package contract (`schemas/manifest.schema.json`, bump `schema` when breaking) |
+| `BlenderImport` | `blender/deadlock_tools_blender/importer.py` (a Blender change), `tools/blender/` (the checks) and the package contract (`schemas/manifest.schema.json`, bump `schema` when breaking) |
+| `send` cannot reach Blender | `deadlock-tools blender status`; the add-on panel shows whether it listens |
 
 Patch day as a whole: `MAINTENANCE.md`.
 
 ## Versions
 
-Two numbers. The app version is in `Directory.Build.props`. The Deadlock compatibility version is
+Two numbers. The app version is in `Directory.Build.props`. (The add-on has its own version in
+`blender_manifest.toml`; it is a separate program.) The Deadlock compatibility version is
 `last_tested_build` in `data/overrides.json`, and it can move without an app release. `detect` compares it with
 the installed build.
