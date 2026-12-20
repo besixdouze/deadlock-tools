@@ -1,5 +1,6 @@
 using DeadlockTools.Core.Diagnostics;
 using DeadlockTools.Core.Game;
+using DeadlockTools.Core.Index;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using ValvePak;
@@ -80,6 +81,21 @@ public sealed class GameSession : IDisposable
             .Select(static e => e.GetFullPath()[..^GameFileLoader.CompiledFileSuffix.Length]);
 
     internal Stream? OpenRaw(string path) => Loader.GetFileStream(path);
+
+    /// <summary>Every entry of the pak01 directory, with the CRC32 and size the directory stores. Reads no file data.</summary>
+    public IReadOnlyList<IndexEntry> ListEntries() =>
+        [.. package.Entries!.SelectMany(static kv => kv.Value)
+            .Select(static e => new IndexEntry(e.GetFullPath(), e.TypeName, e.CRC32, e.TotalLength, e.ArchiveIndex))];
+
+    /// <summary>The pak01 files on disk, so a refresh can say which archives a patch rewrote.</summary>
+    public IReadOnlyList<ArchiveFile> ListArchives()
+    {
+        var folder = Path.GetDirectoryName(Install.PakDirPath)!;
+        return [.. Directory.EnumerateFiles(folder, "pak01_*.vpk")
+            .Select(static path => new FileInfo(path))
+            .Select(static f => new ArchiveFile(f.Name, f.Length, f.LastWriteTimeUtc))
+            .OrderBy(static a => a.Name, StringComparer.OrdinalIgnoreCase)];
+    }
 
     public void Dispose()
     {

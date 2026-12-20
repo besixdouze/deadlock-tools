@@ -2,5 +2,6 @@
   <!-- Own types, interfaces, jobs, settings, cache, overrides. No VRF, no Avalonia. -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
   </ItemGroup>
 </Project>

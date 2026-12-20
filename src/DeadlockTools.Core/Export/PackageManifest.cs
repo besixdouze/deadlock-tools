@@ -65,10 +65,16 @@ public sealed record ManifestHero(string Id, string Name, string Model);
 /// <param name="Duration">Seconds.</param>
 public sealed record ManifestClip(string GltfName, string ActionName, string Path, float Fps, int Frames, float Duration, bool Additive, string Group);
 
-/// <param name="Meshes">glTF mesh names of the weapon.</param>
-public sealed record ManifestWeapon(List<string> Meshes, List<string> Bones, Weapons.WeaponConfidence Confidence, string Explanation, List<string> RelatedModels);
+/// <param name="Meshes">glTF mesh names that hold the weapon, wholly or in part.</param>
+/// <param name="Parts">The weapon pieces: a whole mesh, or the primitives of one material inside a mesh.</param>
+public sealed record ManifestWeapon(List<string> Meshes, List<ManifestWeaponPart> Parts, List<string> Bones, Weapons.WeaponConfidence Confidence, string Explanation, List<string> RelatedModels);
+
+/// <param name="Mesh">glTF mesh name.</param>
+/// <param name="Material">glTF material name of the weapon primitives, or null when the whole mesh is the weapon.</param>
+public sealed record ManifestWeaponPart(string Mesh, string? Material);
 
 /// <param name="GltfName">Mesh name in the glTF, e.g. "haze.haze_gun_l".</param>
+/// <param name="IsWeapon">True when the whole mesh is the weapon; a mesh with only some weapon primitives is in weapon.parts.</param>
 public sealed record ManifestMesh(string GltfName, string SourceName, bool VisibleByDefault, bool IsWeapon);
 
 /// <param name="Name">Material name in the glTF.</param>

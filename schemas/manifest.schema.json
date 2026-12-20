@@ -44,10 +44,23 @@
     },
     "weapon": {
       "type": "object",
-      "required": ["meshes", "bones", "confidence", "explanation", "related_models"],
+      "required": ["meshes", "parts", "bones", "confidence", "explanation", "related_models"],
       "additionalProperties": false,
       "properties": {
-        "meshes": { "type": "array", "items": { "type": "string" }, "description": "glTF mesh names." },
+        "meshes": { "type": "array", "items": { "type": "string" }, "description": "glTF mesh names that hold the weapon, wholly or in part." },
+        "parts": {
+          "type": "array",
+          "description": "Weapon pieces: a whole mesh (material null) or the primitives of one material inside a mesh.",
+          "items": {
+            "type": "object",
+            "required": ["mesh", "material"],
+            "additionalProperties": false,
+            "properties": {
+              "mesh": { "type": "string", "description": "glTF mesh name." },
+              "material": { "type": ["string", "null"], "description": "glTF material name, or null for the whole mesh." }
+            }
+          }
+        },
         "bones": { "type": "array", "items": { "type": "string" } },
         "confidence": { "enum": ["not_found", "medium", "high", "override"] },
         "explanation": { "type": "string" },

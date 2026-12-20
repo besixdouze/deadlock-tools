@@ -6,9 +6,12 @@ using DeadlockTools.Core.Compatibility;
 using DeadlockTools.Core.Diagnostics;
 using DeadlockTools.Core.Export;
 using DeadlockTools.Core.Game;
+using DeadlockTools.Core.Index;
+using DeadlockTools.Core.Skeletons;
 using DeadlockTools.Source2;
 using DeadlockTools.Source2.Export;
 using DeadlockTools.Source2.Heroes;
+using DeadlockTools.Source2.Index;
 using DeadlockTools.Source2.Vpk;
 using Microsoft.Extensions.Logging;
 
@@ -45,6 +48,8 @@ using var loggerFactory = LoggerFactory.Create(builder =>
     builder.AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "HH:mm:ss "; });
     builder.AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace);
     builder.AddFilter(level => level >= (options.Verbose ? LogLevel.Debug : LogLevel.Warning));
+    // VRF logs every missing file; the commands report those themselves, so its warnings show only when verbose.
+    builder.AddFilter("vrf", options.Verbose ? LogLevel.Debug : LogLevel.Error);
 });
 var logger = loggerFactory.CreateLogger("cli");
 
@@ -71,6 +76,34 @@ try
             var hero = options.Positional.FirstOrDefault() ?? throw new UsageException("clips needs a hero, e.g. clips hero_haze");
             using var session = GameSession.Open(install, loggerFactory.CreateLogger("vrf"));
             return Commands.Clips(new HeroCatalog(session, overrides), hero, options.Has("--unreferenced"));
+        }
+
+        case "hero":
+        {
+            var hero = options.Positional.FirstOrDefault() ?? throw new UsageException("hero needs a hero, e.g. hero hero_haze");
+            using var session = GameSession.Open(install, loggerFactory.CreateLogger("vrf"));
+            return Commands.Hero(new HeroCatalog(session, overrides), hero);
+        }
+
+        case "index":
+        {
+            using var session = GameSession.Open(install, loggerFactory.CreateLogger("vrf"));
+            using var store = IndexStore.Open(options.Value("--db") ?? IndexStore.DefaultPath);
+            var diff = new AssetIndex(session, store, overrides).Refresh(StepPrinter(options.Verbose), CancellationToken.None, options.Has("--full"));
+            return Commands.PrintDiff(diff, store);
+        }
+
+        case "changes":
+        {
+            using var store = IndexStore.Open(options.Value("--db") ?? IndexStore.DefaultPath);
+            var diff = store.LastDiff();
+            if (diff is null)
+            {
+                Console.WriteLine("No scan yet. Run the index command first.");
+                return ExitCodes.Warnings;
+            }
+
+            return Commands.PrintDiff(diff, store);
         }
 
         case "export":
@@ -129,6 +162,21 @@ catch (Exception e)
     }
 
     return ExitCodes.Failed;
+}
+
+static IProgress<JobProgress> StepPrinter(bool verbose)
+{
+    var last = "";
+    return new Commands.SyncProgress(p =>
+    {
+        // One line per step on stderr; every counter tick only when verbose.
+        var step = p.Total is null ? p.Step : p.Step.Split(' ')[0];
+        if (verbose || step != last)
+        {
+            Console.Error.WriteLine($"  {p}");
+            last = step;
+        }
+    });
 }
 
 static GameInstall ResolveInstall(SteamGameLocator locator, CliArgs options)
@@ -228,7 +276,7 @@ internal static class Commands
         Console.WriteLine($"{detail.Hero.Name} ({detail.Hero.Id}): {detail.Hero.ModelPath}");
         Console.WriteLine($"Bones: {detail.BoneCount}; roots: {string.Join(", ", detail.RootBones)}");
         Console.WriteLine($"Graphs: {string.Join(", ", detail.AnimationGraphs)}");
-        Console.WriteLine($"Weapon: {(detail.Weapon.Meshes.Count > 0 ? string.Join(", ", detail.Weapon.Meshes) : "not found")} [{detail.Weapon.Confidence}] bones {string.Join(", ", detail.Weapon.Bones)}");
+        Console.WriteLine($"Weapon: {(detail.Weapon.Parts.Count > 0 ? string.Join(", ", detail.Weapon.Parts) : "not found")} [{detail.Weapon.Confidence}] bones {string.Join(", ", detail.Weapon.Bones)}");
         Console.WriteLine();
         Console.WriteLine($"{"Group",-14} {"Clip",-44} {"Frames",6} {"FPS",5} {"Length",7}  Flags");
 
@@ -247,6 +295,55 @@ internal static class Commands
             {
                 Console.WriteLine($"  {path}");
             }
+        }
+
+        foreach (var warning in detail.Warnings)
+        {
+            Console.WriteLine($"Warning: {warning}");
+        }
+
+        return detail.Warnings.Count > 0 ? ExitCodes.Warnings : ExitCodes.Ok;
+    }
+
+    /// <summary>Everything the detection used, so an uncertain answer can be checked by hand.</summary>
+    public static int Hero(HeroCatalog catalog, string heroId)
+    {
+        var detail = catalog.Load(heroId);
+        var cloth = detail.RootBones.Count(SkeletonNames.IsClothBone);
+
+        Console.WriteLine($"{detail.Hero.Name} ({detail.Hero.Id}): {detail.Hero.ModelPath}");
+        Console.WriteLine($"State:  {detail.Hero.DevelopmentState}{(detail.Hero.IsReleased ? " (released)" : "")}; weapon ability {detail.Hero.WeaponAbility ?? "-"}");
+        Console.WriteLine($"Bones:  {detail.BoneCount}; roots: {string.Join(", ", detail.RootBones.Where(static b => !SkeletonNames.IsClothBone(b)))}{(cloth > 0 ? $" and {cloth} cloth bones" : "")}");
+        Console.WriteLine($"Graphs: {string.Join(", ", detail.AnimationGraphs)}");
+        Console.WriteLine($"Clips:  {detail.Clips.Count} ({detail.Clips.Count(static c => !c.Loaded)} not loaded)");
+        Console.WriteLine();
+        Console.WriteLine($"{"Mesh",-28} {"Material section",-30} {"Verts",6} {"Shown",5} {"Weapon",7}  {"Verdict",-9} Reason");
+        foreach (var mesh in detail.Meshes)
+        {
+            foreach (var section in detail.Weapon.Sections.Where(s => s.MeshIndex == mesh.Index && s.MeshName == mesh.Name))
+            {
+                Console.WriteLine($"{mesh.Name,-28} {section.Material,-30} {section.VertexCount,6} {(mesh.VisibleByDefault ? "yes" : "no"),5} {section.Score,7:P0}  {section.Confidence,-9} {section.Reason}");
+            }
+
+            if (mesh.BodyGroupChoices.Count > 0)
+            {
+                Console.WriteLine($"{"",29}body groups: {string.Join(", ", mesh.BodyGroupChoices)}");
+            }
+        }
+
+        Console.WriteLine();
+        Console.WriteLine($"Weapon: {(detail.Weapon.Parts.Count > 0 ? string.Join(", ", detail.Weapon.Parts) : "not found")} [{detail.Weapon.Confidence}]");
+        Console.WriteLine($"        {detail.Weapon.Explanation}");
+        Console.WriteLine($"        bones: {string.Join(", ", detail.Weapon.Bones)}");
+        foreach (var source in detail.Weapon.BoneSources)
+        {
+            Console.WriteLine($"        weapon bones under {source.Root}: {source.Why}");
+        }
+        Console.WriteLine($"Related models: {(detail.RelatedModels.Count > 0 ? string.Join(", ", detail.RelatedModels) : "none")}");
+        Console.WriteLine();
+        foreach (var material in detail.Materials)
+        {
+            Console.WriteLine($"Material {material.Path}: {material.Shader ?? "NOT LOADED"}");
         }
 
         foreach (var warning in detail.Warnings)
@@ -290,7 +387,55 @@ internal static class Commands
         return result.Warnings.Count > 0 ? ExitCodes.Warnings : ExitCodes.Ok;
     }
 
-    private sealed class SyncProgress(Action<JobProgress> report) : IProgress<JobProgress>
+    public static int PrintDiff(IndexDiff diff, IndexStore store)
+    {
+        var heroes = store.LoadHeroes().Values.ToList();
+        Console.WriteLine($"Index:    {store.Path}");
+        Console.WriteLine($"Scanned:  {diff.ScannedUtc.ToLocalTime():yyyy-MM-dd HH:mm} in {diff.Elapsed.TotalSeconds:0.0} s, {diff.EntryCount:N0} files in the archive.");
+        Console.WriteLine(diff.FirstScan
+            ? $"First scan of build {diff.ToBuild}."
+            : diff.FromBuild == diff.ToBuild ? $"Build {diff.ToBuild}, same as the last scan." : $"Build {diff.FromBuild} -> {diff.ToBuild}.");
+        Console.WriteLine($"Heroes:   {heroes.Count} records with a model, {heroes.Count(static h => h.Released)} released; {diff.HeroesReindexed} read in this scan.");
+
+        var failed = heroes.Where(static h => h.Error is not null).ToList();
+        foreach (var hero in failed)
+        {
+            Console.WriteLine($"  Failed: {hero.Name} ({hero.Id}): {hero.Error}");
+        }
+
+        if (!diff.FirstScan)
+        {
+            Console.WriteLine();
+            if (!diff.HasChanges)
+            {
+                Console.WriteLine("Nothing changed since the last scan.");
+            }
+            else
+            {
+                Console.WriteLine($"{"Kind",-12} {"Added",8} {"Removed",8} {"Modified",9}");
+                foreach (var (kind, added, removed, modified) in diff.CountsByKind())
+                {
+                    Console.WriteLine($"{kind,-12} {added,8:N0} {removed,8:N0} {modified,9:N0}");
+                }
+
+                if (diff.ChangedArchives.Count > 0)
+                {
+                    Console.WriteLine($"Archives rewritten: {string.Join(", ", diff.ChangedArchives)}");
+                }
+
+                Console.WriteLine();
+                Console.WriteLine(diff.Heroes.Count == 0 ? "No hero is affected." : "Heroes affected:");
+                foreach (var change in diff.Heroes.OrderBy(static h => h.Name, StringComparer.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine($"  {change.Name} ({change.HeroId}): {change.What}");
+                }
+            }
+        }
+
+        return failed.Any(static h => h.Released) ? ExitCodes.Warnings : ExitCodes.Ok;
+    }
+
+    public sealed class SyncProgress(Action<JobProgress> report) : IProgress<JobProgress>
     {
         public void Report(JobProgress value) => report(value);
     }

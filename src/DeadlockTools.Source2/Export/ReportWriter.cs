@@ -29,10 +29,10 @@ internal static class ReportWriter
 
         text.AppendLine("## Contents");
         text.AppendLine();
-        text.AppendLine(inv, $"- Model: `{manifest.Hero.Model}`, {detail.BoneCount} bones, roots {string.Join(" and ", detail.RootBones)}.");
+        text.AppendLine(inv, $"- Model: `{manifest.Hero.Model}`, {detail.BoneCount} bones, roots {string.Join(" and ", detail.RootBones.Where(static b => !DeadlockTools.Core.Skeletons.SkeletonNames.IsClothBone(b)))}{(detail.RootBones.Any(DeadlockTools.Core.Skeletons.SkeletonNames.IsClothBone) ? $" plus {detail.RootBones.Count(DeadlockTools.Core.Skeletons.SkeletonNames.IsClothBone)} cloth bones, which follow their anchor bones rigidly (no cloth simulation in glTF)" : "")}.");
         text.AppendLine(inv, $"- Meshes: {string.Join(", ", manifest.Meshes.Select(static m => m.GltfName))}.");
         text.AppendLine(inv, $"- Clips: {manifest.Clips.Count} of {detail.Clips.Count} in the animation graphs. Start clip: {manifest.StartClip ?? "none"}.");
-        text.AppendLine(inv, $"- Weapon: {(manifest.Weapon.Meshes.Count > 0 ? string.Join(", ", manifest.Weapon.Meshes) : "not found")} ({manifest.Weapon.Confidence.ToString().ToLowerInvariant()} confidence). {manifest.Weapon.Explanation}");
+        text.AppendLine(inv, $"- Weapon: {(manifest.Weapon.Parts.Count > 0 ? string.Join(", ", manifest.Weapon.Parts.Select(static p => p.Material is null ? p.Mesh : $"{p.Mesh} (material {p.Material})")) : "not found")} ({manifest.Weapon.Confidence.ToString().ToLowerInvariant()} confidence). {manifest.Weapon.Explanation}");
         if (manifest.Weapon.RelatedModels.Count > 0)
         {
             text.AppendLine(inv, $"- Separate weapon models beside the hero, not attached: {string.Join(", ", manifest.Weapon.RelatedModels)}.");

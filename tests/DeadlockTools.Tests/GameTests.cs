@@ -140,6 +140,54 @@ public class GameTests
         Assert.That(error!.Kind, Is.EqualTo(DeadlockTools.Core.Diagnostics.FailureKind.BrokenRelationship));
     }
 
+    /// <summary>
+    /// A fake patch: after a first scan, one of Haze's clip checksums is changed in the database. The next scan
+    /// must report that clip as modified and read Haze again, and no other hero.
+    /// </summary>
+    [Test]
+    public void IndexRereadsOnlyTheHeroAPatchTouches()
+    {
+        var db = Path.Combine(Path.GetTempPath(), $"dt-index-{Guid.NewGuid():N}.db");
+        try
+        {
+            string clip;
+            using (var store = DeadlockTools.Core.Index.IndexStore.Open(db))
+            {
+                var first = new DeadlockTools.Source2.Index.AssetIndex(Session, store).Refresh(new Progress<JobProgress>(), CancellationToken.None);
+                Assert.That(first.FirstScan, Is.True);
+                Assert.That(first.EntryCount, Is.GreaterThan(100_000));
+                Assert.That(store.LoadHeroes().Values.Count(static h => h.Released), Is.GreaterThanOrEqualTo(42));
+                clip = store.LoadHeroes()["hero_haze"].Dependencies.First(static d => d.EndsWith("weapon_stand_idle.vnmclip_c", StringComparison.Ordinal));
+            }
+
+            using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={db};Pooling=False"))
+            {
+                connection.Open();
+                using var command = connection.CreateCommand();
+                command.CommandText = "update entries set crc = crc + 1 where path = $p";
+                command.Parameters.AddWithValue("$p", clip);
+                Assert.That(command.ExecuteNonQuery(), Is.EqualTo(1));
+            }
+
+            using (var store = DeadlockTools.Core.Index.IndexStore.Open(db))
+            {
+                var second = new DeadlockTools.Source2.Index.AssetIndex(Session, store).Refresh(new Progress<JobProgress>(), CancellationToken.None);
+                Assert.That(second.FirstScan, Is.False);
+                Assert.That(second.Changes.Select(static c => (c.Path, c.Change)), Is.EqualTo(new[] { (clip, DeadlockTools.Core.Index.ChangeKind.Modified) }));
+                Assert.That(second.HeroesReindexed, Is.EqualTo(1));
+                Assert.That(second.Heroes.Single().HeroId, Is.EqualTo("hero_haze"));
+                Assert.That(second.Heroes.Single().What, Is.EqualTo("1 clip modified"));
+            }
+        }
+        finally
+        {
+            foreach (var file in new[] { db, db + "-wal", db + "-shm" }.Where(File.Exists))
+            {
+                File.Delete(file);
+            }
+        }
+    }
+
     private sealed class CancelOnStep(string step, CancellationTokenSource cancel) : IProgress<JobProgress>
     {
         public void Report(JobProgress value)

@@ -3,7 +3,7 @@ namespace DeadlockTools.Cli;
 /// <summary>Command line: a command, positional values, <c>--flags</c> and <c>--option value</c> pairs.</summary>
 internal sealed class CliArgs
 {
-    private static readonly HashSet<string> OptionsWithValue = ["--game", "--out", "--clips"];
+    private static readonly HashSet<string> OptionsWithValue = ["--game", "--out", "--clips", "--db", "--baseline", "--report-file", "--blender"];
 
     private readonly Dictionary<string, string> values = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> flags = new(StringComparer.OrdinalIgnoreCase);
@@ -22,6 +22,12 @@ internal sealed class CliArgs
           heroes [--all]              List released heroes (--all: every record, with its state).
           clips <hero> [--unreferenced]
                                       List the clips the hero's animation graphs use.
+          hero <hero>                 Show how the hero was read: meshes, material sections, weapon scores
+                                      and the reason for each, body groups, materials.
+          index [--full]              Scan the game archive into the local index and print what changed since
+                                      the last scan. Only heroes touched by a change are read again
+                                      (--full: read every hero again).
+          changes                     Print what the last index scan found, without scanning.
           export <hero> --out <folder> [--clips a,b,c] [--include-hidden] [--keep-every-frame] [--overwrite]
                                       Write a glTF package for Blender. Without --clips, every graph clip.
           version                     Print the app and parser versions.
@@ -29,6 +35,7 @@ internal sealed class CliArgs
         Options:
           --game <folder>             Use this Deadlock folder instead of asking Steam.
                                       DEADLOCK_TOOLS_GAME_DIR does the same.
+          --db <file>                 Index database (default: %LOCALAPPDATA%\{Core.Branding.DataFolderName}\index.db).
           --verbose, -v               More output, and the full error report on failure.
           --report                    Print the full error report on failure.
 

@@ -234,14 +234,22 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
             return new ManifestClip(c.GltfName, $"{hero.Name} | {label}", c.Path, c.Fps, c.Frames, c.Duration, c.Additive, c.Group);
         }).ToList();
 
-        var weaponMeshNames = detail.Weapon.Meshes.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var wholeWeaponMeshes = detail.Weapon.Parts.Where(static p => p.Material is null).Select(static p => p.Mesh).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var meshes = meshEntries
             .Where(m => gltfMeshNames.Contains(m.GltfName))
-            .Select(m => new ManifestMesh(m.GltfName, m.Name, m.VisibleByDefault, weaponMeshNames.Contains(m.Name)))
+            .Select(m => new ManifestMesh(m.GltfName, m.Name, m.VisibleByDefault, wholeWeaponMeshes.Contains(m.Name)))
+            .ToList();
+
+        var gltfMaterials = materials.Select(static m => m.Name).ToList();
+        var parts = detail.Weapon.Parts
+            .Select(p => (Part: p, Mesh: meshes.FirstOrDefault(m => m.SourceName.Equals(p.Mesh, StringComparison.OrdinalIgnoreCase))))
+            .Where(static x => x.Mesh is not null)
+            .Select(x => new ManifestWeaponPart(x.Mesh!.GltfName, x.Part.Material is null ? null : MatchGltfMaterial(x.Part.Material, gltfMaterials) ?? x.Part.Material))
             .ToList();
 
         var weapon = new ManifestWeapon(
-            [.. meshes.Where(static m => m.IsWeapon).Select(static m => m.GltfName)],
+            [.. parts.Select(static p => p.Mesh).Distinct()],
+            parts,
             [.. detail.Weapon.Bones],
             detail.Weapon.Confidence,
             detail.Weapon.Explanation,

@@ -64,7 +64,7 @@ public sealed class HeroCatalog(GameSession session, OverridesFile? overrides = 
         var clips = ClipReader.ReadGraphClips(model.Model, session, warnings);
         ct.ThrowIfCancellationRequested();
 
-        var weapon = WeaponDetector.Detect(bones, SkinWeightReader.Read(model), overrides?.For(hero.Id)?.WeaponMeshes);
+        var weapon = WeaponDetector.Detect(bones, SkinWeightReader.Read(model), SkinWeightReader.Attachments(model), overrides?.For(hero.Id)?.WeaponMeshes);
         if (weapon.Confidence == WeaponConfidence.NotFound)
         {
             warnings.Add($"Weapon not found: {weapon.Explanation}");

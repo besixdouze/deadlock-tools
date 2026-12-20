@@ -25,7 +25,7 @@ public class ManifestTests
             new ManifestClip("models/heroes/example/clips/stand_idle", "Example | stand_idle",
                 "models/heroes/example/clips/stand_idle.vnmclip", 30, 56, 1.8333f, false, "Idle"),
         ],
-        Weapon = new ManifestWeapon(["example.gun"], ["weapon"], WeaponConfidence.High, "100 % on weapon bones.", []),
+        Weapon = new ManifestWeapon(["example.gun"], [new ManifestWeaponPart("example.gun", null), new ManifestWeaponPart("example.body", "example_gun")], ["weapon"], WeaponConfidence.High, "100 % on weapon bones.", []),
         Meshes = [new ManifestMesh("example.gun", "gun", true, true)],
         Materials = [new ManifestMaterial("example", "models/heroes/example/materials/example.vmat", "pbr.vfx",
             new Dictionary<string, string> { ["g_tTintMaskRimLightMask"] = "extra_textures/example_tint_rim_mask.png" })],
