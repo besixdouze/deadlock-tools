@@ -1,0 +1,44 @@
+name: Hero problem
+description: A hero exports or previews wrongly (missing weapon, wrong clip, broken textures, misaligned parts).
+labels: [hero]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not attach game files, exported models, textures or extracted art; screenshots are fine.
+  - type: input
+    id: hero
+    attributes:
+      label: Hero
+      placeholder: Haze
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Game build
+      description: Shown on the app's Home page.
+      placeholder: "6916"
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where it shows
+      multiple: true
+      options:
+        - App preview
+        - Exported package
+        - Blender after import
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong
+      description: What you expected and what you saw. A screenshot helps a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Copy report (if an error appeared)
+      render: text

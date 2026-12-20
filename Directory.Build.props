@@ -10,8 +10,8 @@
     <DtDataFolderName>DeadlockTools</DtDataFolderName>
     <DtAddonId>deadlock_tools</DtAddonId>
     <DtDisclaimer>Unofficial, not affiliated with Valve.</DtDisclaimer>
-    <!-- Where the app downloads newer overrides.json (https raw URL in the GitHub repository). Empty: bundled copy only. -->
-    <DtOverridesUrl></DtOverridesUrl>
+    <!-- Where the app downloads newer overrides.json: the raw file on the repository's main branch. Empty: bundled copy only. -->
+    <DtOverridesUrl>https://raw.githubusercontent.com/besixdouze/deadlock-tools/main/data/overrides.json</DtOverridesUrl>
     <Version>0.1.0</Version>
   </PropertyGroup>
 

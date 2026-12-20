@@ -1,0 +1,69 @@
+# Deadlock Tools
+
+Browse, preview and export the heroes of Valve's Deadlock to Blender: the real model, its skeleton, every animation
+the game uses, the weapon and the textures, rigged and aligned.
+
+**Unofficial, not affiliated with Valve.** Deadlock and everything in it belong to Valve Corporation. Deadlock Tools
+reads the copy of the game installed on your own computer, read-only. It ships no game files, textures, models,
+fonts or art; the app shows the game's own fonts and hero art by reading them from your install while it runs.
+
+Free and open source. No ads, no accounts, no paid features.
+
+## What it does
+
+- **Characters:** every released hero, read from your game files, with search. Unreleased records sit behind a
+  filter.
+- **Hero:** a live 3D preview with the skeleton, the clips the hero's animation graphs use (grouped, searchable,
+  with presets), the weapon and how sure the match is, materials and file paths.
+- **Export:** a glTF 2.0 package plus `manifest.json` per hero. The Blender add-on imports it in one collection,
+  with one action per clip. With the add-on running, "Send to Blender" puts the hero straight into the open
+  Blender.
+- **After a patch:** the app scans the game archive and shows what changed. `deadlock-tools doctor` checks every
+  released hero against the last good results.
+
+There is also a command-line tool, `deadlock-tools`, with the same features (`deadlock-tools help`).
+
+## Requirements
+
+- Windows 10 or 11, 64-bit, with OpenGL 4.6 for the preview
+- Deadlock installed through Steam
+- Blender 5.2 or later for the add-on
+
+## Build
+
+You need the .NET 11 SDK (`global.json` pins the version).
+
+```
+dotnet build DeadlockTools.slnx
+dotnet test tests/DeadlockTools.Tests
+```
+
+The app is `src/DeadlockTools.App/bin/Debug/net11.0-windows/win-x64/deadlock-tools-app.exe` and the CLI
+`src/DeadlockTools.Cli/bin/Debug/net11.0-windows/win-x64/deadlock-tools.exe`. Tests that need the game or Blender
+skip unless `DEADLOCK_TOOLS_GAME_DIR` or `DEADLOCK_TOOLS_BLENDER` is set; see `docs/developer-guide.md`.
+
+The Blender add-on installs from the app (first run, or the Blender panel in Settings) or with
+`deadlock-tools blender install`.
+
+## How it is built
+
+- `DeadlockTools.Core`: own types and pure logic.
+- `DeadlockTools.Source2`: reads the game through [ValveResourceFormat](https://github.com/ValveResourceFormat/ValveResourceFormat).
+- `DeadlockTools.Viewport`: the 3D preview, ValveResourceFormat's renderer.
+- `DeadlockTools.App` (Avalonia) and `DeadlockTools.Cli`.
+- `blender/deadlock_tools_blender`: the Blender add-on.
+
+Data corrections that patches need (a moved weapon, a renamed clip) live in `data/overrides.json`, which the app
+downloads from this repository, so most patches need no new release. `docs/developer-guide.md` explains where each
+kind of fix goes.
+
+## Licence
+
+The app, the CLI and everything outside `blender/` are MIT licensed (`LICENSE`). The Blender add-on in
+`blender/deadlock_tools_blender` is a separate program under GPL-3.0-or-later, as Blender requires; its licence is in
+its own folder. Third-party code and assets are listed in `THIRD_PARTY_NOTICES.md`.
+
+## Contributing
+
+Bug reports and fixes are welcome: see `CONTRIBUTING.md`. When something fails in the app, press **Copy report** and
+paste the text into the issue.

@@ -3,6 +3,8 @@
 Deadlock Tools is unofficial and not affiliated with Valve. Deadlock and its assets belong to Valve Corporation.
 The app reads the user's own installed game files; no game content is distributed with it.
 
+Deadlock Tools is MIT licensed (`LICENSE`); the Blender add-on is GPL-3.0-or-later (see below).
+
 ## Libraries used as packages
 
 | Package | Licence | Use |
@@ -30,6 +32,13 @@ https://github.com/ValveResourceFormat/ValveResourceFormat
   file is the one ValveResourceFormat ships in `GUI/Utils` for its viewer's default lighting; it is not a game file.
 
 - The interface icons (`src/DeadlockTools.App/Theme/Icons.axaml`) were drawn for this project. No icon set is used.
+
+## Game content read at run time, never shipped
+
+Deadlock's fonts (VALVEPulp, VALVEOracle in `game/citadel/panorama/fonts/`) and hero art (portrait cards,
+backgrounds, hand-lettered names) belong to Valve. The app reads them from the user's own install while it runs,
+read-only, and keeps decoded copies only in the user's local cache folder. They are not in this repository, the
+installer or any release.
 
 ## Code and knowledge reused
 
