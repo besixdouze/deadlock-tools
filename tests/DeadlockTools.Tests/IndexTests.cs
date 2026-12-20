@@ -171,4 +171,36 @@ public class IndexStoreTests
 
         Assert.That(store.LastDiff()!.RefreshId, Is.EqualTo(IndexStore.KeptRefreshes + 5));
     }
+
+    [Test]
+    public void TheLastPatchOutlivesLaterQuietScans()
+    {
+        var t = DateTime.UtcNow;
+        var first = new Dictionary<string, IndexEntry>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["models/h/h.vmdl_c"] = new("models/h/h.vmdl_c", "vmdl_c", 1, 100, 3),
+        };
+        var second = new Dictionary<string, IndexEntry>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["models/h/h.vmdl_c"] = new("models/h/h.vmdl_c", "vmdl_c", 2, 100, 3),
+        };
+
+        using var store = IndexStore.Open(path);
+        store.SaveRefresh(null, 6916, true, first, IndexDiffer.Diff(new Dictionary<string, IndexEntry>(), first.Values), [], [], t);
+        Assert.That(store.LastChangedDiff(), Is.Null, "a first scan is not a change");
+
+        var patch = store.SaveRefresh(6916, 6920, false, second, IndexDiffer.Diff(first, second.Values), [], [], t);
+        store.FinishRefresh(patch, 1, TimeSpan.Zero, [new HeroChange("hero_h", "H", "model modified")]);
+        for (var i = 0; i < IndexStore.KeptRefreshes + 2; i++)
+        {
+            store.SaveRefresh(6920, 6920, false, second, [], [], [], t);
+        }
+
+        Assert.That(store.LastDiff()!.HasChanges, Is.False);
+        var last = store.LastChangedDiff()!;
+        Assert.That(last.RefreshId, Is.EqualTo(patch));
+        Assert.That(last.ToBuild, Is.EqualTo(6920));
+        Assert.That(last.Heroes.Single().What, Is.EqualTo("model modified"), "older than the kept refreshes, yet kept as the last patch");
+        Assert.That(last.Changes.Single().Path, Is.EqualTo("models/h/h.vmdl_c"));
+    }
 }

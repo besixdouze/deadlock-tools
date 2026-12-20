@@ -190,7 +190,10 @@ public sealed class IndexStore : IDisposable
             }
         }
 
-        Execute($"delete from changes where refresh_id <= {refreshId - KeptRefreshes}; delete from hero_changes where refresh_id <= {refreshId - KeptRefreshes}; delete from refreshes where id <= {refreshId - KeptRefreshes};");
+        // Keep the last refresh that found changes past the window: Home shows what the last patch changed.
+        var cut = refreshId - KeptRefreshes;
+        var keep = LastChangedRefreshId() ?? 0;
+        Execute($"delete from changes where refresh_id <= {cut} and refresh_id <> {keep}; delete from hero_changes where refresh_id <= {cut} and refresh_id <> {keep}; delete from refreshes where id <= {cut} and id <> {keep};");
         Set("build", toBuild.ToString(CultureInfo.InvariantCulture));
         Set("last_scan_utc", scannedUtc.ToString("O", CultureInfo.InvariantCulture));
         transaction.Commit();
@@ -302,10 +305,31 @@ public sealed class IndexStore : IDisposable
         command.ExecuteNonQuery();
     }
 
+    private const string RefreshColumns = "id, scanned_utc, from_build, to_build, first_scan, entry_count, changed_archives, heroes_reindexed, elapsed_ms";
+
     /// <summary>The last refresh, rebuilt from the database, or null before the first scan.</summary>
-    public IndexDiff? LastDiff()
+    public IndexDiff? LastDiff() => ReadDiff($"select {RefreshColumns} from refreshes order by id desc limit 1");
+
+    /// <summary>
+    /// The last refresh that found a change after the first scan: what the last patch changed, even when later scans
+    /// found nothing. Null when none of the kept refreshes did.
+    /// </summary>
+    public IndexDiff? LastChangedDiff() => ReadDiff($"select {RefreshColumns} from refreshes r where {ChangedRefresh} order by id desc limit 1");
+
+    private const string ChangedRefresh = """
+        first_scan = 0 and (changed_archives <> ''
+            or exists (select 1 from changes c where c.refresh_id = r.id) or exists (select 1 from hero_changes h where h.refresh_id = r.id))
+        """;
+
+    private long? LastChangedRefreshId()
     {
-        using var command = Command("select id, scanned_utc, from_build, to_build, first_scan, entry_count, changed_archives, heroes_reindexed, elapsed_ms from refreshes order by id desc limit 1");
+        using var command = Command($"select id from refreshes r where {ChangedRefresh} order by id desc limit 1");
+        return command.ExecuteScalar() is long id ? id : null;
+    }
+
+    private IndexDiff? ReadDiff(string sql)
+    {
+        using var command = Command(sql);
         using var reader = command.ExecuteReader();
         if (!reader.Read())
         {
