@@ -276,5 +276,16 @@ class ImportTests(unittest.TestCase):
         self.assertIn("update the add-on", str(caught.exception))
 
 
+class ClipSearchTests(unittest.TestCase):
+    def test_every_word_must_match_in_any_case(self):
+        from deadlock_tools_blender.ui import clip_matches
+        args = ("Haze | weapon_reload", "models/heroes_staging/haze/clips/weapon_reload.vnmclip", "Weapon")
+        self.assertTrue(clip_matches("", *args))
+        self.assertTrue(clip_matches("RELOAD", *args))
+        self.assertTrue(clip_matches("haze reload", *args))
+        self.assertTrue(clip_matches("staging/haze", *args))
+        self.assertFalse(clip_matches("reload idle", *args))
+
+
 if __name__ == "__main__":
     unittest.main()

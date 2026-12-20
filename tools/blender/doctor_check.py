@@ -3,6 +3,9 @@
 Run with Blender's own Python (the doctor command does this):
     blender --background --factory-startup --python tools/blender/doctor_check.py -- <out_dir> <hero_id>=<package_dir> ...
 
+Packages are imported with the Blender add-on (blender/deadlock_tools_blender), the same code File > Import and
+the app's send use, so doctor checks the add-on on every released hero.
+
 For each package it writes <out_dir>/<hero_id>/verify_result.json and front.png, and at the end
 <out_dir>/contact_sheet.png with every hero. A package fails when it does not import, has no single armature, has
 meshes that are not bound to the armature, lacks a clip action, does not move at all in its clip, has an
@@ -22,10 +25,13 @@ import traceback
 import bpy
 from mathutils import Vector
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from verify_package import (  # noqa: E402 - Blender's Python needs the path first
-    bounds, contact_sheet, evaluated_world_points, find_action, frame_camera, import_package, material_report, play,
-    setup_render,
+HERE = os.path.dirname(os.path.abspath(__file__))
+# The add-on sits at blender/ two levels up, in the repository and beside the built executable alike.
+sys.path[:0] = [HERE, os.path.normpath(os.path.join(HERE, "..", "..", "blender"))]
+import deadlock_tools_blender as addon  # noqa: E402 - Blender's Python needs the path first
+from deadlock_tools_blender import importer as addon_importer, package as addon_package  # noqa: E402
+from verify_package import (  # noqa: E402
+    bounds, contact_sheet, evaluated_world_points, frame_camera, material_report, setup_render,
 )
 
 # A vertex that moves less than this between the bind pose and the clip counts as frozen.
@@ -117,8 +123,17 @@ def check(hero_id, package_dir, out_dir):
         manifest = json.load(f)
     name = manifest["hero"]["name"]
 
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    rig, objects, actions = import_package(os.path.join(package_dir, manifest["gltf"]), name, fps=30, start_clip=manifest.get("start_clip"))
+    bpy.ops.wm.read_homefile(use_empty=True, use_factory_startup=True)
+    summary = addon_importer.import_package(addon_package.load(os.path.join(package_dir, "manifest.json")), bpy.context)
+    rig = bpy.context.scene.deadlock_tools.rig
+    hero = rig.deadlock_tools
+    objects = list(hero.collection.objects)
+    clip_items = {c.gltf_name: c for c in hero.clips}
+    # Warnings the add-on adds itself (not the package's own) mean the package and the import disagree.
+    for text in [w.text for w in hero.warnings if w.text not in manifest["warnings"]]:
+        problems.append(f"add-on: {text}")
+    checks["addon_collection"] = summary["collection"]
+    checks["addon_weapon_parts"] = len(hero.weapon_parts)
     checks["import_seconds"] = round(time.time() - started, 2)
 
     armatures = [o for o in objects if o.type == "ARMATURE"]
@@ -140,7 +155,8 @@ def check(hero_id, package_dir, out_dir):
 
     clip_actions = {}
     for clip in manifest["clips"]:
-        action = find_action(actions, clip["gltf_name"])
+        item = clip_items.get(clip["gltf_name"])
+        action = item.action if item is not None else None
         clip_actions[clip["gltf_name"]] = action.name if action else None
     checks["actions"] = [a for a in clip_actions.values() if a]
     missing = [k for k, v in clip_actions.items() if v is None]
@@ -150,12 +166,13 @@ def check(hero_id, package_dir, out_dir):
     # Bind pose, then the start clip at its middle frame: what does not move is frozen.
     rest_pose(rig)
     rest = {o.name: evaluated_world_points(o) for o in meshes}
-    start_action = find_action(actions, manifest["start_clip"]) if manifest.get("start_clip") else None
+    start_item = clip_items.get(manifest["start_clip"]) if manifest.get("start_clip") else None
+    start_action = start_item.action if start_item is not None else None
     if start_action is None:
         problems.append("the start clip did not import")
         result["ok"] = False
         return result, name, None
-    play(rig, start_action)
+    addon_importer.play(bpy.context.scene, rig, start_item)
     scene = bpy.context.scene
     frame = int((scene.frame_start + scene.frame_end) / 2)
     scene.frame_set(frame)
@@ -242,6 +259,7 @@ def main():
     out_dir = os.path.abspath(argv[0])
     os.makedirs(out_dir, exist_ok=True)
     jobs = [a.split("=", 1) for a in argv[1:]]
+    addon.register()
 
     renders = []
     failed = 0
@@ -267,7 +285,7 @@ def main():
     if renders:
         columns = 7
         rows = [renders[i:i + columns] for i in range(0, len(renders), columns)]
-        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.ops.wm.read_homefile(use_empty=True, use_factory_startup=True)
         sheet = os.path.join(out_dir, "contact_sheet.png")
         contact_sheet(rows, sheet, cell=CELL)
         say(f"contact sheet {sheet}")

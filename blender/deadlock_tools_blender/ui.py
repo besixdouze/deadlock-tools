@@ -6,7 +6,7 @@ import textwrap
 import bpy
 from bpy.types import Panel, UIList
 
-from . import branding, jobs
+from . import branding, importer, jobs
 from .operators import IMPORT_SCENE_OT_deadlock_tools_package
 from .properties import active_hero
 
@@ -19,6 +19,12 @@ def wrapped(layout, text, width=None, icon="NONE"):
         width = max(24, int((region.width if region else 300) / (7 * scale)))
     for i, line in enumerate(textwrap.wrap(text, width) or [""]):
         layout.label(text=line, icon=icon if i == 0 else "BLANK1" if icon != "NONE" else "NONE")
+
+
+def clip_matches(search, *texts):
+    """The clip search: every word must appear in the clip's name, path or group, in any case."""
+    haystack = " ".join(texts).lower()
+    return all(word in haystack for word in search.lower().split())
 
 
 class DEADLOCK_TOOLS_UL_clips(UIList):
@@ -35,11 +41,9 @@ class DEADLOCK_TOOLS_UL_clips(UIList):
 
     def filter_items(self, context, data, propname):
         items = getattr(data, propname)
-        words = data.clip_filter.lower().split()
-        flags = []
-        for item in items:
-            text = f"{item.action.name if item.action else item.name} {item.path} {item.group}".lower()
-            flags.append(self.bitflag_filter_item if all(w in text for w in words) else 0)
+        flags = [self.bitflag_filter_item if clip_matches(data.clip_filter, item.action.name if item.action else item.name,
+                                                          item.path, item.group) else 0
+                 for item in items]
         order = []
         if self.use_filter_sort_alpha:
             ranked = sorted(range(len(items)), key=lambda i: (items[i].action.name if items[i].action else items[i].name).lower())
@@ -125,7 +129,7 @@ class DEADLOCK_TOOLS_PT_clips(_HeroPanel, Panel):
             col = layout.column(align=True)
             wrapped(col, item.path)
             kind = "additive" if item.additive else "full pose"
-            col.label(text=f"{item.frames} frames at {item.fps:g} fps, {item.group}, {kind}")
+            col.label(text=f"{item.frames} frames at {importer.nominal_fps(item.fps):g} fps, {item.group}, {kind}")
         layout.label(text=f"{len(hero.clips)} clips")
 
 
