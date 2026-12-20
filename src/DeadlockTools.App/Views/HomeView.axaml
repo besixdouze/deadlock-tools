@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DeadlockTools.App.ViewModels"
+             xmlns:s="using:DeadlockTools.App.Services"
+             xmlns:views="using:DeadlockTools.App.Views"
+             x:Class="DeadlockTools.App.Views.HomeView"
+             x:DataType="vm:HomeViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="{StaticResource PadPage}" Spacing="24" MaxWidth="1040" HorizontalAlignment="Left">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Classes="page" Text="Home" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="primary" Content="Browse characters" Command="{Binding BrowseCharactersCommand}" />
+      </Grid>
+
+      <UniformGrid Columns="2" ColumnSpacing="16" RowSpacing="16">
+        <!-- Game -->
+        <Border Classes="panel">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="section" Text="GAME" />
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <ProgressBar IsIndeterminate="True" Width="48" IsVisible="{Binding GameBusy}" VerticalAlignment="Center" />
+              <TextBlock Classes="title" Text="{Binding GameTitle}" />
+            </StackPanel>
+            <SelectableTextBlock Classes="mono" Text="{Binding GameDetail}" TextWrapping="Wrap" />
+            <views:StatusText Tone="{Binding GameTone}" Text="{Binding Compatibility}" />
+            <Button Classes="quiet" Content="Change in Settings" Command="{Binding OpenSettingsCommand}" />
+          </StackPanel>
+        </Border>
+
+        <!-- Blender -->
+        <Border Classes="panel">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="section" Text="BLENDER ADD-ON" />
+            <views:BlenderPanelView DataContext="{Binding Blender}" />
+          </StackPanel>
+        </Border>
+      </UniformGrid>
+
+      <!-- Recent exports -->
+      <Border Classes="panel">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="RECENT EXPORTS" />
+          <TextBlock Classes="secondary" IsVisible="{Binding !HasRecentExports}"
+                     Text="Nothing exported yet. Open a hero from Characters, pick clips and export." />
+          <ItemsControl ItemsSource="{Binding RecentExports}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="s:ExportedPackage">
+                <Grid ColumnDefinitions="*,Auto" Margin="0,4">
+                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding HeroName}" FontWeight="SemiBold" />
+                    <TextBlock Classes="secondary" Text="{Binding ClipCount, StringFormat='{}{0} clips'}" />
+                    <TextBlock Classes="secondary" Text="{Binding GameBuild, StringFormat='build {0}'}" />
+                    <TextBlock Classes="secondary" Text="{Binding Written, StringFormat='{}{0:g}'}" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="quiet" Content="Open folder"
+                          Command="{Binding $parent[views:HomeView].((vm:HomeViewModel)DataContext).OpenFolderCommand}" CommandParameter="{Binding}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

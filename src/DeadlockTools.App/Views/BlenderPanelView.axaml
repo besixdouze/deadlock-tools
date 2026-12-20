@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DeadlockTools.App.ViewModels"
+             xmlns:views="using:DeadlockTools.App.Views"
+             x:Class="DeadlockTools.App.Views.BlenderPanelView"
+             x:DataType="vm:BlenderPanelViewModel">
+  <StackPanel Spacing="12">
+    <views:StatusText Tone="{Binding Tone}" Text="{Binding Summary}" />
+    <TextBlock Classes="secondary" Text="{Binding Problem}" TextWrapping="Wrap" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <TextBlock Classes="secondary" TextWrapping="Wrap" IsVisible="{Binding !Connected}"
+               Text="Open Blender with the add-on installed and enabled. The app finds it within a few seconds; until then the main button exports files." />
+    <StackPanel Spacing="4">
+      <TextBlock Classes="section" Text="BLENDER" />
+      <SelectableTextBlock Classes="mono" Text="{Binding BlenderPath}" TextWrapping="Wrap"
+                           IsVisible="{Binding BlenderPath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <views:StatusText Tone="Warning" Text="{Binding BlenderProblem}" />
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <Button Content="Install the add-on" Command="{Binding InstallCommand}"
+              ToolTip.Tip="Builds the add-on and installs it into this Blender with Blender's own extension tool" />
+      <Button Classes="quiet" Content="Check again" Command="{Binding CheckCommand}" />
+      <ProgressBar IsIndeterminate="True" Width="120" IsVisible="{Binding Installing}" VerticalAlignment="Center" />
+    </StackPanel>
+    <views:StatusText Tone="{Binding InstallTone}" Text="{Binding InstallMessage}" />
+  </StackPanel>
+</UserControl>

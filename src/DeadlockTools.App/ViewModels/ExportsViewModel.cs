@@ -1,0 +1,96 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using DeadlockTools.App.Services;
+using DeadlockTools.Core.Blender;
+
+namespace DeadlockTools.App.ViewModels;
+
+/// <summary>The packages in the export folder, with open and send.</summary>
+public sealed partial class ExportsViewModel : ObservableObject
+{
+    private readonly AppServices services;
+
+    public ExportsViewModel(AppServices services)
+    {
+        this.services = services;
+        services.Exports.JobFinished += (_, _) => Refresh();
+        services.Blender.StateChanged += (_, state) => MainViewModel.Post(() => BlenderConnected = state.Connected);
+        blenderConnected = services.Blender.State.Connected;
+    }
+
+    public ExportQueue Queue => services.Exports;
+
+    public ObservableCollection<ExportedPackageViewModel> Packages { get; } = [];
+
+    [ObservableProperty]
+    private string folder = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    private int count;
+
+    [ObservableProperty]
+    private string? problem;
+
+    [ObservableProperty]
+    private bool blenderConnected;
+
+    public bool IsEmpty => Count == 0;
+
+    public void Refresh()
+    {
+        Folder = services.Settings.ExportFolder;
+        Packages.Clear();
+        var packages = ExportHistory.Scan(Folder, out var problems);
+        foreach (var package in packages)
+        {
+            Packages.Add(new ExportedPackageViewModel(package));
+        }
+
+        Count = Packages.Count;
+        Problem = problems.Count == 0 ? null : $"{problems.Count} folder(s) could not be read: {string.Join(" ", problems)}";
+    }
+
+    [RelayCommand]
+    private void OpenExportFolder()
+    {
+        Directory.CreateDirectory(Folder);
+        Shell.OpenFolder(Folder);
+    }
+
+    [RelayCommand]
+    private static void Open(ExportedPackageViewModel package) => Shell.OpenFolder(package.Package.Folder);
+
+    [RelayCommand]
+    private async Task Send(ExportedPackageViewModel package)
+    {
+        package.Status = "Sending to Blender";
+        try
+        {
+            var progress = new Progress<string>(step => package.Status = step);
+            var answer = await services.Blender.SendAsync(package.Package.ManifestPath, services.Settings.SendFrameRate, progress, CancellationToken.None);
+            package.Status = answer.Imported ? $"In Blender as \"{answer.Collection}\""
+                : answer.NeedsAnswer ? $"Blender is asking: {answer.Error}"
+                : $"Not imported: {answer.Error ?? answer.Status}";
+        }
+        catch (Exception e) when (e is BlenderLinkException or HttpRequestException or IOException)
+        {
+            package.Status = e.Message;
+        }
+    }
+}
+
+public sealed partial class ExportedPackageViewModel(ExportedPackage package) : ObservableObject
+{
+    public ExportedPackage Package => package;
+
+    public string Title => package.HeroName;
+
+    public string Detail => $"{package.ClipCount} clips · build {package.GameBuild} · {package.Bytes / 1024.0 / 1024.0:0.0} MB · {package.Written:g}";
+
+    public string FolderName => Path.GetFileName(package.Folder);
+
+    [ObservableProperty]
+    private string? status;
+}

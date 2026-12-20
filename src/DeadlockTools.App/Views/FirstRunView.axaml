@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DeadlockTools.App.ViewModels"
+             xmlns:views="using:DeadlockTools.App.Views"
+             x:Class="DeadlockTools.App.Views.FirstRunView"
+             x:DataType="vm:FirstRunViewModel"
+             Background="{StaticResource BackgroundBrush}">
+  <Border Classes="panel" Width="560" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="32">
+    <StackPanel Spacing="20">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="page" Text="Welcome" />
+        <TextBlock Classes="secondary" TextWrapping="Wrap"
+                   Text="This app reads heroes from your Deadlock install and exports them to Blender. It is unofficial and not affiliated with Valve." />
+      </StackPanel>
+
+      <!-- Step 1: the game -->
+      <StackPanel Spacing="12" IsVisible="{Binding OnGameStep}">
+        <TextBlock Classes="section" Text="STEP 1 OF 2: THE GAME" />
+        <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding Detecting}">
+          <ProgressBar IsIndeterminate="True" Width="120" VerticalAlignment="Center" />
+          <TextBlock Classes="secondary" Text="Looking through your Steam libraries" />
+        </StackPanel>
+        <StackPanel Spacing="8" IsVisible="{Binding Found}">
+          <views:StatusText Tone="Good" Text="{Binding Install.Build, StringFormat='Found Deadlock build {0}'}" />
+          <SelectableTextBlock Classes="mono" Text="{Binding Install.InstallFolder}" TextWrapping="Wrap" />
+          <TextBlock Classes="secondary" TextWrapping="Wrap" Text="Is this the install to use? The app only reads it; it never writes inside the game folder." />
+        </StackPanel>
+        <views:StatusText Tone="Warning" Text="{Binding Problem}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Classes="primary" Content="Use this folder" Command="{Binding ConfirmCommand}" IsVisible="{Binding Found}" />
+          <Button Content="Choose another folder" Command="{Binding ChooseFolderCommand}" IsEnabled="{Binding !Detecting}" />
+        </StackPanel>
+      </StackPanel>
+
+      <!-- Step 2: the Blender add-on -->
+      <StackPanel Spacing="12" IsVisible="{Binding OnBlenderStep}">
+        <TextBlock Classes="section" Text="STEP 2 OF 2: THE BLENDER ADD-ON" />
+        <TextBlock Classes="secondary" TextWrapping="Wrap"
+                   Text="The add-on lets the app send exports straight into an open Blender, aligned and with every clip as an action. Without it the app writes files you can import yourself." />
+        <views:BlenderPanelView DataContext="{Binding Blender}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Classes="primary" Content="Continue to Characters" Command="{Binding FinishCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

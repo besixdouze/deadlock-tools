@@ -1,0 +1,55 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:DeadlockTools.App.ViewModels"
+        xmlns:views="using:DeadlockTools.App.Views"
+        x:Class="DeadlockTools.App.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="{Binding ProductName}"
+        Width="1440" Height="900" MinWidth="1024" MinHeight="640"
+        WindowStartupLocation="CenterScreen">
+  <Window.DataTemplates>
+    <DataTemplate DataType="vm:HomeViewModel"><views:HomeView /></DataTemplate>
+    <DataTemplate DataType="vm:CharactersViewModel"><views:CharactersView /></DataTemplate>
+    <DataTemplate DataType="vm:HeroViewModel"><views:HeroView /></DataTemplate>
+    <DataTemplate DataType="vm:ExportsViewModel"><views:ExportsView /></DataTemplate>
+    <DataTemplate DataType="vm:SettingsViewModel"><views:SettingsView /></DataTemplate>
+    <DataTemplate DataType="vm:FirstRunViewModel"><views:FirstRunView /></DataTemplate>
+  </Window.DataTemplates>
+
+  <Panel>
+    <Grid RowDefinitions="*,Auto" IsVisible="{Binding !IsFirstRun}">
+      <Grid ColumnDefinitions="Auto,*">
+        <!-- Sidebar -->
+        <Border Width="{StaticResource SidebarWidth}" Background="{StaticResource PanelBrush}"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
+          <DockPanel Margin="12,20,12,16">
+            <StackPanel DockPanel.Dock="Top" Margin="12,0,12,24" Spacing="2">
+              <TextBlock Classes="title" Text="{Binding ProductName}" />
+              <TextBlock Classes="secondary" Text="{Binding Version}" />
+            </StackPanel>
+            <TextBlock DockPanel.Dock="Bottom" Classes="secondary" Margin="12,0" TextWrapping="Wrap"
+                       Text="{Binding Disclaimer}" />
+            <ListBox Classes="nav" ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav}"
+                     AutomationProperties.Name="Pages">
+              <ListBox.ItemTemplate>
+                <DataTemplate DataType="vm:NavItem">
+                  <StackPanel Orientation="Horizontal" Spacing="12">
+                    <views:IconPath Classes="icon" IconKey="{Binding IconKey}" />
+                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+        </Border>
+
+        <!-- Page -->
+        <TransitioningContentControl x:Name="Page" Grid.Column="1" Content="{Binding CurrentPage}" />
+      </Grid>
+
+      <views:ExportBarView Grid.Row="1" DataContext="{Binding ExportBar}" />
+    </Grid>
+
+    <ContentControl Content="{Binding FirstRun}" IsVisible="{Binding IsFirstRun}" />
+  </Panel>
+</Window>

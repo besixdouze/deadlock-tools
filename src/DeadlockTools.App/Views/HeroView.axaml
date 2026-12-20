@@ -1,0 +1,251 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DeadlockTools.App.ViewModels"
+             xmlns:clips="using:DeadlockTools.Core.Clips"
+             xmlns:views="using:DeadlockTools.App.Views"
+             x:Class="DeadlockTools.App.Views.HeroView"
+             x:DataType="vm:HeroViewModel">
+  <DockPanel>
+    <!-- Header -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="16,12">
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+        <Button Classes="quiet" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).BackToCharactersCommand}"
+                ToolTip.Tip="Back to Characters (Esc)" AutomationProperties.Name="Back to Characters">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Path Classes="icon" Data="{StaticResource IconBack}" />
+            <TextBlock Text="Characters" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" Margin="16,0,0,0">
+          <TextBlock Classes="hero" Text="{Binding Name}" VerticalAlignment="Center" />
+          <TextBlock Classes="secondary mono" Text="{Binding Subtitle}" VerticalAlignment="Center" Margin="0,6,0,0" />
+        </StackPanel>
+        <Button Grid.Column="3" Classes="quiet" Content="Copy report" Command="{Binding CopyReportCommand}"
+                ToolTip.Tip="Copies the app, parser and game versions with this hero's facts and warnings, for a bug report" />
+      </Grid>
+    </Border>
+
+    <Grid ColumnDefinitions="Auto,*,Auto">
+      <!-- Clips -->
+      <Border Width="{StaticResource ClipPanelWidth}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
+        <DockPanel Margin="12,12,0,0" IsEnabled="{Binding HasDetail}">
+          <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,12,8">
+            <TextBox x:Name="ClipSearchBox" PlaceholderText="Search clips (Ctrl+F)" Text="{Binding ClipSearch}" AutomationProperties.Name="Search clips">
+              <TextBox.InnerLeftContent>
+                <Path Classes="icon secondary" Data="{StaticResource IconSearch}" Margin="10,0,0,0" />
+              </TextBox.InnerLeftContent>
+            </TextBox>
+            <WrapPanel ItemSpacing="6" LineSpacing="6">
+              <Button Content="Essentials" Command="{Binding ApplyPresetCommand}" CommandParameter="{x:Static clips:ClipPreset.Essentials}"
+                      ToolTip.Tip="The idle clip and one walk, run, sprint, jump, air loop and landing" />
+              <Button Content="All movement" Command="{Binding ApplyPresetCommand}" CommandParameter="{x:Static clips:ClipPreset.AllMovement}"
+                      ToolTip.Tip="Every idle, movement and jump clip" />
+              <Button Content="Everything" Command="{Binding ApplyPresetCommand}" CommandParameter="{x:Static clips:ClipPreset.Everything}"
+                      ToolTip.Tip="Every clip that loads" />
+              <Button Classes="quiet" Content="None" Command="{Binding SelectNoneCommand}" />
+            </WrapPanel>
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="secondary" Text="{Binding SelectionText}" />
+              <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding ClipCountText}" />
+            </Grid>
+          </StackPanel>
+          <Panel>
+            <TextBlock Classes="secondary" Text="No clip matches the search." IsVisible="{Binding NoClipMatches}" Margin="0,8" />
+            <ListBox x:Name="ClipList" ItemsSource="{Binding ClipItems}" AutomationProperties.Name="Clips"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" Padding="0,0,12,12">
+              <ListBox.DataTemplates>
+                <DataTemplate DataType="vm:ClipGroupViewModel">
+                  <Grid ColumnDefinitions="*,Auto" Margin="0,12,0,2">
+                    <TextBlock Classes="section" Text="{Binding Name}" />
+                    <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding CountText}" />
+                  </Grid>
+                </DataTemplate>
+                <DataTemplate DataType="vm:ClipRowViewModel">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding ToolTipText}">
+                    <CheckBox IsChecked="{Binding IsSelected}" IsEnabled="{Binding !IsMissing}" MinWidth="0" Margin="0,0,4,0"
+                              AutomationProperties.Name="{Binding Name, StringFormat='Export {0}'}" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Path Classes="icon filled" Data="{StaticResource IconPlay}" Width="10" Height="10" Stretch="Uniform"
+                              IsVisible="{Binding IsPlaying}" Stroke="{StaticResource AccentBrush}" StrokeThickness="1" />
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Classes="secondary" Text="{Binding LengthText}" />
+                        <TextBlock Classes="secondary" Text="{Binding RateText}" />
+                        <Border Classes="badge" IsVisible="{Binding IsOffset}"><TextBlock Text="offset" /></Border>
+                        <Border Classes="badge error" IsVisible="{Binding IsMissing}"><TextBlock Text="missing" /></Border>
+                        <Border Classes="badge error" IsVisible="{Binding HasProblem}" ToolTip.Tip="{Binding Problem}"><TextBlock Text="failed" /></Border>
+                      </StackPanel>
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.DataTemplates>
+            </ListBox>
+          </Panel>
+        </DockPanel>
+      </Border>
+
+      <!-- Viewport -->
+      <DockPanel Grid.Column="1">
+        <!-- Toolbar -->
+        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+          <StackPanel Orientation="Horizontal" Spacing="6" IsEnabled="{Binding !Loading}">
+            <Button Command="{Binding ResetViewCommand}" ToolTip.Tip="Frame the whole hero from the front (Home)">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Classes="icon" Data="{StaticResource IconReset}" />
+                <TextBlock Text="Reset" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Border Classes="vdivider" Margin="6,4" />
+            <ToggleButton Content="Grid" IsChecked="{Binding ShowGrid}" />
+            <ToggleButton Content="Wireframe" IsChecked="{Binding Wireframe}" />
+            <ToggleButton Content="Skeleton" IsChecked="{Binding ShowSkeleton}" ToolTip.Tip="Draws the bones over the model" />
+            <ToggleButton Content="Textures" IsChecked="{Binding ShowTextures}" ToolTip.Tip="Off shows the shading without colour textures" />
+            <ToggleButton Content="Weapon" IsChecked="{Binding ShowWeapon}" ToolTip.Tip="Shows or hides the meshes found as the weapon" />
+          </StackPanel>
+        </Border>
+
+        <!-- Timeline -->
+        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="12,8">
+          <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto" IsEnabled="{Binding HasClip}">
+            <ToggleButton IsChecked="{Binding Playing}" ToolTip.Tip="Play or pause (Space)" AutomationProperties.Name="Play">
+              <Panel>
+                <Path Classes="icon filled" Data="{StaticResource IconPlay}" IsVisible="{Binding !Playing}" />
+                <Path Classes="icon" Data="{StaticResource IconPause}" IsVisible="{Binding Playing}" StrokeThickness="2.5" />
+              </Panel>
+            </ToggleButton>
+            <RepeatButton Grid.Column="1" Classes="quiet" Content="‹" Command="{Binding StepFrameCommand}" Margin="6,0,0,0"
+                          ToolTip.Tip="Previous frame (comma)" AutomationProperties.Name="Previous frame">
+              <RepeatButton.CommandParameter><x:Int32>-1</x:Int32></RepeatButton.CommandParameter>
+            </RepeatButton>
+            <RepeatButton Grid.Column="2" Classes="quiet" Content="›" Command="{Binding StepFrameCommand}"
+                          ToolTip.Tip="Next frame (period)" AutomationProperties.Name="Next frame">
+              <RepeatButton.CommandParameter><x:Int32>1</x:Int32></RepeatButton.CommandParameter>
+            </RepeatButton>
+            <Slider Grid.Column="3" Minimum="0" Maximum="{Binding LastFrame}" Value="{Binding Frame}" Margin="12,0"
+                    IsSnapToTickEnabled="True" TickFrequency="1" SmallChange="1" LargeChange="10" VerticalAlignment="Center"
+                    AutomationProperties.Name="Frame" />
+            <StackPanel Grid.Column="4" VerticalAlignment="Center" MinWidth="72">
+              <TextBlock Classes="mono" Text="{Binding FrameText}" HorizontalAlignment="Right" />
+              <TextBlock Classes="secondary" Text="{Binding RateText}" HorizontalAlignment="Right" />
+            </StackPanel>
+            <ComboBox Grid.Column="5" ItemsSource="{Binding SpeedChoices}" SelectedItem="{Binding Speed}" Margin="12,0,6,0"
+                      ToolTip.Tip="Playback speed" AutomationProperties.Name="Speed">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="x:Single">
+                  <TextBlock Text="{Binding StringFormat='{}{0}×'}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <ToggleButton Grid.Column="6" IsChecked="{Binding Loop}" ToolTip.Tip="Loop the clip" AutomationProperties.Name="Loop">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Classes="icon" Data="{StaticResource IconLoop}" />
+                <TextBlock Text="Loop" VerticalAlignment="Center" />
+              </StackPanel>
+            </ToggleButton>
+          </Grid>
+        </Border>
+
+        <Panel Background="{StaticResource BackgroundBrush}">
+          <ContentControl x:Name="ViewportHost" />
+          <!-- Loading -->
+          <StackPanel IsVisible="{Binding Loading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+            <ProgressBar IsIndeterminate="True" Width="200" />
+            <TextBlock Classes="secondary" Text="{Binding LoadingText}" HorizontalAlignment="Center" />
+          </StackPanel>
+          <!-- Error -->
+          <Border Classes="panel" IsVisible="{Binding HasError}" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="560">
+            <StackPanel Spacing="12">
+              <views:StatusText Tone="Error" Text="{Binding Error}" />
+              <Button Content="Copy report" Command="{Binding CopyReportCommand}" HorizontalAlignment="Left" />
+            </StackPanel>
+          </Border>
+          <!-- Status over the viewport: decoding, a clip that would not play -->
+          <Border Classes="raised" IsVisible="{Binding ViewportStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12" Padding="10,6" IsHitTestVisible="False">
+            <TextBlock Text="{Binding ViewportStatus}" TextWrapping="Wrap" MaxWidth="480" />
+          </Border>
+          <TextBlock Classes="secondary" Text="Drag to orbit · right-drag to pan · wheel to zoom" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                     Margin="12,8" IsHitTestVisible="False" IsVisible="{Binding !Loading}" />
+        </Panel>
+      </DockPanel>
+
+      <!-- Facts and export -->
+      <Border Grid.Column="2" Width="{StaticResource DetailPanelWidth}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0">
+        <DockPanel>
+          <!-- Export -->
+          <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="section" Text="EXPORT" />
+              <TextBlock Text="{Binding SelectionText}" />
+              <CheckBox Content="Include hidden meshes" IsChecked="{Binding IncludeHidden}"
+                        ToolTip.Tip="Also exports meshes the default body group hides (alternate heads, effects). They arrive hidden in Blender." />
+              <TextBlock Classes="secondary" Text="{Binding ExportNote}" TextWrapping="Wrap" />
+              <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ExportCommand}"
+                      ToolTip.Tip="Writes glTF, textures and manifest.json; sends them to Blender when the add-on is connected">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Path Classes="icon" Data="{StaticResource IconSend}" IsVisible="{Binding BlenderConnected}" Stroke="{StaticResource TextOnAccentBrush}" />
+                  <Path Classes="icon" Data="{StaticResource IconExports}" IsVisible="{Binding !BlenderConnected}" Stroke="{StaticResource TextOnAccentBrush}" />
+                  <TextBlock Text="{Binding MainActionText}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                </StackPanel>
+              </Button>
+              <Button Classes="link" Content="Export files only" Command="{Binding ExportFilesCommand}" IsVisible="{Binding BlenderConnected}"
+                      HorizontalAlignment="Center" />
+            </StackPanel>
+          </Border>
+
+          <ScrollViewer>
+            <StackPanel Margin="16" Spacing="20" IsVisible="{Binding HasDetail}">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="section" Text="WEAPON" />
+                <TextBlock Text="{Binding WeaponTitle}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                <views:StatusText Tone="{Binding WeaponTone}" Text="{Binding WeaponConfidenceText}" />
+                <TextBlock Classes="secondary" Text="{Binding WeaponExplanation}" TextWrapping="Wrap" />
+              </StackPanel>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="section" Text="SKELETON" />
+                <TextBlock Text="{Binding SkeletonText}" TextWrapping="Wrap" />
+              </StackPanel>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="section" Text="MODEL" />
+                <TextBlock Text="{Binding ModelText}" TextWrapping="Wrap" />
+                <TextBlock Classes="secondary" Text="{Binding MaterialsText}" TextWrapping="Wrap" />
+              </StackPanel>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="section" Text="FILES" />
+                <ItemsControl ItemsSource="{Binding Files}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:FactViewModel">
+                      <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                        <StackPanel Spacing="2">
+                          <TextBlock Classes="secondary" Text="{Binding Label}" />
+                          <SelectableTextBlock Classes="mono" Text="{Binding Value}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="quiet" VerticalAlignment="Top" Padding="6"
+                                Command="{Binding $parent[views:HeroView].((vm:HeroViewModel)DataContext).CopyCommand}" CommandParameter="{Binding Value}"
+                                ToolTip.Tip="Copy the path" AutomationProperties.Name="{Binding Label, StringFormat='Copy {0} path'}">
+                          <Path Classes="icon" Data="{StaticResource IconCopy}" />
+                        </Button>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <StackPanel Spacing="6" IsVisible="{Binding HasWarnings}">
+                <TextBlock Classes="section" Text="WARNINGS" />
+                <ItemsControl ItemsSource="{Binding Warnings}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <views:StatusText Tone="Warning" Text="{Binding}" Margin="0,0,0,6" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</UserControl>

@@ -15,7 +15,8 @@ namespace DeadlockTools.App.Viewport;
 /// </summary>
 public sealed class OffscreenViewportControl : Control
 {
-    private readonly HeroViewport viewport;
+    /// <summary>Let go on detach: a control something still holds must not keep a hero's renderer alive.</summary>
+    private HeroViewport? viewport;
     private WriteableBitmap? bitmap;
     private ViewportFrame? pending;
     private readonly Lock pendingLock = new();
@@ -27,7 +28,49 @@ public sealed class OffscreenViewportControl : Control
         this.viewport = viewport;
         Focusable = true;
         ClipToBounds = true;
-        viewport.FrameReady += OnFrameReady;
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (viewport is not null)
+        {
+            viewport.FrameReady += OnFrameReady;
+        }
+    }
+
+    /// <summary>The camera from the keyboard: arrows orbit, Shift+arrows pan, plus and minus zoom.</summary>
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        const float step = 24;
+        var pan = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        (float x, float y)? move = e.Key switch
+        {
+            Key.Left => (-step, 0),
+            Key.Right => (step, 0),
+            Key.Up => (0, -step),
+            Key.Down => (0, step),
+            _ => null,
+        };
+        if (move is { } m)
+        {
+            if (pan)
+            {
+                viewport?.Pan(m.x, m.y);
+            }
+            else
+            {
+                viewport?.Orbit(m.x, m.y);
+            }
+
+            e.Handled = true;
+        }
+        else if (e.Key is Key.OemPlus or Key.Add or Key.OemMinus or Key.Subtract)
+        {
+            viewport?.Zoom(e.Key is Key.OemPlus or Key.Add ? 1 : -1);
+            e.Handled = true;
+        }
     }
 
     private void OnFrameReady(object? sender, ViewportFrame frame)
@@ -98,7 +141,7 @@ public sealed class OffscreenViewportControl : Control
     {
         base.OnSizeChanged(e);
         var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-        viewport.Resize((int)Math.Round(e.NewSize.Width * scaling), (int)Math.Round(e.NewSize.Height * scaling));
+        viewport?.Resize((int)Math.Round(e.NewSize.Width * scaling), (int)Math.Round(e.NewSize.Height * scaling));
     }
 
     public override void Render(DrawingContext context)
@@ -132,12 +175,12 @@ public sealed class OffscreenViewportControl : Control
         lastPointer = now;
         if (dragKind == PointerUpdateKind.LeftButtonPressed)
         {
-            viewport.Orbit((float)delta.X, (float)delta.Y);
+            viewport?.Orbit((float)delta.X, (float)delta.Y);
         }
         else
         {
             var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-            viewport.Pan((float)(delta.X * scaling), (float)(delta.Y * scaling));
+            viewport?.Pan((float)(delta.X * scaling), (float)(delta.Y * scaling));
         }
     }
 
@@ -151,14 +194,25 @@ public sealed class OffscreenViewportControl : Control
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
-        viewport.Zoom((float)e.Delta.Y);
+        viewport?.Zoom((float)e.Delta.Y);
         e.Handled = true;
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        viewport.FrameReady -= OnFrameReady;
+        if (viewport is not null)
+        {
+            viewport.FrameReady -= OnFrameReady;
+            viewport = null;
+        }
+
+        lock (pendingLock)
+        {
+            pending?.Release();
+            pending = null;
+        }
+
         bitmap?.Dispose();
         bitmap = null;
     }

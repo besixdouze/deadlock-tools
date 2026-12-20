@@ -1,0 +1,80 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DeadlockTools.App.ViewModels"
+             xmlns:views="using:DeadlockTools.App.Views"
+             x:Class="DeadlockTools.App.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="{StaticResource PadPage}" Spacing="24" MaxWidth="820" HorizontalAlignment="Left">
+      <TextBlock Classes="page" Text="Settings" />
+      <views:StatusText Tone="Neutral" Text="{Binding Message}" />
+
+      <Border Classes="panel">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="section" Text="GAME" />
+          <SelectableTextBlock Classes="mono" Text="{Binding GameFolder}" TextWrapping="Wrap" />
+          <TextBlock Classes="secondary" Text="{Binding GameStatus}" TextWrapping="Wrap" />
+          <TextBlock Classes="secondary" TextWrapping="Wrap"
+                     Text="The app only reads the game's files. It never writes inside the Deadlock folder and never touches the running game." />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="Choose folder" Command="{Binding ChooseGameFolderCommand}" IsEnabled="{Binding !Busy}" />
+            <Button Classes="quiet" Content="Find through Steam" Command="{Binding DetectGameCommand}" IsEnabled="{Binding !Busy}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="panel">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="section" Text="EXPORTS" />
+          <SelectableTextBlock Classes="mono" Text="{Binding ExportFolder}" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="Choose folder" Command="{Binding ChooseExportFolderCommand}" />
+            <Button Classes="quiet" Content="Open" Command="{Binding OpenExportFolderCommand}" />
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <TextBlock Text="When the clips' frame rate differs from the Blender scene" />
+            <ComboBox ItemsSource="{x:Static vm:SettingsViewModel.FrameRateChoices}" SelectedItem="{Binding FrameRate}" MinWidth="320"
+                      AutomationProperties.Name="Frame rate rule" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="panel">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="section" Text="BLENDER" />
+          <views:BlenderPanelView DataContext="{Binding Blender}" />
+          <Button Classes="quiet" Content="Choose blender.exe" Command="{Binding ChooseBlenderCommand}" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="panel">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="section" Text="PORTRAIT CACHE" />
+          <TextBlock Classes="secondary" Text="{Binding CacheText}" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="Size limit" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{x:Static vm:SettingsViewModel.CacheChoices}" SelectedItem="{Binding CacheLimit}" AutomationProperties.Name="Cache size limit" />
+            <Button Content="Clear the cache" Command="{Binding ClearCacheCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="panel">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="ABOUT" />
+          <ItemsControl ItemsSource="{Binding About}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,6" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="Open the logs" Command="{Binding OpenLogsCommand}" />
+            <Button Classes="quiet" Content="Third-party notices" Command="{Binding OpenNoticesCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

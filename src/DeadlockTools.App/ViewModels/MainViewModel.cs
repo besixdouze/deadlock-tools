@@ -1,0 +1,157 @@
+using System.Collections.ObjectModel;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using DeadlockTools.App.Services;
+using DeadlockTools.Core;
+using DeadlockTools.Core.Heroes;
+
+namespace DeadlockTools.App.ViewModels;
+
+/// <summary>A sidebar entry.</summary>
+public sealed record NavItem(string Label, string IconKey, object Page);
+
+/// <summary>The window: sidebar, the page in view, and the export bar along the bottom.</summary>
+public sealed partial class MainViewModel : ObservableObject, IDisposable
+{
+    private readonly AppServices services;
+
+    public MainViewModel(AppServices services)
+    {
+        this.services = services;
+        Home = new HomeViewModel(services, this);
+        Characters = new CharactersViewModel(services, this);
+        Exports = new ExportsViewModel(services);
+        Settings = new SettingsViewModel(services, this);
+        ExportBar = new ExportBarViewModel(services, this);
+
+        NavItems =
+        [
+            new NavItem("Home", "IconHome", Home),
+            new NavItem("Characters", "IconCharacters", Characters),
+            new NavItem("Exports", "IconExports", Exports),
+            new NavItem("Settings", "IconSettings", Settings),
+        ];
+        selectedNav = NavItems[0];
+        currentPage = Home;
+    }
+
+    public string ProductName => Branding.ProductName;
+
+    public string Disclaimer => Branding.Disclaimer;
+
+    public string Version => $"Version {Branding.AppVersion}";
+
+    public HomeViewModel Home { get; }
+
+    public CharactersViewModel Characters { get; }
+
+    public ExportsViewModel Exports { get; }
+
+    public SettingsViewModel Settings { get; }
+
+    public ExportBarViewModel ExportBar { get; }
+
+    public ObservableCollection<NavItem> NavItems { get; }
+
+    [ObservableProperty]
+    private NavItem? selectedNav;
+
+    [ObservableProperty]
+    private object currentPage;
+
+    /// <summary>Shown instead of the sidebar pages until the first-run steps are done.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFirstRun))]
+    private FirstRunViewModel? firstRun;
+
+    public bool IsFirstRun => FirstRun is not null;
+
+    private HeroViewModel? hero;
+    private bool highlightOnly;
+
+    partial void OnSelectedNavChanged(NavItem? value)
+    {
+        if (value is null || highlightOnly)
+        {
+            return;
+        }
+
+        // The hero page belongs to Characters: choosing Characters again goes back to the grid.
+        CloseHero();
+        CurrentPage = value.Page;
+        if (value.Page is ExportsViewModel exports)
+        {
+            exports.Refresh();
+        }
+    }
+
+    /// <summary>Finds and opens the game, then shows the first-run steps or Home.</summary>
+    public async Task StartAsync()
+    {
+        if (!services.Settings.FirstRunDone)
+        {
+            FirstRun = new FirstRunViewModel(services, this);
+            await FirstRun.DetectAsync();
+            return;
+        }
+
+        await OpenGameAsync();
+    }
+
+    /// <summary>Opens the game from the settings' folder (or Steam) and refreshes every page.</summary>
+    public async Task OpenGameAsync()
+    {
+        await Home.OpenGameAsync();
+        await Characters.LoadAsync();
+    }
+
+    public async Task FinishFirstRunAsync()
+    {
+        FirstRun = null;
+        SelectedNav = NavItems[1];
+        await OpenGameAsync();
+    }
+
+    [RelayCommand]
+    public void OpenHero(HeroSummary summary)
+    {
+        CloseHero();
+        hero = new HeroViewModel(services, summary, this);
+        CurrentPage = hero;
+        // A hero page belongs to Characters: highlight it without leaving the hero.
+        highlightOnly = true;
+        SelectedNav = NavItems[1];
+        highlightOnly = false;
+
+        _ = hero.LoadAsync();
+    }
+
+    [RelayCommand]
+    public void BackToCharacters()
+    {
+        CloseHero();
+        CurrentPage = Characters;
+    }
+
+    public void ShowPage(int navIndex) => SelectedNav = NavItems[navIndex];
+
+    private void CloseHero()
+    {
+        if (hero is null)
+        {
+            return;
+        }
+
+        hero.Dispose();
+        hero = null;
+    }
+
+    public static void Post(Action action) => Dispatcher.UIThread.Post(action);
+
+    public void Dispose()
+    {
+        CloseHero();
+        ExportBar.Dispose();
+    }
+}

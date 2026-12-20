@@ -1,0 +1,98 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DeadlockTools.App.ViewModels"
+             xmlns:views="using:DeadlockTools.App.Views"
+             x:Class="DeadlockTools.App.Views.CharactersView"
+             x:DataType="vm:CharactersViewModel">
+  <DockPanel Margin="24,24,0,0">
+    <!-- Header: title, count, search, unreleased filter -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,24,16">
+      <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+        <TextBlock Classes="page" Text="Characters" />
+        <TextBlock Classes="secondary" Text="{Binding CountText}" VerticalAlignment="Bottom" Margin="0,0,0,3" />
+      </StackPanel>
+      <TextBox x:Name="SearchBox" Grid.Column="2" Width="280" PlaceholderText="Search heroes (Ctrl+F)" Text="{Binding Search}"
+               AutomationProperties.Name="Search heroes">
+        <TextBox.InnerLeftContent>
+          <Path Classes="icon secondary" Data="{StaticResource IconSearch}" Margin="10,0,0,0" />
+        </TextBox.InnerLeftContent>
+      </TextBox>
+      <CheckBox Grid.Column="3" Content="Show unreleased" IsChecked="{Binding ShowUnreleased}" Margin="16,0,0,0"
+                ToolTip.Tip="Heroes the game files list but has not released: in development, disabled or hidden" />
+    </Grid>
+
+    <Panel>
+      <!-- Loading -->
+      <StackPanel IsVisible="{Binding Loading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+        <ProgressBar IsIndeterminate="True" Width="200" />
+        <TextBlock Classes="secondary" Text="Reading heroes from the game files" HorizontalAlignment="Center" />
+      </StackPanel>
+
+      <!-- Error -->
+      <StackPanel IsVisible="{Binding ShowError}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16" MaxWidth="560">
+        <views:StatusText Tone="Error" Text="{Binding Error}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+          <Button Content="Try again" Command="{Binding RetryCommand}" />
+          <Button Classes="quiet" Content="Choose the game folder" Command="{Binding OpenSettingsCommand}" />
+        </StackPanel>
+      </StackPanel>
+
+      <!-- Empty -->
+      <StackPanel IsVisible="{Binding ShowEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+        <TextBlock Classes="secondary" Text="{Binding EmptyText}" HorizontalAlignment="Center" />
+        <Button Content="Clear the search" Command="{Binding ClearSearchCommand}" HorizontalAlignment="Center"
+                IsVisible="{Binding Search, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+
+      <!-- Grid: a virtualised list of rows; only rows on screen exist -->
+      <ItemsControl x:Name="RowList" ItemsSource="{Binding Rows}" IsVisible="{Binding ShowGrid}">
+        <ItemsControl.Template>
+          <ControlTemplate>
+            <ScrollViewer x:Name="PART_ScrollViewer" HorizontalScrollBarVisibility="Disabled" Padding="0,0,24,24">
+              <ItemsPresenter />
+            </ScrollViewer>
+          </ControlTemplate>
+        </ItemsControl.Template>
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="vm:HeroRowViewModel">
+            <ItemsControl ItemsSource="{Binding Cards}" Margin="0,0,0,16">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="16" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:HeroCardViewModel">
+                  <views:HeroCard Classes="card" Command="{Binding $parent[views:CharactersView].((vm:CharactersViewModel)DataContext).OpenCommand}"
+                                  CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}"
+                                  ToolTip.Tip="{Binding Hero.Id}">
+                    <StackPanel Width="{StaticResource CardWidth}" Spacing="8">
+                      <Border Height="{StaticResource CardImageHeight}" CornerRadius="{StaticResource Radius}" ClipToBounds="True"
+                              Background="{StaticResource RaisedBrush}">
+                        <Panel>
+                          <Image Source="{Binding Portrait}" Stretch="UniformToFill" />
+                          <TextBlock Classes="secondary" Text="{Binding PortraitProblem}" TextWrapping="Wrap" TextAlignment="Center"
+                                     VerticalAlignment="Center" Margin="8" />
+                          <Border Classes="badge warning" IsVisible="{Binding !IsReleased}" Margin="6"
+                                  HorizontalAlignment="Left" VerticalAlignment="Top">
+                            <TextBlock Text="{Binding StateText}" />
+                          </Border>
+                        </Panel>
+                      </Border>
+                      <TextBlock Classes="title" Text="{Binding Name}" TextTrimming="CharacterEllipsis" Margin="2,0" />
+                    </StackPanel>
+                  </views:HeroCard>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Panel>
+  </DockPanel>
+</UserControl>

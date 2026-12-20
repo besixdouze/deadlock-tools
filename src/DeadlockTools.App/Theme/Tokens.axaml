@@ -1,0 +1,79 @@
+<!--
+  Every colour, size, radius, font and duration of the interface, in one place (brief section 9).
+  Styles and views use these keys only; change a value here and the whole app follows.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+  <!-- Surfaces -->
+  <Color x:Key="BackgroundColor">#12110F</Color>
+  <Color x:Key="PanelColor">#1A1816</Color>
+  <Color x:Key="RaisedColor">#221F1C</Color>
+  <Color x:Key="HoverColor">#2A2622</Color>
+  <Color x:Key="PressedColor">#312C27</Color>
+  <Color x:Key="BorderColor">#2B2824</Color>
+
+  <!-- Text -->
+  <Color x:Key="TextColor">#EDE6DA</Color>
+  <Color x:Key="TextSecondaryColor">#9C9488</Color>
+  <Color x:Key="TextOnAccentColor">#12110F</Color>
+
+  <!-- Accent: selection and the main action only -->
+  <Color x:Key="AccentColor">#C9A45C</Color>
+  <Color x:Key="AccentHoverColor">#D6B472</Color>
+  <Color x:Key="AccentSubtleColor">#2E281D</Color>
+
+  <!-- States: always shown with an icon or a word as well -->
+  <Color x:Key="GoodColor">#7FA36B</Color>
+  <Color x:Key="WarningColor">#D08B3E</Color>
+  <Color x:Key="ErrorColor">#C4553F</Color>
+
+  <SolidColorBrush x:Key="BackgroundBrush" Color="{StaticResource BackgroundColor}" />
+  <SolidColorBrush x:Key="PanelBrush" Color="{StaticResource PanelColor}" />
+  <SolidColorBrush x:Key="RaisedBrush" Color="{StaticResource RaisedColor}" />
+  <SolidColorBrush x:Key="HoverBrush" Color="{StaticResource HoverColor}" />
+  <SolidColorBrush x:Key="PressedBrush" Color="{StaticResource PressedColor}" />
+  <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}" />
+  <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
+  <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondaryColor}" />
+  <SolidColorBrush x:Key="TextOnAccentBrush" Color="{StaticResource TextOnAccentColor}" />
+  <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
+  <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource AccentHoverColor}" />
+  <SolidColorBrush x:Key="AccentSubtleBrush" Color="{StaticResource AccentSubtleColor}" />
+  <SolidColorBrush x:Key="GoodBrush" Color="{StaticResource GoodColor}" />
+  <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
+  <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource ErrorColor}" />
+
+  <!-- Shape: 6 px corners, 1 px borders, no shadows -->
+  <CornerRadius x:Key="Radius">6</CornerRadius>
+  <CornerRadius x:Key="RadiusSmall">4</CornerRadius>
+  <Thickness x:Key="BorderThickness">1</Thickness>
+
+  <!-- Spacing on an 8 px grid -->
+  <sys:Double x:Key="Space1">8</sys:Double>
+  <sys:Double x:Key="Space2">16</sys:Double>
+  <sys:Double x:Key="Space3">24</sys:Double>
+  <Thickness x:Key="PadControl">12,6</Thickness>
+  <Thickness x:Key="PadPanel">16</Thickness>
+  <Thickness x:Key="PadPage">24</Thickness>
+  <sys:Double x:Key="ControlHeight">32</sys:Double>
+  <sys:Double x:Key="SidebarWidth">200</sys:Double>
+  <sys:Double x:Key="ClipPanelWidth">320</sys:Double>
+  <sys:Double x:Key="DetailPanelWidth">320</sys:Double>
+  <sys:Double x:Key="CardWidth">140</sys:Double>
+  <sys:Double x:Key="CardImageHeight">190</sys:Double>
+
+  <!-- Type: Inter, 13 px minimum. Hero names get their own key for the condensed serif, still to be chosen. -->
+  <FontFamily x:Key="UiFont">fonts:Inter#Inter, $Default</FontFamily>
+  <FontFamily x:Key="HeroNameFont">fonts:Inter#Inter, $Default</FontFamily>
+  <sys:Double x:Key="FontSizeBody">13</sys:Double>
+  <sys:Double x:Key="FontSizeLabel">13</sys:Double>
+  <sys:Double x:Key="FontSizeTitle">16</sys:Double>
+  <sys:Double x:Key="FontSizePage">22</sys:Double>
+  <sys:Double x:Key="FontSizeHero">30</sys:Double>
+
+  <!-- Motion: fades of 120 to 180 ms, none when Windows reduces motion (Theme/Motion.cs) -->
+  <sys:TimeSpan x:Key="FadeFast">0:0:0.12</sys:TimeSpan>
+  <sys:TimeSpan x:Key="FadeSlow">0:0:0.18</sys:TimeSpan>
+</ResourceDictionary>
