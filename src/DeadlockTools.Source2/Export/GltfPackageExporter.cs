@@ -78,7 +78,7 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
 
             var exportedClips = clips.Where(c => animationNames.Contains(c.GltfName)).ToList();
 
-            // Blender cuts names at 63 bytes, which would make long clip paths collide; rename those animations.
+            // Blender's glTF importer cuts animation names at 63 bytes and numbers clashes; rename those animations.
             var animationNamesInPackage = ClipNames.FitForBlender(animationNames);
             if (animationNamesInPackage.Any(static kv => kv.Key != kv.Value))
             {

@@ -25,11 +25,14 @@ public sealed record ClipInfo(string Path, int Frames, float Fps, float Duration
 
 public static class ClipNames
 {
-    /// <summary>Blender keeps at most 63 bytes of a data name (action, object, material) and silently cuts the rest.</summary>
+    /// <summary>
+    /// Blender's glTF importer (io_scene_gltf2 <c>find_unused_name</c>) cuts animation names to 63 bytes and numbers
+    /// clashes (.001, .002), so a cut name can no longer be matched to its clip. Blender itself keeps 255 bytes.
+    /// </summary>
     public const int BlenderNameBytes = 63;
 
     /// <summary>
-    /// Names that survive Blender unchanged and stay unique. A name that fits is kept. A longer path loses leading
+    /// Names that survive the glTF importer unchanged and stay unique. A name that fits is kept. A longer path loses leading
     /// folders until it fits (<c>models/heroes_staging/magician_v2/dmx/animation/ag2/weapon_stand_idle</c> becomes
     /// <c>heroes_staging/magician_v2/dmx/animation/ag2/weapon_stand_idle</c>). A name that still does not fit, or
     /// that would clash, is cut and given <c>~</c> plus a hash of the full name. Deterministic.

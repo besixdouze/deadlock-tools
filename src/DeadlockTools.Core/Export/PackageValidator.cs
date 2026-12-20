@@ -157,14 +157,15 @@ public static class PackageValidator
             notes.Add($"Materials without a colour texture: {string.Join(", ", withoutColor)}.");
         }
 
-        // Blender cuts data names at 63 bytes: a longer name would not match the manifest, and two could merge.
-        var tooLong = animations.Concat(meshes).Concat(nodes).Concat(materials)
+        // Blender's glTF importer cuts animation names at 63 bytes and numbers clashes: a cut name no longer matches
+        // the manifest. Mesh, node and material names keep Blender's own 255-byte limit.
+        var tooLong = animations
             .Select(static x => (string?)x?["name"]).OfType<string>()
             .Where(static n => Clips.ClipNames.Bytes(n) > Clips.ClipNames.BlenderNameBytes)
             .Distinct(StringComparer.Ordinal).ToList();
         if (tooLong.Count > 0)
         {
-            problems.Add($"Names longer than Blender keeps ({Clips.ClipNames.BlenderNameBytes} bytes): {string.Join(", ", tooLong.Take(5))}{(tooLong.Count > 5 ? $" and {tooLong.Count - 5} more" : "")}.");
+            problems.Add($"Animation names longer than Blender's glTF importer keeps ({Clips.ClipNames.BlenderNameBytes} bytes): {string.Join(", ", tooLong.Take(5))}{(tooLong.Count > 5 ? $" and {tooLong.Count - 5} more" : "")}.");
         }
 
         // The manifest must describe this glTF.

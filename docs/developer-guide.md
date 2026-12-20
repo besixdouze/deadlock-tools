@@ -28,7 +28,7 @@ lists every command. Tests never commit or keep game content: game tests write t
    `weapon_meshes` in overrides.json replaces the result; `[]` means "has no weapon mesh". `deadlock-tools hero <id>`
    prints every score and its reason.
 4. `GltfPackageExporter` (`Source2/Export`) runs VRF's `GltfModelExporter` with the full clip names as the filter,
-   removes the physics glTF, renames animation names Blender would cut (below), writes extra textures, the manifest
+   removes the physics glTF, renames animation names the glTF importer would cut (below), writes extra textures, the manifest
    and `report.md` into a `.partial` folder, then moves it into place. A failed or cancelled export leaves no folder
    that looks finished.
 5. `tools/blender/verify_package.py` shows the import recipe the add-on will use; `doctor_check.py` and
@@ -36,9 +36,10 @@ lists every command. Tests never commit or keep game content: game tests write t
 
 ### Rules that bite
 
-- **Blender keeps 63 bytes of a name.** Clip paths are often longer. `ClipNames.FitForBlender` drops leading folders
+- **Blender's glTF importer keeps 63 bytes of an animation name** and numbers clashes (Blender itself keeps 255).
+  Clip paths are often longer. `ClipNames.FitForBlender` drops leading folders
   until a name fits, and cuts and hashes one that still does not fit or would clash. Use `manifest.clips[].gltf_name`
-  to find an action; never rebuild it from the path. `PackageValidator` fails a glTF name over 63 bytes.
+  to find an action; never rebuild it from the path. `PackageValidator` fails an animation name over 63 bytes.
 - **Graph clips only.** `GetAllAnimations` also returns legacy sequences with the same leaf names, so the filter uses
   full names.
 - **Clips may drive part of a rig.** Mo & Krill clips share one skeleton, yet 11 move only Krill.

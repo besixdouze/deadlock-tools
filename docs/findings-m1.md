@@ -47,12 +47,14 @@ Every clip puts them in the hands.
 
 ## What the runs found and what changed
 
-- **Blender cuts data names at 63 bytes.** 35 heroes have clip paths longer than that, and in 12 of them several
-  clips would have become one action (Sinclair 44, Seven 40, Holliday 18, Mina 15, Calico 14, Ivy 11, ...). The package now
-  renames such glTF animations: leading folders are dropped until the name fits; a name that still does not fit or
+- **Blender's glTF importer cuts animation names at 63 bytes** (`find_unused_name` in io_scene_gltf2; Blender
+  itself keeps 255) and numbers clashes `.001`, `.002`. 35 heroes have clip paths longer than that, and in 12 of them
+  several clips would have arrived as the same cut name with a number, so they could not be matched to their clips
+  (Sinclair 44, Seven 40, Holliday 18, Mina 15, Calico 14, Ivy 11, ...). An earlier version of this note said they would
+  merge; they do not, they become ambiguous. The package now renames such glTF animations: leading folders are dropped until the name fits; a name that still does not fit or
   would clash is cut and ends in `~` and a hash. `manifest.json` `gltf_name` is the name in the glTF, `path` the full
-  clip path. The package check fails any glTF name over 63 bytes. Images may have longer names: Blender loads them
-  by file path, so their cut data-block names do not matter.
+  clip path. The package check fails any animation name over 63 bytes. Mesh, node, material and image names are
+  not cut.
 - **Start clip.** "The shortest-named Idle clip" picked `sleep_idle` for Haze and a one-frame `icebeam_idle` for
   Viscous. Now: an Idle clip with more than one frame, preferring the name tokens `weapon` and `stand`. Every released
   hero has `weapon_stand_idle` (Ivy `weapon_idle`, Mina `vampirebat_weapon_stand_idle`). `default_clip` overrides it.

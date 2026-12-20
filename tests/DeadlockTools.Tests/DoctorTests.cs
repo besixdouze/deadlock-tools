@@ -207,12 +207,16 @@ public class PackageValidatorTests
     }
 
     [Test]
-    public void NamesBlenderWouldCutFail()
+    public void AnimationNamesTheImporterWouldCutFail()
     {
         var gltf = Gltf();
         gltf["nodes"]![1]!["name"] = new string('n', 64);
         SaveGltf(gltf);
-        Assert.That(PackageValidator.Check(folder).Problems, Has.Some.Contains("longer than Blender keeps"));
+        Assert.That(PackageValidator.Check(folder).Problems, Is.Empty, "Blender keeps 255 bytes of a node name");
+
+        gltf["animations"]![0]!["name"] = new string('a', 64);
+        SaveGltf(gltf);
+        Assert.That(PackageValidator.Check(folder).Problems, Has.Some.Contains("longer than Blender's glTF importer keeps"));
     }
 
     [Test]
