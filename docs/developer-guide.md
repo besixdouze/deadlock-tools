@@ -111,6 +111,16 @@ manifest; regenerate it with `DEADLOCK_TOOLS_UPDATE_FIXTURES=1` after a delibera
   window, or a hero's VRF scene stays in memory.
 - `Theme/Tokens.axaml` holds every colour, size, radius and fade; views use resources only. Icons are drawn in
   `Theme/Icons.axaml` on a 16 x 16 grid. `Theme/Motion` turns fades off when Windows reduces motion.
+- Fonts: `Services/GameFonts` reads the game's own `valve*.ttf` from `game/citadel/panorama/fonts` (read-only, into
+  memory), adds them as the `fonts:game` collection and swaps the `UiFont`, `BlockFont` and Fluent font resources to
+  VALVE Oracle and VALVE Pulp. Before the game is found the bundled open-licence fallback shows. Never commit, bundle
+  or copy the game's fonts into the repository or installer.
+- Hero art comes from the game at run time and is cached in `%LOCALAPPDATA%\DeadlockTools\cache` (never committed):
+  card portraits (`HeroSummary.Portrait`), the hand-lettered name (`NameImage`, a Panorama vector read by
+  `PanoramaImages.ReadVector` and parsed by `Core/Images/SvgPaths`) and the background (`BackgroundImage`, from the
+  `hero_background_default` stylesheet, `Source2/Heroes/HeroBackgrounds`). `Views/HeroPortrait` falls back to a plain
+  card with the name in Pulp; the hero page falls back to the name as text.
+- `Views/LogoMark` is the logo placeholder; the window icon is drawn from it at start. The real logo replaces it there.
 - Home refreshes the asset index after the game opens (`GameService.RefreshIndexAsync`, its own session) and shows
   `IndexStore.LastChangedDiff`.
 - `ResponsivenessMonitor` logs `ui: Interface thread stalled N ms` for any pause over 100 ms, and every 30 s the
@@ -183,6 +193,8 @@ Reports and renders are git-ignored.
 | Viewport blank, wrong or slow | `DeadlockTools.Viewport/HeroViewport.cs`; compare with `--viewport native`; the log's `viewport:` lines |
 | The window pauses | the log's `ui:` lines say when and how long; move the work off the interface thread |
 | Memory grows per hero | run with `DEADLOCK_TOOLS_MEMORY_CHECK=1` and read `Memory after closing` in the log |
+| Plain cards, no hand-lettered name or no background | the log's warnings (`fonts:`, `art`, `background`); `GameTests.EveryReleasedHeroHasAHandLetteredNameAndBackgroundArt` says which file moved; fix in `Source2/Heroes` or `Source2/Textures/PanoramaImages` |
+| Interface in the fallback font | the log's `fonts:` line; the game's font folder or file names changed |
 
 Patch day as a whole: `MAINTENANCE.md`.
 
