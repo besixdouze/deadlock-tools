@@ -29,6 +29,8 @@ https://github.com/ValveResourceFormat/ValveResourceFormat
   HDRI by Sergej Majboroda and Jarod Guest, CC0-1.0, https://polyhaven.com/a/industrial_sunset_puresky. The compiled
   file is the one ValveResourceFormat ships in `GUI/Utils` for its viewer's default lighting; it is not a game file.
 
+- The interface icons (`src/DeadlockTools.App/Theme/Icons.axaml`) were drawn for this project. No icon set is used.
+
 ## Code and knowledge reused
 
 - No source code has been copied from ValveResourceFormat. Its source (tag 21.2) was read to confirm APIs and

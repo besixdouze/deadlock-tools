@@ -20,7 +20,8 @@ also import, save and reopen a real hero). They are unittest cases run by Blende
 wheel needs Python 3.13.
 
 The CLI lands in `src/DeadlockTools.Cli/bin/Debug/net11.0-windows/win-x64/deadlock-tools.exe`; `deadlock-tools help`
-lists every command. Tests never commit or keep game content: game tests write to temp folders and delete them.
+lists every command. The app is `src/DeadlockTools.App/bin/Debug/net11.0-windows/win-x64/deadlock-tools-app.exe`
+(`--viewport native` for the native child window instead of the off-screen copy). Tests never commit or keep game content: game tests write to temp folders and delete them.
 
 ## How a hero gets from the VPK to Blender
 
@@ -96,12 +97,34 @@ The app side is `Core/Blender/BlenderLink` (connection file, status, import, job
 protocol 1 (`listener.py` docstring). `blender/tests/fixtures/app_manifest.json` must equal the app's sample
 manifest; regenerate it with `DEADLOCK_TOOLS_UPDATE_FIXTURES=1` after a deliberate change.
 
+## The app
+
+`DeadlockTools.App` is Avalonia 12 with CommunityToolkit.Mvvm and compiled bindings.
+
+- `Services/AppServices` is the composition root: logging (rolling file in `%LOCALAPPDATA%\DeadlockTools\logs`),
+  settings (`Core/Settings/AppSettings`, `settings.json`), the image cache, `GameService` (one read-only session for
+  browsing, one task at a time on a worker), `BlenderService` (the add-on connection), and `ExportQueue` (one export
+  at a time, each on its own session, cancellable, with real steps).
+- `ViewModels/` hold the pages; `Views/` the XAML. `MainViewModel` owns navigation; a hero page belongs to
+  Characters. `HeroViewModel` creates one `HeroViewport` per visit and disposes it off the interface thread (its
+  `Dispose` joins the render thread). Any control that shows a viewport must let go of it when it leaves the
+  window, or a hero's VRF scene stays in memory.
+- `Theme/Tokens.axaml` holds every colour, size, radius and fade; views use resources only. Icons are drawn in
+  `Theme/Icons.axaml` on a 16 x 16 grid. `Theme/Motion` turns fades off when Windows reduces motion.
+- Home refreshes the asset index after the game opens (`GameService.RefreshIndexAsync`, its own session) and shows
+  `IndexStore.LastChangedDiff`.
+- `ResponsivenessMonitor` logs `ui: Interface thread stalled N ms` for any pause over 100 ms, and every 30 s the
+  worst delay and memory. `DEADLOCK_TOOLS_MEMORY_CHECK=1` also logs memory after each hero closes, after a full
+  collection that itself pauses the interface.
+- The add-on and `THIRD_PARTY_NOTICES.md` are copied next to the app, so Install the add-on works from the app.
+
 ## The index
 
 `deadlock-tools index` scans the VPK directory into SQLite (`%LOCALAPPDATA%\DeadlockTools\index.db`; `--db` for
 another file). An entry is path, type, CRC32, size and archive, straight from the directory, so a scan reads no file
-data (8 s first time, under 1 s after). Each scan stores what was added, removed or modified, and the last ten
-scans are kept for `changes` and the future "What changed" page.
+data (8 s first time, under 1 s after). Each scan stores what was added, removed or modified. The last ten
+scans are kept for `changes`, and so is the last scan that found a change, which Home shows as "What changed in the
+last patch".
 
 A hero is read again only when it is new, its record or model path changed, or one of its dependencies changed:
 model, graphs, clips, materials and textures (`AssetIndex.DependenciesOf`). `index --full` reads every hero again.
@@ -157,6 +180,9 @@ Reports and renders are git-ignored.
 | `ExportConversion` | `Source2/Export` or `Source2/Textures` |
 | `BlenderImport` | `blender/deadlock_tools_blender/importer.py` (a Blender change), `tools/blender/` (the checks) and the package contract (`schemas/manifest.schema.json`, bump `schema` when breaking) |
 | `send` cannot reach Blender | `deadlock-tools blender status`; the add-on panel shows whether it listens |
+| Viewport blank, wrong or slow | `DeadlockTools.Viewport/HeroViewport.cs`; compare with `--viewport native`; the log's `viewport:` lines |
+| The window pauses | the log's `ui:` lines say when and how long; move the work off the interface thread |
+| Memory grows per hero | run with `DEADLOCK_TOOLS_MEMORY_CHECK=1` and read `Memory after closing` in the log |
 
 Patch day as a whole: `MAINTENANCE.md`.
 
