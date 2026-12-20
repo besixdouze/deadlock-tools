@@ -201,6 +201,9 @@ def contact_sheet(rows, path, cell=360):
     import numpy as np
     cols = max(len(r) for r in rows)
     sheet = np.zeros((cell * len(rows), cell * cols, 4), dtype=np.float32)
+    first = bpy.data.images.load(rows[0][0])
+    sheet[:, :] = first.pixels[:4]  # empty cells take the background colour of the renders
+    bpy.data.images.remove(first)
     for r, row in enumerate(rows):
         for c, image_path in enumerate(row):
             img = bpy.data.images.load(image_path)
@@ -370,4 +373,5 @@ def main():
     os._exit(0 if result["ok"] else 1)
 
 
-main()
+if __name__ == "__main__":
+    main()

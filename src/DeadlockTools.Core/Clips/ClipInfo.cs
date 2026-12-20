@@ -14,7 +14,10 @@ public sealed record ClipInfo(string Path, int Frames, float Fps, float Duration
     /// <summary>Leaf name without extension, e.g. <c>weapon_stand_idle</c>. Leaf names can repeat across folders.</summary>
     public string Name => ClipNames.LeafName(Path);
 
-    /// <summary>The animation name in the exported glTF: the path without its final extension.</summary>
+    /// <summary>
+    /// The path without its final extension: the animation name VRF writes and filters on. The package renames
+    /// animations longer than Blender allows (<see cref="ClipNames.FitForBlender"/>); manifest gltf_name says which.
+    /// </summary>
     public string GltfName => ClipNames.GltfName(Path);
 
     public string Group => ClipGrouper.GroupOf(Name);
@@ -22,6 +25,78 @@ public sealed record ClipInfo(string Path, int Frames, float Fps, float Duration
 
 public static class ClipNames
 {
+    /// <summary>Blender keeps at most 63 bytes of a data name (action, object, material) and silently cuts the rest.</summary>
+    public const int BlenderNameBytes = 63;
+
+    /// <summary>
+    /// Names that survive Blender unchanged and stay unique. A name that fits is kept. A longer path loses leading
+    /// folders until it fits (<c>models/heroes_staging/magician_v2/dmx/animation/ag2/weapon_stand_idle</c> becomes
+    /// <c>heroes_staging/magician_v2/dmx/animation/ag2/weapon_stand_idle</c>). A name that still does not fit, or
+    /// that would clash, is cut and given <c>~</c> plus a hash of the full name. Deterministic.
+    /// </summary>
+    /// <param name="dropFolders">Shorten by dropping leading <c>/</c> segments first (clip paths).</param>
+    public static Dictionary<string, string> FitForBlender(IEnumerable<string> names, bool dropFolders = true)
+    {
+        var distinct = names.Distinct(StringComparer.Ordinal).ToList();
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        var used = new HashSet<string>(StringComparer.Ordinal);
+
+        // Names that already fit keep their spelling and are reserved first.
+        foreach (var name in distinct.Where(static n => Bytes(n) <= BlenderNameBytes))
+        {
+            result[name] = name;
+            used.Add(name);
+        }
+
+        foreach (var name in distinct.Where(static n => Bytes(n) > BlenderNameBytes))
+        {
+            var candidate = name;
+            if (dropFolders)
+            {
+                var segments = name.Split('/');
+                for (var i = 1; i < segments.Length && Bytes(candidate) > BlenderNameBytes; i++)
+                {
+                    candidate = string.Join('/', segments[i..]);
+                }
+            }
+
+            if (Bytes(candidate) > BlenderNameBytes || used.Contains(candidate))
+            {
+                var tag = "~" + Fnv1a(name).ToString("x8", System.Globalization.CultureInfo.InvariantCulture);
+                candidate = CutToBytes(candidate, BlenderNameBytes - tag.Length) + tag;
+            }
+
+            result[name] = candidate;
+            used.Add(candidate);
+        }
+
+        return result;
+    }
+
+    public static int Bytes(string name) => System.Text.Encoding.UTF8.GetByteCount(name);
+
+    private static string CutToBytes(string text, int maxBytes)
+    {
+        var end = text.Length;
+        while (end > 0 && Bytes(text[..end]) > maxBytes)
+        {
+            end--;
+        }
+
+        return text[..end];
+    }
+
+    private static uint Fnv1a(string text)
+    {
+        var hash = 2166136261;
+        foreach (var b in System.Text.Encoding.UTF8.GetBytes(text))
+        {
+            hash = (hash ^ b) * 16777619;
+        }
+
+        return hash;
+    }
+
     public static string GltfName(string clipPath)
     {
         var lastSlash = clipPath.LastIndexOf('/');

@@ -8,6 +8,56 @@ using NUnit.Framework;
 
 namespace DeadlockTools.Tests;
 
+public class BlenderNameTests
+{
+    [Test]
+    public void ShortNamesAreKept()
+    {
+        var names = ClipNames.FitForBlender(["models/heroes_staging/haze/clips/weapon_stand_idle"]);
+        Assert.That(names.Single().Value, Is.EqualTo("models/heroes_staging/haze/clips/weapon_stand_idle"));
+    }
+
+    [Test]
+    public void LongPathsLoseLeadingFoldersAndStayUnique()
+    {
+        const string folder = "models/heroes_staging/magician_v2/dmx/animation/ag2/";
+        var long1 = folder + "weapon_stand_idle";
+        var long2 = folder + "weapon_stand_idle_turn_left";
+        var names = ClipNames.FitForBlender([long1, long2]);
+
+        Assert.That(names[long1], Is.EqualTo("heroes_staging/magician_v2/dmx/animation/ag2/weapon_stand_idle"));
+        Assert.That(names[long2], Is.EqualTo("magician_v2/dmx/animation/ag2/weapon_stand_idle_turn_left"));
+        Assert.That(names.Values.Select(ClipNames.Bytes), Has.All.LessThanOrEqualTo(ClipNames.BlenderNameBytes));
+        Assert.That(names.Values.Distinct().Count(), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void ClashesAndOverlongLeavesGetAHash()
+    {
+        var a = "models/a/" + new string('x', 70);
+        var b = "models/b/" + new string('x', 70);
+        var shortClash = "x/clips/idle";
+        var longClash = new string('p', 60) + "/x/clips/idle";
+        var names = ClipNames.FitForBlender([a, b, shortClash, longClash]);
+
+        Assert.That(names[a], Does.Match("^x+~[0-9a-f]{8}$"));
+        Assert.That(names[a], Is.Not.EqualTo(names[b]));
+        Assert.That(names[shortClash], Is.EqualTo(shortClash), "a name that fits is never renamed");
+        Assert.That(names[longClash], Does.EndWith(names[longClash][^9..]).And.Not.EqualTo(shortClash));
+        Assert.That(names.Values.Select(ClipNames.Bytes), Has.All.LessThanOrEqualTo(ClipNames.BlenderNameBytes));
+        Assert.That(ClipNames.FitForBlender([a])[a], Is.EqualTo(names[a]), "deterministic");
+    }
+
+    [Test]
+    public void ReadableNamesAreCutNotSplit()
+    {
+        var name = "Deadman Danny | " + new string('y', 60);
+        var fitted = ClipNames.FitForBlender([name], dropFolders: false)[name];
+        Assert.That(fitted, Does.StartWith("Deadman Danny | y"));
+        Assert.That(ClipNames.Bytes(fitted), Is.EqualTo(ClipNames.BlenderNameBytes));
+    }
+}
+
 public class StartClipTests
 {
     private static ClipInfo Clip(string leaf, int frames = 30, bool additive = false, bool loaded = true) =>
@@ -157,6 +207,15 @@ public class PackageValidatorTests
     }
 
     [Test]
+    public void NamesBlenderWouldCutFail()
+    {
+        var gltf = Gltf();
+        gltf["nodes"]![1]!["name"] = new string('n', 64);
+        SaveGltf(gltf);
+        Assert.That(PackageValidator.Check(folder).Problems, Has.Some.Contains("longer than Blender keeps"));
+    }
+
+    [Test]
     public void UnreadableManifestFails() =>
         Assert.That(PackageValidator.Check(Path.Combine(folder, "missing")).Problems.Single(), Does.Contain("manifest.json cannot be read"));
 }
@@ -275,7 +334,7 @@ public class BaselineComparerTests
         Assert.That(report, Does.Contain("**Result: failures** (exit 2)"));
         Assert.That(report, Does.Contain("### Errors (1)"));
         Assert.That(report, Does.Contain("| A | 100 | 100 | gun (high) | weapon_stand_idle |"));
-        Assert.That(report, Does.Contain("ok, 1.80 m, gun 2 cm from hand"));
+        Assert.That(report, Does.Contain("ok, 1.80 m, weapon 2 cm from a hand"));
         Assert.That(report, Does.Contain("| B | 100 | 100 |").And.Contain("**failed**"));
     }
 
@@ -283,9 +342,10 @@ public class BaselineComparerTests
     public void BlenderResultParses()
     {
         var check = BlenderHeroCheck.FromJson("hero_a", """
-            { "ok": false, "problems": ["height 0.2 m"], "checks": { "height_m": 0.2, "actions": ["a"], "frozen_share": 0.5, "weapon_to_hand_m": null }, "extra": 1 }
+            { "ok": false, "problems": ["height 0.2 m"], "warnings": ["far"], "checks": { "height_m": 0.2, "actions": ["a"], "frozen_share": 0.5, "weapon_to_hand_m": null }, "extra": 1 }
             """);
-        Assert.That(check, Is.EqualTo(new BlenderHeroCheck("hero_a", false, 0.2, 1, 0.5, null, check.Problems)));
+        Assert.That(check, Is.EqualTo(new BlenderHeroCheck("hero_a", false, 0.2, 1, 0.5, null, check.Problems) { Warnings = check.Warnings }));
         Assert.That(check.Problems, Is.EqualTo(new[] { "height 0.2 m" }));
+        Assert.That(check.Warnings, Is.EqualTo(new[] { "far" }));
     }
 }

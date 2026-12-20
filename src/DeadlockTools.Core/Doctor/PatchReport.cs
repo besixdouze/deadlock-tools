@@ -11,6 +11,9 @@ namespace DeadlockTools.Core.Doctor;
 /// <param name="WeaponToHand">Nearest weapon vertex to a hand bone in the test clip, metres; null without a weapon.</param>
 public sealed record BlenderHeroCheck(string HeroId, bool Ok, double? Height, int Actions, double? FrozenShare, double? WeaponToHand, IReadOnlyList<string> Problems)
 {
+    /// <summary>Worth a look, not a failure: a weapon far from the hands.</summary>
+    public IReadOnlyList<string> Warnings { get; init; } = [];
+
     /// <summary>Reads verify_result.json. The script writes snake_case keys; unknown keys are ignored.</summary>
     public static BlenderHeroCheck FromJson(string heroId, string json)
     {
@@ -21,13 +24,17 @@ public sealed record BlenderHeroCheck(string HeroId, bool Ok, double? Height, in
         double? Number(JsonElement parent, string name) =>
             parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
 
-        var problems = root.TryGetProperty("problems", out var p) && p.ValueKind == JsonValueKind.Array
-            ? p.EnumerateArray().Select(static e => e.GetString() ?? "").ToList()
+        List<string> Strings(string name) => root.TryGetProperty(name, out var list) && list.ValueKind == JsonValueKind.Array
+            ? [.. list.EnumerateArray().Select(static e => e.GetString() ?? "")]
             : [];
+        var problems = Strings("problems");
         var actions = checks.ValueKind == JsonValueKind.Object && checks.TryGetProperty("actions", out var a) && a.ValueKind == JsonValueKind.Array ? a.GetArrayLength() : 0;
 
         return new BlenderHeroCheck(heroId, root.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True,
-            Number(checks, "height_m"), actions, Number(checks, "frozen_share"), Number(checks, "weapon_to_hand_m"), problems);
+            Number(checks, "height_m"), actions, Number(checks, "frozen_share"), Number(checks, "weapon_to_hand_m"), problems)
+        {
+            Warnings = Strings("warnings"),
+        };
     }
 }
 
@@ -36,7 +43,7 @@ public static class PatchReport
 {
     private static readonly string[] Order =
     [
-        "Errors", "Blender import", "Game build", "Baseline", "Heroes added", "Heroes removed", "Models moved", "Clip counts dropped",
+        "Errors", "Blender import", "Game build", "Weapon position", "Baseline", "Heroes added", "Heroes removed", "Models moved", "Clip counts dropped",
         "Missing clips", "Weapon confidence lost", "Weapon not found", "Missing textures", "Unknown shaders", "Models changed", "Weapon changed",
     ];
 
@@ -90,7 +97,7 @@ public static class PatchReport
             var rigged = hero.Package is null ? "-" : hero.Package.Rigged ? $"yes ({hero.Package.Joints} joints)" : "**no**";
             var check = blender?.GetValueOrDefault(hero.Id);
             var blenderCell = check is null ? "not run" : check.Ok
-                ? $"ok, {check.Height:0.00} m{(check.WeaponToHand is { } d ? $", gun {d * 100:0} cm from hand" : "")}"
+                ? $"ok, {check.Height:0.00} m{(check.WeaponToHand is { } d ? $", weapon {d * 100:0} cm from a hand" : "")}"
                 : $"**{string.Join("; ", check.Problems)}**";
             var heroWarnings = findings.Any(f => f.HeroId == hero.Id && f.Severity == Severity.Warning);
             var result = hero.Failed || check is { Ok: false } ? "**failed**" : heroWarnings ? "warning" : "ok";

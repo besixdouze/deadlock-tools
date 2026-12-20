@@ -77,9 +77,22 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
             }
 
             var exportedClips = clips.Where(c => animationNames.Contains(c.GltfName)).ToList();
+
+            // Blender cuts names at 63 bytes, which would make long clip paths collide; rename those animations.
+            var animationNamesInPackage = ClipNames.FitForBlender(animationNames);
+            if (animationNamesInPackage.Any(static kv => kv.Key != kv.Value))
+            {
+                foreach (var animation in gltf["animations"]!.AsArray())
+                {
+                    animation!["name"] = animationNamesInPackage[(string)animation["name"]!];
+                }
+
+                File.WriteAllText(gltfPath, gltf.ToJsonString());
+            }
+
             var materials = WriteExtraTextures(detail, gltf, workFolder, warnings, progress, ct);
 
-            var manifest = BuildManifest(detail, exportedClips, materials, meshEntries, meshNames, gltfFileName, warnings);
+            var manifest = BuildManifest(detail, exportedClips, animationNamesInPackage, materials, meshEntries, meshNames, gltfFileName, warnings);
             File.WriteAllText(Path.Combine(workFolder, PackageManifest.FileName), manifest.ToJson());
             File.WriteAllText(Path.Combine(workFolder, "report.md"), ReportWriter.Write(manifest, detail, request, stopwatch.Elapsed));
 
@@ -224,19 +237,17 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
             ?? gltfMaterials.FirstOrDefault(n => Path.GetFileNameWithoutExtension(n).Equals(fileName, StringComparison.OrdinalIgnoreCase));
     }
 
-    private PackageManifest BuildManifest(HeroDetail detail, List<ClipInfo> clips, List<ManifestMaterial> materials,
+    private PackageManifest BuildManifest(HeroDetail detail, List<ClipInfo> clips, Dictionary<string, string> animationNames, List<ManifestMaterial> materials,
         List<(string GltfName, string Name, bool VisibleByDefault)> meshEntries, HashSet<string> gltfMeshNames, string gltfFileName, List<string> warnings)
     {
         var hero = detail.Hero;
         var duplicateLeaves = clips.GroupBy(static c => c.Name, StringComparer.OrdinalIgnoreCase).Where(static g => g.Count() > 1).Select(static g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var manifestClips = clips.Select(c =>
-        {
-            var label = duplicateLeaves.Contains(c.Name)
-                ? $"{c.Path.Split('/')[^2]}/{c.Name}"
-                : c.Name;
-            return new ManifestClip(c.GltfName, $"{hero.Name} | {label}", c.Path, c.Fps, c.Frames, c.Duration, c.Additive, c.Group);
-        }).ToList();
+        string ActionLabel(ClipInfo c) => $"{hero.Name} | {(duplicateLeaves.Contains(c.Name) ? $"{c.Path.Split('/')[^2]}/{c.Name}" : c.Name)}";
+        var actionNames = ClipNames.FitForBlender(clips.Select(ActionLabel), dropFolders: false);
+        var manifestClips = clips
+            .Select(c => new ManifestClip(animationNames[c.GltfName], actionNames[ActionLabel(c)], c.Path, c.Fps, c.Frames, c.Duration, c.Additive, c.Group))
+            .ToList();
 
         var wholeWeaponMeshes = detail.Weapon.Parts.Where(static p => p.Material is null).Select(static p => p.Mesh).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var meshes = meshEntries
@@ -272,7 +283,7 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
             Parser = ParserInfo.Description,
             Hero = new ManifestHero(hero.Id, hero.Name, hero.ModelPath!),
             Gltf = gltfFileName,
-            StartClip = StartClip.Choose(clips, catalog.DefaultClipOverride(hero.Id))?.GltfName,
+            StartClip = StartClip.Choose(clips, catalog.DefaultClipOverride(hero.Id)) is { } start ? animationNames[start.GltfName] : null,
             Clips = manifestClips,
             Weapon = weapon,
             Meshes = meshes,

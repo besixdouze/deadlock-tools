@@ -31,8 +31,8 @@
         "required": ["gltf_name", "action_name", "path", "fps", "frames", "duration", "additive", "group"],
         "additionalProperties": false,
         "properties": {
-          "gltf_name": { "type": "string", "description": "Animation name in the glTF: the clip path without its final extension." },
-          "action_name": { "type": "string", "description": "Readable Blender action name." },
+          "gltf_name": { "type": "string", "description": "Animation name in the glTF: the clip path without its final extension; a path over 63 bytes (Blender's name limit) loses leading folders, and one that still does not fit or clashes is cut and ends in ~ plus a hash. Never longer than 63 bytes." },
+          "action_name": { "type": "string", "description": "Readable Blender action name, at most 63 bytes." },
           "path": { "type": "string" },
           "fps": { "type": "number" },
           "frames": { "type": "integer", "description": "Frame samples; the clip spans frames - 1 intervals." },
