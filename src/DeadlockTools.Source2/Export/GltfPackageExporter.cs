@@ -40,7 +40,7 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
         var clips = ResolveClips(detail, request.Clips);
         var warnings = new List<string>(detail.Warnings);
 
-        var packageName = $"{SafeFileName(hero.Name)}_{session.Install.Build}";
+        var packageName = PackageFolderName(hero.Name, session.Install.Build);
         Directory.CreateDirectory(request.OutputFolder);
         var finalFolder = Path.Combine(request.OutputFolder, packageName);
 
@@ -336,6 +336,9 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
 
         return result;
     }
+
+    /// <summary>The folder a package of this hero and game build is written to, e.g. <c>Haze_6916</c>.</summary>
+    public static string PackageFolderName(string heroName, int build) => $"{SafeFileName(heroName)}_{build}";
 
     internal static string SafeFileName(string name)
     {
