@@ -92,7 +92,7 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
 
             var materials = WriteExtraTextures(detail, gltf, request.IncludeHiddenMeshes, workFolder, warnings, progress, ct);
 
-            var manifest = BuildManifest(detail, exportedClips, animationNamesInPackage, materials, meshEntries, meshNames, gltfFileName, warnings);
+            var manifest = BuildManifest(request, detail, exportedClips, animationNamesInPackage, materials, meshEntries, meshNames, gltfFileName, warnings);
             File.WriteAllText(Path.Combine(workFolder, PackageManifest.FileName), manifest.ToJson());
             File.WriteAllText(Path.Combine(workFolder, "report.md"), ReportWriter.Write(manifest, detail, request, stopwatch.Elapsed));
 
@@ -244,7 +244,7 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
             ?? gltfMaterials.FirstOrDefault(n => Path.GetFileNameWithoutExtension(n).Equals(fileName, StringComparison.OrdinalIgnoreCase));
     }
 
-    private PackageManifest BuildManifest(HeroDetail detail, List<ClipInfo> clips, Dictionary<string, string> animationNames, List<ManifestMaterial> materials,
+    private PackageManifest BuildManifest(ExportRequest request, HeroDetail detail, List<ClipInfo> clips, Dictionary<string, string> animationNames, List<ManifestMaterial> materials,
         List<(string GltfName, string Name, bool VisibleByDefault)> meshEntries, HashSet<string> gltfMeshNames, string gltfFileName, List<string> warnings)
     {
         var hero = detail.Hero;
@@ -291,6 +291,8 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
             Hero = new ManifestHero(hero.Id, hero.Name, hero.ModelPath!),
             Gltf = gltfFileName,
             StartClip = StartClip.Choose(clips, catalog.DefaultClipOverride(hero.Id)) is { } start ? animationNames[start.GltfName] : null,
+            StartPose = request.StartPose,
+            RestPoseWeapon = request.RestPoseWeapon,
             Clips = manifestClips,
             Weapon = weapon,
             Meshes = meshes,

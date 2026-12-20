@@ -29,12 +29,15 @@ internal sealed class CliArgs
                                       (--full: read every hero again).
           changes                     Print what the last index scan found, without scanning.
           export <hero> --out <folder> [--clips a,b,c] [--include-hidden] [--keep-every-frame] [--overwrite]
-                 [--send [--fps ask|keep|switch]]
+                 [--start-clip] [--rest-weapon] [--send [--fps ask|keep|switch]]
                                       Write a glTF package for Blender. Without --clips, every graph clip.
+                                      Blender shows the hero in the A pose with the weapon hidden until a clip
+                                      plays (--rest-weapon: keep the weapon where the game binds it;
+                                      --start-clip: play the start clip instead of the A pose).
                                       --send: then send it to the open Blender, as send does.
           send <package folder | manifest.json> [--fps ask|keep|switch]
                                       Send a package to the open Blender (the add-on's listener). It arrives
-                                      in its own collection, playing its start clip. --fps: what to do when
+                                      in its own collection, in the pose the package asks for. --fps: what to do when
                                       the scene already has animation at another frame rate (default: ask).
           blender status              Show whether a Blender with the add-on is listening.
           blender install [--blender <blender.exe>]

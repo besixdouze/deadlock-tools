@@ -34,6 +34,9 @@ public sealed record AppSettings
     /// <summary>Export meshes the default body group hides.</summary>
     public bool IncludeHiddenMeshes { get; init; }
 
+    /// <summary>Keep the weapon visible in the rest (A) pose in Blender, where the game binds it.</summary>
+    public bool ShowWeaponInRestPose { get; init; }
+
     /// <summary>Whether the first-run steps were finished or skipped.</summary>
     public bool FirstRunDone { get; init; }
 

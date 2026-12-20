@@ -30,12 +30,13 @@ public sealed partial class ExportJob : ObservableObject
 {
     private CancellationTokenSource? cancel;
 
-    public ExportJob(HeroSummary hero, IReadOnlyList<string> clips, string outputFolder, bool includeHidden, bool send, FrameRateChoice frameRate)
+    public ExportJob(HeroSummary hero, IReadOnlyList<string> clips, string outputFolder, bool includeHidden, bool weaponInRestPose, bool send, FrameRateChoice frameRate)
     {
         Hero = hero;
         Clips = clips;
         OutputFolder = outputFolder;
         IncludeHidden = includeHidden;
+        WeaponInRestPose = weaponInRestPose;
         Send = send;
         FrameRate = frameRate;
     }
@@ -48,6 +49,9 @@ public sealed partial class ExportJob : ObservableObject
     public string OutputFolder { get; }
 
     public bool IncludeHidden { get; }
+
+    /// <summary>Keep the weapon visible in the rest (A) pose; by default Blender hides it until a clip plays.</summary>
+    public bool WeaponInRestPose { get; }
 
     public bool Send { get; }
 
@@ -252,7 +256,8 @@ public sealed class ExportQueue(GameService game, BlenderService blender, ILogge
                     session ??= GameSession.Open(install, loggers.CreateLogger("vrf"));
                     var overrides = game.State.Overrides?.File;
                     var exporter = new GltfPackageExporter(session, new HeroCatalog(session, overrides), overrides);
-                    var request = new ExportRequest(job.Hero.Id, job.Clips, job.OutputFolder, IncludeHiddenMeshes: job.IncludeHidden, Overwrite: true);
+                    var request = new ExportRequest(job.Hero.Id, job.Clips, job.OutputFolder, IncludeHiddenMeshes: job.IncludeHidden, Overwrite: true,
+                        RestPoseWeapon: job.WeaponInRestPose ? RestPoseWeapon.Shown : RestPoseWeapon.Hidden);
                     var progress = new Progress<JobProgress>(p => Post(() =>
                     {
                         job.Step = p.ToString();

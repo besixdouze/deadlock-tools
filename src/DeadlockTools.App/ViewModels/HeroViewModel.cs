@@ -40,6 +40,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
         Hero = hero;
         logger = services.Loggers.CreateLogger("hero");
         includeHidden = services.Settings.IncludeHiddenMeshes;
+        weaponInRestPose = services.Settings.ShowWeaponInRestPose;
         services.Blender.StateChanged += OnBlenderChanged;
         services.SettingsChanged += OnSettingsChanged;
     }
@@ -246,6 +247,10 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool includeHidden;
 
+    /// <summary>Keep the weapon in the A pose in Blender. Off by default: many weapons are bound at the feet.</summary>
+    [ObservableProperty]
+    private bool weaponInRestPose;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MainActionText))]
     [NotifyCanExecuteChangedFor(nameof(ExportCommand))]
@@ -259,6 +264,8 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     public string ExportFolder => services.Settings.ExportFolder;
 
     partial void OnIncludeHiddenChanged(bool value) => services.UpdateSettings(s => s with { IncludeHiddenMeshes = value });
+
+    partial void OnWeaponInRestPoseChanged(bool value) => services.UpdateSettings(s => s with { ShowWeaponInRestPose = value });
 
     public async Task LoadAsync()
     {
@@ -558,7 +565,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     private void Enqueue(bool send)
     {
         var clips = rows.Where(static r => r.IsSelected).Select(static r => r.Clip.Path).ToList();
-        var job = new ExportJob(Hero, clips, services.Settings.ExportFolder, IncludeHidden, send, services.Settings.SendFrameRate);
+        var job = new ExportJob(Hero, clips, services.Settings.ExportFolder, IncludeHidden, WeaponInRestPose, send, services.Settings.SendFrameRate);
         services.Exports.Enqueue(job);
         main.ExportBar.Expanded = true;
     }

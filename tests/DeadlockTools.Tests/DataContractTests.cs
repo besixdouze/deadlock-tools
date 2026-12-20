@@ -20,6 +20,8 @@ public class ManifestTests
         Hero = new ManifestHero("hero_example", "Example", "models/heroes/example/example.vmdl"),
         Gltf = "example.gltf",
         StartClip = "models/heroes/example/clips/stand_idle",
+        StartPose = StartPose.Rest,
+        RestPoseWeapon = RestPoseWeapon.Hidden,
         Clips =
         [
             new ManifestClip("models/heroes/example/clips/stand_idle", "Example | stand_idle",

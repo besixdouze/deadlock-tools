@@ -12,13 +12,37 @@ public readonly record struct JobProgress(string Step, int? Current = null, int?
 /// <param name="IncludeHiddenMeshes">Also export body-group alternatives the game hides by default.</param>
 /// <param name="KeepEveryFrame">Turns off keyframe reduction.</param>
 /// <param name="Overwrite">Replace an existing package folder of the same name.</param>
+/// <param name="StartPose">What Blender shows after import: the rest (A) pose, or the start clip playing.</param>
+/// <param name="RestPoseWeapon">The weapon in the rest pose, where the game often binds it at the hero's feet.</param>
 public sealed record ExportRequest(
     string HeroId,
     IReadOnlyList<string> Clips,
     string OutputFolder,
     bool IncludeHiddenMeshes = false,
     bool KeepEveryFrame = false,
-    bool Overwrite = false);
+    bool Overwrite = false,
+    StartPose StartPose = StartPose.Rest,
+    RestPoseWeapon RestPoseWeapon = RestPoseWeapon.Hidden);
+
+/// <summary>What the Blender add-on shows right after importing a package.</summary>
+public enum StartPose
+{
+    /// <summary>The bind pose, an A pose for nearly every hero, with no clip assigned.</summary>
+    Rest,
+
+    /// <summary>The start clip (the hero's idle), assigned and at its first frame.</summary>
+    Clip,
+}
+
+/// <summary>
+/// The weapon in the rest pose. Many heroes' weapons are bound at the feet or on the floor, so the add-on hides
+/// them in that pose by default and shows them again when a clip plays.
+/// </summary>
+public enum RestPoseWeapon
+{
+    Hidden,
+    Shown,
+}
 
 /// <param name="PackageFolder">The finished package folder.</param>
 /// <param name="TotalBytes">Size of every file in the package.</param>

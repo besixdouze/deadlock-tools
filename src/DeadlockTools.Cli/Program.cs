@@ -139,7 +139,9 @@ try
             var request = new ExportRequest(hero, clips, Path.GetFullPath(output),
                 IncludeHiddenMeshes: options.Has("--include-hidden"),
                 KeepEveryFrame: options.Has("--keep-every-frame"),
-                Overwrite: options.Has("--overwrite"));
+                Overwrite: options.Has("--overwrite"),
+                StartPose: options.Has("--start-clip") ? StartPose.Clip : StartPose.Rest,
+                RestPoseWeapon: options.Has("--rest-weapon") ? RestPoseWeapon.Shown : RestPoseWeapon.Hidden);
 
             var code = Commands.Export(exporter, request, options.Verbose, out var exported);
             if (code == ExitCodes.Failed)

@@ -11,6 +11,8 @@
   },
   "gltf": "example.gltf",
   "start_clip": "models/heroes/example/clips/stand_idle",
+  "start_pose": "rest",
+  "rest_pose_weapon": "hidden",
   "clips": [
     {
       "gltf_name": "models/heroes/example/clips/stand_idle",

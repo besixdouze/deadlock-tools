@@ -127,6 +127,10 @@ def check(hero_id, package_dir, out_dir):
     summary = addon_importer.import_package(addon_package.load(os.path.join(package_dir, "manifest.json")), bpy.context)
     rig = bpy.context.scene.deadlock_tools.rig
     hero = rig.deadlock_tools
+    # The import shows the A pose, which may hide the weapon; the checks measure the whole hero.
+    checks["addon_pose"] = summary.get("pose")
+    hero.weapon_hidden_by_rest_pose = False
+    hero.weapon_visible = True
     objects = list(hero.collection.objects)
     clip_items = {c.gltf_name: c for c in hero.clips}
     # Warnings the add-on adds itself (not the package's own) mean the package and the import disagree.

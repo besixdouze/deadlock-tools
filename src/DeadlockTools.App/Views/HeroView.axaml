@@ -201,6 +201,8 @@
               <TextBlock Text="{Binding SelectionText}" />
               <CheckBox Content="Include hidden meshes" IsChecked="{Binding IncludeHidden}"
                         ToolTip.Tip="Also exports meshes the default body group hides (alternate heads, effects). They arrive hidden in Blender." />
+              <CheckBox Content="Weapon in the A pose" IsChecked="{Binding WeaponInRestPose}"
+                        ToolTip.Tip="Blender opens the hero in the A pose. The game binds many weapons at the feet there, so by default the weapon stays hidden until a clip plays." />
               <TextBlock Classes="secondary" Text="{Binding ExportNote}" TextWrapping="Wrap" />
               <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ExportCommand}"
                       ToolTip.Tip="Writes glTF, textures and manifest.json; sends them to Blender when the add-on is connected">

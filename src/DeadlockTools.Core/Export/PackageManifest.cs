@@ -27,8 +27,17 @@ public sealed record PackageManifest
     /// <summary>The glTF file name, relative to the manifest.</summary>
     public required string Gltf { get; init; }
 
-    /// <summary>gltf_name of the clip to play after import. Null when no clip was exported.</summary>
+    /// <summary>
+    /// gltf_name of the hero's start clip (its idle): played after import when <see cref="StartPose"/> is
+    /// <see cref="Export.StartPose.Clip"/>, otherwise selected in the add-on's list. Null when no clip was exported.
+    /// </summary>
     public string? StartClip { get; init; }
+
+    /// <summary>What the add-on shows after import. Packages written before this field existed played the start clip.</summary>
+    public StartPose StartPose { get; init; } = StartPose.Clip;
+
+    /// <summary>Whether the add-on hides the weapon while the hero is in the rest pose.</summary>
+    public RestPoseWeapon RestPoseWeapon { get; init; } = RestPoseWeapon.Shown;
 
     public List<ManifestClip> Clips { get; init; } = [];
     public required ManifestWeapon Weapon { get; init; }
