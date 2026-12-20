@@ -91,6 +91,14 @@ class PackageTests(unittest.TestCase):
         self.assertIn("appears twice", self.problem(data))
         self.assertIn("is not one of the clips", self.problem(dict(self.data, start_clip="models/other/idle")))
 
+    def test_the_pose_after_import_defaults_to_the_start_clip_and_must_be_known(self):
+        pkg = package.load(self.write())
+        self.assertEqual((pkg.start_pose, pkg.rest_pose_weapon), ("clip", "shown"), "older packages play the start clip")
+        pkg = package.load(self.write(dict(self.data, start_pose="rest", rest_pose_weapon="hidden")))
+        self.assertEqual((pkg.start_pose, pkg.rest_pose_weapon), ("rest", "hidden"))
+        self.assertIn("start_pose 'lobby' is not one of rest, clip", self.problem(dict(self.data, start_pose="lobby")))
+        self.assertIn("rest_pose_weapon 'gone'", self.problem(dict(self.data, rest_pose_weapon="gone")))
+
     def test_only_an_absolute_path_to_a_manifest_json(self):
         path = self.write()
         other = os.path.join(os.path.dirname(path), "notes.json")

@@ -139,6 +139,24 @@ class DEADLOCK_TOOLS_OT_stop_clip(Operator):
         return {"FINISHED"}
 
 
+class DEADLOCK_TOOLS_OT_rest_pose(Operator):
+    """Stop playback and show the hero in its bind pose, the A pose (hides the weapon if the export asked for it)"""
+    bl_idname = "deadlock_tools.rest_pose"
+    bl_label = "A pose"
+    bl_options = {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        return active_hero(context) is not None
+
+    def execute(self, context):
+        screen = context.screen
+        if screen is not None and screen.is_animation_playing:
+            bpy.ops.screen.animation_cancel(restore_frame=False)
+        importer.show_rest_pose(active_hero(context))
+        return {"FINISHED"}
+
+
 class DEADLOCK_TOOLS_OT_listener(Operator):
     """Start or stop listening for packages sent by the app"""
     bl_idname = "deadlock_tools.listener"
@@ -171,6 +189,7 @@ CLASSES = (
     DEADLOCK_TOOLS_OT_dismiss_question,
     DEADLOCK_TOOLS_OT_play_clip,
     DEADLOCK_TOOLS_OT_stop_clip,
+    DEADLOCK_TOOLS_OT_rest_pose,
     DEADLOCK_TOOLS_OT_listener,
 )
 

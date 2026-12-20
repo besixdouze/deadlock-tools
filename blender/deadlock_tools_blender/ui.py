@@ -124,6 +124,7 @@ class DEADLOCK_TOOLS_PT_clips(_HeroPanel, Panel):
         row = layout.row(align=True)
         row.operator("deadlock_tools.play_clip", icon="PLAY")
         row.operator("deadlock_tools.stop_clip", icon="PAUSE")
+        row.operator("deadlock_tools.rest_pose", icon="ARMATURE_DATA", depress=hero.in_rest_pose)
         if 0 <= hero.clip_index < len(hero.clips):
             item = hero.clips[hero.clip_index]
             col = layout.column(align=True)
@@ -142,6 +143,7 @@ class DEADLOCK_TOOLS_PT_weapon(_HeroPanel, Panel):
         layout = self.layout
         if len(hero.weapon_parts):
             layout.prop(hero, "weapon_visible")
+            layout.prop(hero, "hide_weapon_in_rest_pose")
         else:
             layout.label(text="No weapon mesh in this package.")
         if hero.weapon_confidence:

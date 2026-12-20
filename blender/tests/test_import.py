@@ -102,6 +102,56 @@ class ImportTests(unittest.TestCase):
         self.scene.frame_set(16)
         self.assertGreater((bone_head(rig, "hand_R") - rest).length, 0.01, "the idle clip moves the spine")
 
+    def load_with(self, name, **fields):
+        """The synthetic package with manifest fields changed, in its own folder."""
+        data = synthetic.manifest()
+        data.update(fields)
+        folder = os.path.join(self.temp, name)
+        os.makedirs(folder, exist_ok=True)
+        for file in ("testy.gltf", "testy.bin"):
+            shutil.copy(os.path.join(os.path.dirname(self.manifest), file), folder)
+        return importer.import_package(package.load(synthetic.write_manifest(folder, data)), bpy.context)
+
+    def test_the_a_pose_hides_the_weapon_until_a_clip_plays(self):
+        result = self.load_with("rest_hidden", start_pose="rest", rest_pose_weapon="hidden")
+        rig = heroes()[0]
+        hero = rig.deadlock_tools
+        gun, body = self.objects(rig, "gun"), self.objects(rig, "body")
+        total, holster = len(body.data.vertices), section_vertices(body, "holster")
+        self.assertEqual((result["pose"], result["weapon_visible"]), ("rest", False))
+        self.assertIsNone(rig.animation_data.action if rig.animation_data else None, "no clip in the A pose")
+        self.assertTrue(all(b.matrix_basis.is_identity for b in rig.pose.bones), "every bone at rest")
+        self.assertEqual(hero.clips[hero.clip_index].gltf_name, synthetic.START_CLIP, "the start clip waits in the list")
+        self.assertTrue(gun.hide_viewport and gun.hide_render)
+        self.assertEqual(len(evaluated_points(body)), total - holster, "the holster section hides too")
+
+        fire = next(c for c in hero.clips if c.name.endswith("weapon_fire"))
+        importer.play(self.scene, rig, fire)
+        self.assertFalse(hero.in_rest_pose)
+        self.assertFalse(gun.hide_viewport or gun.hide_render, "playing a clip brings the weapon back")
+        self.assertEqual(len(evaluated_points(body)), total)
+
+        self.assertEqual(bpy.ops.deadlock_tools.rest_pose(), {"FINISHED"})
+        self.assertTrue(hero.in_rest_pose and gun.hide_viewport, "back in the A pose, hidden again")
+        hero.hide_weapon_in_rest_pose = False
+        self.assertFalse(gun.hide_viewport, "turning the setting off shows it at once")
+
+    def test_a_weapon_the_user_hid_stays_hidden_when_a_clip_plays(self):
+        self.load_with("rest_user_hidden", start_pose="rest", rest_pose_weapon="hidden")
+        rig = heroes()[0]
+        hero = rig.deadlock_tools
+        importer.play(self.scene, rig, hero.clips[0])
+        hero.weapon_visible = False
+        importer.show_rest_pose(rig)
+        importer.play(self.scene, rig, hero.clips[0])
+        self.assertFalse(hero.weapon_visible)
+
+    def test_the_a_pose_can_keep_the_weapon(self):
+        result = self.load_with("rest_shown", start_pose="rest", rest_pose_weapon="shown")
+        rig = heroes()[0]
+        self.assertEqual((result["pose"], result["weapon_visible"]), ("rest", True))
+        self.assertFalse(self.objects(rig, "gun").hide_viewport)
+
     def test_the_weapon_follows_the_weapon_bone(self):
         self.load()
         rig = heroes()[0]

@@ -19,6 +19,8 @@ MAX_GLTF_NAME_BYTES = 63
 MAX_ID_NAME_BYTES = 255
 MAX_ITEMS = 20000
 CONFIDENCES = ("not_found", "medium", "high", "override")
+START_POSES = ("rest", "clip")
+REST_POSE_WEAPON = ("hidden", "shown")
 
 
 class ManifestError(ValueError):
@@ -76,6 +78,9 @@ class Package:
     gltf_path: str
     start_clip: str | None
     clips: list = field(default_factory=list)
+    # What to show after import: "rest" (the A pose) or "clip" (the start clip); and the weapon in the rest pose.
+    start_pose: str = "clip"
+    rest_pose_weapon: str = "shown"
     weapon: Weapon | None = None
     meshes: list = field(default_factory=list)
     materials: list = field(default_factory=list)
@@ -166,6 +171,13 @@ def parse(data, manifest_path):
     start_clip = check.string(data, "start_clip", optional=True)
     if start_clip is not None and start_clip not in names:
         problems.append(f"start_clip {start_clip!r} is not one of the clips.")
+    # Optional: packages from before these fields played the start clip with the weapon shown.
+    start_pose = check.string(data, "start_pose", optional=True) or "clip"
+    if start_pose not in START_POSES:
+        problems.append(f"start_pose {start_pose!r} is not one of {', '.join(START_POSES)}.")
+    rest_pose_weapon = check.string(data, "rest_pose_weapon", optional=True) or "shown"
+    if rest_pose_weapon not in REST_POSE_WEAPON:
+        problems.append(f"rest_pose_weapon {rest_pose_weapon!r} is not one of {', '.join(REST_POSE_WEAPON)}.")
 
     w = check.obj(data, "weapon")
     parts = []
@@ -208,7 +220,7 @@ def parse(data, manifest_path):
                    app_version=app_version, game_build=game_build, tested_build=tested_build, parser=parser,
                    hero_id=hero_id, hero_name=hero_name, hero_model=hero_model, gltf_path=gltf_path,
                    start_clip=start_clip, clips=clips, weapon=weapon, meshes=meshes, materials=materials,
-                   warnings=warnings)
+                   warnings=warnings, start_pose=start_pose, rest_pose_weapon=rest_pose_weapon)
 
 
 def _inside(folder, relative, problems):

@@ -23,7 +23,9 @@
       }
     },
     "gltf": { "type": "string", "description": "glTF file name relative to the manifest." },
-    "start_clip": { "type": ["string", "null"], "description": "gltf_name of the clip to play after import." },
+    "start_clip": { "type": ["string", "null"], "description": "gltf_name of the hero's start clip (its idle): played after import when start_pose is clip, otherwise selected in the add-on's clip list." },
+    "start_pose": { "enum": ["rest", "clip"], "description": "What the add-on shows after import: the rest (bind) pose, an A pose for nearly every hero, or the start clip. Missing means clip, as before this field existed." },
+    "rest_pose_weapon": { "enum": ["hidden", "shown"], "description": "The weapon while the hero is in the rest pose, where the game often binds it at the feet. hidden: the add-on hides it until a clip plays. Missing means shown." },
     "clips": {
       "type": "array",
       "items": {

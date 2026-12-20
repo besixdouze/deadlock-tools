@@ -35,6 +35,10 @@ def _weapon_visible_changed(self, context):
     importer.set_weapon_visible(self, self.weapon_visible)
 
 
+def _rest_pose_weapon_changed(self, context):
+    importer.apply_rest_pose_weapon(self)
+
+
 class DEADLOCK_TOOLS_PG_hero(PropertyGroup):
     """On the hero's armature object."""
     hero_id: StringProperty()
@@ -51,6 +55,13 @@ class DEADLOCK_TOOLS_PG_hero(PropertyGroup):
                                 options={"TEXTEDIT_UPDATE"})
     weapon_parts: CollectionProperty(type=DEADLOCK_TOOLS_PG_weapon_part)
     weapon_visible: BoolProperty(name="Show weapon", default=True, update=_weapon_visible_changed)
+    # The package's choice: hide the weapon while the hero stands in the rest (A) pose, where the game often binds
+    # it at the feet. Playing a clip shows it again.
+    hide_weapon_in_rest_pose: BoolProperty(name="Hide in the A pose", default=False, update=_rest_pose_weapon_changed,
+                                           description="Hide the weapon while the hero stands in the A pose, where "
+                                                       "the game binds many weapons at the feet")
+    in_rest_pose: BoolProperty(description="No clip assigned: the hero stands in its bind pose")
+    weapon_hidden_by_rest_pose: BoolProperty(description="The A pose hid the weapon; the next clip shows it again")
     weapon_confidence: StringProperty()
     weapon_explanation: StringProperty()
     weapon_bones: StringProperty()

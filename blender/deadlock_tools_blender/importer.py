@@ -134,9 +134,15 @@ def import_package(pkg, context=None, frame_rate="ask"):
         raise ImportFailed(f"Importing {pkg.hero_name} failed: {e}") from e
 
     hero = rig.deadlock_tools
+    hero.hide_weapon_in_rest_pose = pkg.rest_pose_weapon == "hidden"
     start = next((c for c in hero.clips if c.gltf_name == pkg.start_clip), None)
-    if start is not None:
+    if pkg.start_pose == "clip" and start is not None:
         play(scene, rig, start)
+    else:
+        # The A pose; the start clip is selected in the list, ready to play.
+        if start is not None:
+            hero.clip_index = list(hero.clips).index(start)
+        show_rest_pose(rig)
     scene.deadlock_tools.rig = rig
     for obj in context.view_layer.objects:
         obj.select_set(False)
@@ -152,6 +158,8 @@ def import_package(pkg, context=None, frame_rate="ask"):
         "objects": len(collection.objects),
         "actions": len(hero.clips),
         "start_action": start.action.name if start is not None else None,
+        "pose": "rest" if hero.in_rest_pose else "clip",
+        "weapon_visible": hero.weapon_visible,
         "frame_range": [scene.frame_start, scene.frame_end],
         "fps": round(effective_fps(scene), 3),
         "warnings": [w.text for w in hero.warnings],
@@ -299,11 +307,43 @@ def set_weapon_visible(hero, visible):
             obj.hide_viewport = obj.hide_render = not visible or part.hidden_by_default
 
 
+def show_rest_pose(rig):
+    """The bind pose (an A pose for nearly every hero): no action and every pose bone reset. The weapon hides if
+    the package asked for it, since the game binds many weapons at the feet."""
+    hero = rig.deadlock_tools
+    if rig.animation_data is not None:
+        rig.animation_data.action = None
+    for bone in rig.pose.bones:
+        bone.matrix_basis.identity()
+    hero.in_rest_pose = True
+    if hero.hide_weapon_in_rest_pose and hero.weapon_visible and len(hero.weapon_parts):
+        hero.weapon_visible = False
+        hero.weapon_hidden_by_rest_pose = True
+
+
+def apply_rest_pose_weapon(hero):
+    """The A pose's weapon setting changed: apply it now if the hero stands in the A pose."""
+    if not hero.in_rest_pose or not len(hero.weapon_parts):
+        return
+    if hero.hide_weapon_in_rest_pose and hero.weapon_visible:
+        hero.weapon_visible = False
+        hero.weapon_hidden_by_rest_pose = True
+    elif not hero.hide_weapon_in_rest_pose and hero.weapon_hidden_by_rest_pose:
+        hero.weapon_hidden_by_rest_pose = False
+        hero.weapon_visible = True
+
+
 def play(scene, rig, item):
     """Assign the clip's action and its slot (without the slot nothing moves) and fit the scene's frame range."""
     action = item.action
     if action is None:
         return False
+    hero = rig.deadlock_tools
+    hero.in_rest_pose = False
+    if hero.weapon_hidden_by_rest_pose:
+        # Leaving the A pose brings back the weapon it hid; a weapon the user hid stays hidden.
+        hero.weapon_hidden_by_rest_pose = False
+        hero.weapon_visible = True
     anim = rig.animation_data or rig.animation_data_create()
     anim.action = action
     slot = next((s for s in action.slots if s.identifier == item.slot), None)
