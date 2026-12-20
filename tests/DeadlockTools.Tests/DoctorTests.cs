@@ -316,7 +316,7 @@ public class BaselineComparerTests
         Assert.That(json["heroes"]!.AsObject().Select(static kv => kv.Key), Is.EqualTo(new[] { "hero_a" }), "failed heroes never become the reference");
         Assert.That(json["heroes"]!["hero_a"]!.AsObject().Select(static kv => kv.Key), Is.EquivalentTo(new[]
         {
-            "name", "model", "model_crc", "bones", "clips", "missing_clips", "weapon", "weapon_confidence",
+            "name", "model", "model_crc", "bones", "clips", "missing_clips", "weapon", "weapon_confidence", "height_m", "weapon_to_hand_m",
         }));
         Assert.That(Baseline.FromJson(baseline.ToJson()).Heroes["hero_a"].Clips, Is.EqualTo(100));
     }
@@ -336,6 +336,52 @@ public class BaselineComparerTests
         Assert.That(report, Does.Contain("| A | 100 | 100 | gun (high) | weapon_stand_idle |"));
         Assert.That(report, Does.Contain("ok, 1.80 m, weapon 2 cm from a hand"));
         Assert.That(report, Does.Contain("| B | 100 | 100 |").And.Contain("**failed**"));
+    }
+
+    private static BlenderHeroCheck Blender(string id, double height = 2.0, double? weapon = 0.05, bool ok = true) =>
+        new(id, ok, height, 1, 0.0, weapon, ok ? [] : ["meshes not bound to the armature: body"]);
+
+    [Test]
+    public void FloatingWeaponWarnsUntilTheBaselineAcceptsIt()
+    {
+        var hero = Hero("hero_a", "A");
+        var run = Run(hero) with { GameBuild = 6916 };
+        var far = new Dictionary<string, BlenderHeroCheck> { ["hero_a"] = Blender("hero_a", weapon: 0.32) };
+
+        var first = BaselineComparer.Compare(BaselineOf(hero), run, blender: far);
+        Assert.That(first.Single().Severity, Is.EqualTo(Severity.Warning));
+        Assert.That(first.Single().Category, Is.EqualTo("Weapon position"));
+
+        var accepted = Baseline.From(run, far) with { GameBuild = 6916 };
+        Assert.That(accepted.Heroes["hero_a"].WeaponToHandM, Is.EqualTo(0.32));
+        Assert.That(BaselineComparer.Compare(accepted, run, blender: far).Single().Severity, Is.EqualTo(Severity.Note));
+
+        var further = new Dictionary<string, BlenderHeroCheck> { ["hero_a"] = Blender("hero_a", weapon: 0.60) };
+        Assert.That(BaselineComparer.Compare(accepted, run, blender: further).Single().Severity, Is.EqualTo(Severity.Warning));
+    }
+
+    [Test]
+    public void HeightChangeAndBlenderFailureAreReported()
+    {
+        var hero = Hero("hero_a", "A");
+        var run = Run(hero) with { GameBuild = 6916 };
+        var baseline = Baseline.From(run, new Dictionary<string, BlenderHeroCheck> { ["hero_a"] = Blender("hero_a", height: 2.0) }) with { GameBuild = 6916 };
+
+        var taller = BaselineComparer.Compare(baseline, run, blender: new Dictionary<string, BlenderHeroCheck> { ["hero_a"] = Blender("hero_a", height: 2.5) });
+        Assert.That(taller.Single().Message, Does.Contain("2.00 m -> 2.50 m"));
+
+        var broken = BaselineComparer.Compare(baseline, run, blender: new Dictionary<string, BlenderHeroCheck> { ["hero_a"] = Blender("hero_a", ok: false) });
+        Assert.That(broken.Single().Category, Is.EqualTo("Blender import"));
+        Assert.That(BaselineComparer.ExitCode(broken), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void UpdatingWithoutBlenderKeepsTheMeasurements()
+    {
+        var run = Run(Hero("hero_a", "A")) with { GameBuild = 6916 };
+        var measured = Baseline.From(run, new Dictionary<string, BlenderHeroCheck> { ["hero_a"] = Blender("hero_a", height: 2.2, weapon: 0.4) });
+        var updated = Baseline.From(run, null, measured);
+        Assert.That((updated.Heroes["hero_a"].HeightM, updated.Heroes["hero_a"].WeaponToHandM), Is.EqualTo((2.2, 0.4)));
     }
 
     [Test]

@@ -82,20 +82,7 @@ internal static class DoctorCommand
             ? baseline with { Heroes = new SortedDictionary<string, BaselineHero>(baseline.Heroes.Where(kv => run.Heroes.Any(h => h.Id == kv.Key)).ToDictionary(), StringComparer.Ordinal) }
             : baseline;
 
-        var findings = BaselineComparer.Compare(compared, run, overrides);
-        foreach (var check in blenderChecks?.Values.AsEnumerable() ?? [])
-        {
-            var name = run.Heroes.First(h => h.Id == check.HeroId).Name;
-            if (!check.Ok)
-            {
-                findings.Add(new Finding(Severity.Failure, "Blender import", check.HeroId, $"{name}: {FailureKinds.Describe(FailureKind.BlenderImport)}: {string.Join("; ", check.Problems)}"));
-            }
-
-            foreach (var warning in check.Warnings)
-            {
-                findings.Add(new Finding(Severity.Warning, "Weapon position", check.HeroId, $"{name}: {warning}."));
-            }
-        }
+        var findings = BaselineComparer.Compare(compared, run, overrides, blenderChecks);
 
         Directory.CreateDirectory(Path.GetDirectoryName(reportPath)!);
         File.WriteAllText(reportPath, PatchReport.Write(run, findings, baselineDescription, blenderChecks));
@@ -124,7 +111,7 @@ internal static class DoctorCommand
             else
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(baselinePath)!);
-                File.WriteAllText(baselinePath, Baseline.From(run).ToJson());
+                File.WriteAllText(baselinePath, Baseline.From(run, blenderChecks, baseline).ToJson());
                 Console.WriteLine($"Baseline updated: {baselinePath}");
             }
         }

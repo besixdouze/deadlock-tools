@@ -76,7 +76,7 @@ try
         {
             var hero = options.Positional.FirstOrDefault() ?? throw new UsageException("clips needs a hero, e.g. clips hero_haze");
             using var session = GameSession.Open(install, loggerFactory.CreateLogger("vrf"));
-            return Commands.Clips(new HeroCatalog(session, overrides), hero, options.Has("--unreferenced"));
+            return Commands.Clips(new HeroCatalog(session, overrides), hero, options.Has("--unreferenced"), options.Verbose);
         }
 
         case "hero":
@@ -302,7 +302,7 @@ internal static class Commands
         return ExitCodes.Ok;
     }
 
-    public static int Clips(HeroCatalog catalog, string heroId, bool showUnreferenced)
+    public static int Clips(HeroCatalog catalog, string heroId, bool showUnreferenced, bool verbose = false)
     {
         var stopwatch = Stopwatch.StartNew();
         var detail = catalog.Load(heroId);
@@ -313,12 +313,21 @@ internal static class Commands
         Console.WriteLine($"Graphs: {string.Join(", ", detail.AnimationGraphs)}");
         Console.WriteLine($"Weapon: {(detail.Weapon.Parts.Count > 0 ? string.Join(", ", detail.Weapon.Parts) : "not found")} [{detail.Weapon.Confidence}] bones {string.Join(", ", detail.Weapon.Bones)}");
         Console.WriteLine();
-        Console.WriteLine($"{"Group",-14} {"Clip",-44} {"Frames",6} {"FPS",5} {"Length",7}  Flags");
+        Console.WriteLine($"{"Group",-14} {"Clip",-44} {"Frames",6} {"FPS",5} {"Length",7}  Flags{(verbose ? "                Skeleton" : "")}");
 
         foreach (var clip in detail.Clips.OrderBy(static c => c.Group).ThenBy(static c => c.Name, StringComparer.Ordinal))
         {
             var flags = !clip.Loaded ? "NOT LOADED" : clip.Additive ? "offset (additive)" : "";
-            Console.WriteLine($"{clip.Group,-14} {clip.Name,-44} {clip.Frames,6} {clip.Fps,5:0.#} {clip.Duration,6:0.000}s  {flags}");
+            Console.WriteLine($"{clip.Group,-14} {clip.Name,-44} {clip.Frames,6} {clip.Fps,5:0.#} {clip.Duration,6:0.000}s  {(verbose ? $"{flags,-21} {clip.Skeleton}" : flags)}");
+        }
+
+        if (verbose)
+        {
+            Console.WriteLine();
+            foreach (var group in detail.Clips.Where(static c => c.Loaded).GroupBy(static c => c.Skeleton).OrderByDescending(static g => g.Count()))
+            {
+                Console.WriteLine($"{group.Count(),4} clips on skeleton {group.Key}");
+            }
         }
 
         Console.WriteLine();

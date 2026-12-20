@@ -9,9 +9,19 @@ public static class BaselineComparer
 {
     public const double ClipDropThreshold = 0.10;
 
-    public static List<Finding> Compare(Baseline? baseline, DoctorRun run, OverridesFile? overrides = null)
+    /// <summary>A weapon further than this from every hand in the start clip is worth a look.</summary>
+    public const double WeaponToHandM = 0.30;
+
+    /// <summary>How much further than the baseline a weapon may drift before it is reported again.</summary>
+    public const double WeaponDriftM = 0.10;
+
+    public const double HeightChangeThreshold = 0.10;
+
+    public static List<Finding> Compare(Baseline? baseline, DoctorRun run, OverridesFile? overrides = null,
+        IReadOnlyDictionary<string, BlenderHeroCheck>? blender = null)
     {
         var findings = new List<Finding>();
+        CompareBlender(baseline, run, blender, findings);
 
         if (run.TestedBuild is { } tested && tested != run.GameBuild)
         {
@@ -115,6 +125,41 @@ public static class BaselineComparer
         }
 
         return findings;
+    }
+
+    private static void CompareBlender(Baseline? baseline, DoctorRun run, IReadOnlyDictionary<string, BlenderHeroCheck>? blender, List<Finding> findings)
+    {
+        foreach (var hero in run.Heroes)
+        {
+            if (blender?.GetValueOrDefault(hero.Id) is not { } check)
+            {
+                continue;
+            }
+
+            if (!check.Ok)
+            {
+                findings.Add(new Finding(Severity.Failure, "Blender import", hero.Id, $"{hero.Name}: {FailureKinds.Describe(FailureKind.BlenderImport)}: {string.Join("; ", check.Problems)}"));
+            }
+
+            foreach (var warning in check.Warnings)
+            {
+                findings.Add(new Finding(Severity.Warning, "Weapon position", hero.Id, $"{hero.Name}: {warning}."));
+            }
+
+            var old = baseline?.Heroes.GetValueOrDefault(hero.Id);
+            if (check.WeaponToHand is { } distance && distance > WeaponToHandM)
+            {
+                // Accepted once (a weapon that floats by design) means reported again only when it moves further away.
+                var accepted = old?.WeaponToHandM is { } before && distance <= before + WeaponDriftM;
+                findings.Add(new Finding(accepted ? Severity.Note : Severity.Warning, "Weapon position", hero.Id,
+                    $"{hero.Name}: the nearest weapon part is {distance:0.00} m from a hand in the start clip{(accepted ? $" ({old!.WeaponToHandM:0.00} m in the baseline)" : "")}."));
+            }
+
+            if (old?.HeightM is { } oldHeight && check.Height is { } height && Math.Abs(height - oldHeight) > oldHeight * HeightChangeThreshold)
+            {
+                findings.Add(new Finding(Severity.Warning, "Height changed", hero.Id, $"{hero.Name}: {oldHeight:0.00} m -> {height:0.00} m in the start clip."));
+            }
+        }
     }
 
     /// <summary>0 clean, 1 warnings, 2 failures, as the doctor command exits.</summary>

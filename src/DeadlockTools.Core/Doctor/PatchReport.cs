@@ -11,7 +11,7 @@ namespace DeadlockTools.Core.Doctor;
 /// <param name="WeaponToHand">Nearest weapon vertex to a hand bone in the test clip, metres; null without a weapon.</param>
 public sealed record BlenderHeroCheck(string HeroId, bool Ok, double? Height, int Actions, double? FrozenShare, double? WeaponToHand, IReadOnlyList<string> Problems)
 {
-    /// <summary>Worth a look, not a failure: a weapon far from the hands.</summary>
+    /// <summary>Worth a look, not a failure, e.g. the weapon position could not be measured.</summary>
     public IReadOnlyList<string> Warnings { get; init; } = [];
 
     /// <summary>Reads verify_result.json. The script writes snake_case keys; unknown keys are ignored.</summary>
@@ -43,7 +43,7 @@ public static class PatchReport
 {
     private static readonly string[] Order =
     [
-        "Errors", "Blender import", "Game build", "Weapon position", "Baseline", "Heroes added", "Heroes removed", "Models moved", "Clip counts dropped",
+        "Errors", "Blender import", "Game build", "Weapon position", "Height changed", "Baseline", "Heroes added", "Heroes removed", "Models moved", "Clip counts dropped",
         "Missing clips", "Weapon confidence lost", "Weapon not found", "Missing textures", "Unknown shaders", "Models changed", "Weapon changed",
     ];
 

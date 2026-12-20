@@ -1,6 +1,19 @@
 {
   "schema": 1,
-  "revision": 1,
+  "revision": 2,
   "last_tested_build": 6916,
-  "heroes": {}
+  "heroes": {
+    "hero_drifter": {
+      "weapon_meshes": [],
+      "notes": "No weapon mesh in the model and no separate weapon model in the game files; the muzzle attachments sit on the hands (hand_R, hand_L). Checked by hand in build 6916."
+    },
+    "hero_inferno": {
+      "weapon_meshes": [],
+      "notes": "No weapon mesh in the model and no separate weapon model in the game files; the muzzle attachments sit on the right index finger (finger_index_end_R) and muzzle_fx. Checked by hand in build 6916. The two flasks in his hands are body-group meshes hidden by default and have no skin weights."
+    },
+    "hero_nano": {
+      "weapon_meshes": [],
+      "notes": "No weapon mesh in the model and no separate weapon model in the game files; the muzzle attachments sit on the muzzle_fx and muzzle_flash bones. Checked by hand in build 6916."
+    }
+  }
 }

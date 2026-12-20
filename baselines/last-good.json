@@ -1,0 +1,579 @@
+{
+  "schema": 1,
+  "game_build": 6916,
+  "app_version": "0.1.0",
+  "parser": "ValveResourceFormat 21.2.7894",
+  "created_utc": "2026-12-20T17:42:34.0486876Z",
+  "known_shaders": [
+    "pbr.vfx"
+  ],
+  "heroes": {
+    "hero_astro": {
+      "name": "Holliday",
+      "model": "models/heroes_staging/astro/astro.vmdl",
+      "model_crc": 1754033577,
+      "bones": 96,
+      "clips": 175,
+      "missing_clips": [],
+      "weapon": "gun",
+      "weapon_confidence": "high",
+      "height_m": 2.239,
+      "weapon_to_hand_m": 0.0332
+    },
+    "hero_atlas": {
+      "name": "Abrams",
+      "model": "models/heroes_wip/abrams/abrams.vmdl",
+      "model_crc": 577018026,
+      "bones": 499,
+      "clips": 217,
+      "missing_clips": [
+        "models/heroes_wip/abrams/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "gun_model",
+      "weapon_confidence": "high",
+      "height_m": 2.911,
+      "weapon_to_hand_m": 0.0413
+    },
+    "hero_bebop": {
+      "name": "Bebop",
+      "model": "models/heroes_staging/bebop/bebop.vmdl",
+      "model_crc": 1809907738,
+      "bones": 259,
+      "clips": 189,
+      "missing_clips": [
+        "models/heroes_staging/bebop/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "bebop_ball, bebop_gun_base_model, bebop_gun_front_model",
+      "weapon_confidence": "high",
+      "height_m": 2.92,
+      "weapon_to_hand_m": 0.0272
+    },
+    "hero_bookworm": {
+      "name": "Paige",
+      "model": "models/heroes_wip/bookworm/bookworm.vmdl",
+      "model_crc": 3591322510,
+      "bones": 164,
+      "clips": 170,
+      "missing_clips": [
+        "models/heroes_wip/bookworm/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "bookworm:bookworm_books",
+      "weapon_confidence": "high",
+      "height_m": 2.161,
+      "weapon_to_hand_m": 0.0304
+    },
+    "hero_chessmaster": {
+      "name": "Solomon",
+      "model": "models/heroes_wip/chessmaster/chessmaster.vmdl",
+      "model_crc": 2367708038,
+      "bones": 240,
+      "clips": 279,
+      "missing_clips": [
+        "models/heroes_wip/chessmaster/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "chessboard, w_board_piece_a1, w_board_piece_a2, w_board_piece_b1, w_board_piece_b2, w_board_piece_c1, w_board_piece_c2, w_board_piece_d1, w_board_piece_d2, w_board_piece_e1, w_board_piece_e2, w_board_piece_f1, w_board_piece_f2, w_board_piece_g1, w_board_piece_g2, w_board_piece_h1, w_board_piece_h2, b_board_piece_a7, b_board_piece_a8, b_board_piece_b7, b_board_piece_b8, b_board_piece_c7, b_board_piece_c8, b_board_piece_d7, b_board_piece_d8, b_board_piece_e7, b_board_piece_e8, b_board_piece_f7, b_board_piece_f8, b_board_piece_g7, b_board_piece_g8, b_board_piece_h7, b_board_piece_h8",
+      "weapon_confidence": "high",
+      "height_m": 2.135,
+      "weapon_to_hand_m": 0.3224
+    },
+    "hero_chrono": {
+      "name": "Paradox",
+      "model": "models/heroes_staging/chrono/chrono.vmdl",
+      "model_crc": 4280357798,
+      "bones": 270,
+      "clips": 180,
+      "missing_clips": [
+        "models/heroes_staging/chrono/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "chrono_gun_model",
+      "weapon_confidence": "high",
+      "height_m": 2.334,
+      "weapon_to_hand_m": 0.1027
+    },
+    "hero_deadpack": {
+      "name": "Deadman Danny",
+      "model": "models/heroes_wip/deadpack/deadpack.vmdl",
+      "model_crc": 493785500,
+      "bones": 237,
+      "clips": 176,
+      "missing_clips": [],
+      "weapon": "deadpack_model:deapack_weapon_glass, primary_weapon_only",
+      "weapon_confidence": "high",
+      "height_m": 2.951,
+      "weapon_to_hand_m": 0.1197
+    },
+    "hero_doorman": {
+      "name": "The Doorman",
+      "model": "models/heroes_wip/doorman_v2/doorman.vmdl",
+      "model_crc": 1548843467,
+      "bones": 168,
+      "clips": 192,
+      "missing_clips": [
+        "models/heroes_wip/doorman_v2/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "doorman:doorman_gun",
+      "weapon_confidence": "high",
+      "height_m": 2.603,
+      "weapon_to_hand_m": 0.0708
+    },
+    "hero_drifter": {
+      "name": "Drifter",
+      "model": "models/heroes_wip/drifter/drifter.vmdl",
+      "model_crc": 455478905,
+      "bones": 128,
+      "clips": 219,
+      "missing_clips": [
+        "models/heroes_wip/drifter/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "",
+      "weapon_confidence": "override",
+      "height_m": 2.286,
+      "weapon_to_hand_m": null
+    },
+    "hero_dynamo": {
+      "name": "Dynamo",
+      "model": "models/heroes_wip/dynamo/dynamo.vmdl",
+      "model_crc": 3695348438,
+      "bones": 378,
+      "clips": 149,
+      "missing_clips": [
+        "models/heroes_wip/dynamo/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "gun",
+      "weapon_confidence": "high",
+      "height_m": 2.534,
+      "weapon_to_hand_m": 0.0662
+    },
+    "hero_familiar": {
+      "name": "Rem",
+      "model": "models/heroes_wip/familiar/familiar_wip.vmdl",
+      "model_crc": 1784202144,
+      "bones": 283,
+      "clips": 114,
+      "missing_clips": [
+        "models/heroes_wip/familiar/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "weapon",
+      "weapon_confidence": "high",
+      "height_m": 1.795,
+      "weapon_to_hand_m": 0.1144
+    },
+    "hero_fencer": {
+      "name": "Apollo",
+      "model": "models/heroes_wip/fencer/fencer.vmdl",
+      "model_crc": 2514883826,
+      "bones": 365,
+      "clips": 207,
+      "missing_clips": [
+        "models/heroes_wip/fencer/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "sword_model",
+      "weapon_confidence": "high",
+      "height_m": 2.49,
+      "weapon_to_hand_m": 0.0813
+    },
+    "hero_forge": {
+      "name": "McGinnis",
+      "model": "models/heroes_wip/mcginnis/mcginnis.vmdl",
+      "model_crc": 540593380,
+      "bones": 414,
+      "clips": 172,
+      "missing_clips": [
+        "models/heroes_wip/mcginnis/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "gun",
+      "weapon_confidence": "high",
+      "height_m": 2.368,
+      "weapon_to_hand_m": 0.0875
+    },
+    "hero_frank": {
+      "name": "Victor",
+      "model": "models/heroes_wip/frank/frank.vmdl",
+      "model_crc": 2146820155,
+      "bones": 159,
+      "clips": 161,
+      "missing_clips": [
+        "models/heroes_wip/frank/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "weapon",
+      "weapon_confidence": "high",
+      "height_m": 2.725,
+      "weapon_to_hand_m": 0.1041
+    },
+    "hero_ghost": {
+      "name": "Lady Geist",
+      "model": "models/heroes_wip/geist/geist.vmdl",
+      "model_crc": 4277289551,
+      "bones": 622,
+      "clips": 163,
+      "missing_clips": [
+        "models/heroes_staging/ghost/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "gun",
+      "weapon_confidence": "high",
+      "height_m": 2.559,
+      "weapon_to_hand_m": 0.036
+    },
+    "hero_gigawatt": {
+      "name": "Seven",
+      "model": "models/heroes_staging/gigawatt_prisoner/gigawatt_prisoner.vmdl",
+      "model_crc": 1746470901,
+      "bones": 245,
+      "clips": 152,
+      "missing_clips": [
+        "models/heroes_staging/gigawatt_prisoner/clips/item_crouch_idle.vnmclip",
+        "models/heroes_staging/gigawatt_prisoner/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "gun",
+      "weapon_confidence": "high",
+      "height_m": 2.58,
+      "weapon_to_hand_m": 0.0465
+    },
+    "hero_haze": {
+      "name": "Haze",
+      "model": "models/heroes_staging/haze/haze.vmdl",
+      "model_crc": 1102999616,
+      "bones": 120,
+      "clips": 197,
+      "missing_clips": [
+        "models/heroes_staging/haze/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "haze_gun_l, haze_gun_r",
+      "weapon_confidence": "high",
+      "height_m": 2.23,
+      "weapon_to_hand_m": 0.0433
+    },
+    "hero_hornet": {
+      "name": "Vindicta",
+      "model": "models/heroes_staging/hornet_v3/hornet.vmdl",
+      "model_crc": 828045828,
+      "bones": 63,
+      "clips": 146,
+      "missing_clips": [
+        "models/heroes_staging/hornet_v3/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "gun",
+      "weapon_confidence": "high",
+      "height_m": 2.192,
+      "weapon_to_hand_m": 0.0147
+    },
+    "hero_inferno": {
+      "name": "Infernus",
+      "model": "models/heroes_wip/inferno/inferno.vmdl",
+      "model_crc": 1466366604,
+      "bones": 158,
+      "clips": 155,
+      "missing_clips": [
+        "models/heroes_wip/inferno/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "",
+      "weapon_confidence": "override",
+      "height_m": 2.505,
+      "weapon_to_hand_m": null
+    },
+    "hero_kelvin": {
+      "name": "Kelvin",
+      "model": "models/heroes_staging/kelvin_v2/kelvin.vmdl",
+      "model_crc": 403444645,
+      "bones": 131,
+      "clips": 173,
+      "missing_clips": [
+        "models/heroes_staging/kelvin_v2/clip/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "gun",
+      "weapon_confidence": "high",
+      "height_m": 2.371,
+      "weapon_to_hand_m": 0.1114
+    },
+    "hero_krill": {
+      "name": "Mo \u0026 Krill",
+      "model": "models/heroes_staging/digger/digger.vmdl",
+      "model_crc": 895403437,
+      "bones": 167,
+      "clips": 113,
+      "missing_clips": [
+        "models/heroes_staging/digger/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "rider:digger_rider_gun",
+      "weapon_confidence": "high",
+      "height_m": 2.297,
+      "weapon_to_hand_m": 0.039
+    },
+    "hero_lash": {
+      "name": "Lash",
+      "model": "models/heroes_wip/lash/lash.vmdl",
+      "model_crc": 1729180972,
+      "bones": 171,
+      "clips": 178,
+      "missing_clips": [
+        "models/heroes_staging/lash_v2/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "lash_body:lash_glove",
+      "weapon_confidence": "high",
+      "height_m": 2.493,
+      "weapon_to_hand_m": 0.0279
+    },
+    "hero_magician": {
+      "name": "Sinclair",
+      "model": "models/heroes_staging/magician_v2/magician.vmdl",
+      "model_crc": 2507209268,
+      "bones": 179,
+      "clips": 91,
+      "missing_clips": [],
+      "weapon": "magician_wand",
+      "weapon_confidence": "high",
+      "height_m": 2.481,
+      "weapon_to_hand_m": 0.0811
+    },
+    "hero_mirage": {
+      "name": "Mirage",
+      "model": "models/heroes_staging/mirage_v2/mirage.vmdl",
+      "model_crc": 17354008,
+      "bones": 219,
+      "clips": 175,
+      "missing_clips": [],
+      "weapon": "gun",
+      "weapon_confidence": "high",
+      "height_m": 2.535,
+      "weapon_to_hand_m": 0.0355
+    },
+    "hero_nano": {
+      "name": "Calico",
+      "model": "models/heroes_staging/nano/nano_v2/nano.vmdl",
+      "model_crc": 317083929,
+      "bones": 176,
+      "clips": 168,
+      "missing_clips": [
+        "models/heroes_staging/nano/nano_v2/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "",
+      "weapon_confidence": "override",
+      "height_m": 2.461,
+      "weapon_to_hand_m": null
+    },
+    "hero_necro": {
+      "name": "Graves",
+      "model": "models/heroes_wip/necro/necro.vmdl",
+      "model_crc": 3943016904,
+      "bones": 196,
+      "clips": 249,
+      "missing_clips": [
+        "models/heroes_wip/necro/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "necro_weapon_model, necro_weapon_lv_model",
+      "weapon_confidence": "high",
+      "height_m": 2.282,
+      "weapon_to_hand_m": 0.0377
+    },
+    "hero_nurse": {
+      "name": "Nurse Harrow",
+      "model": "models/heroes_wip/nurse/nurse.vmdl",
+      "model_crc": 2959993115,
+      "bones": 266,
+      "clips": 205,
+      "missing_clips": [],
+      "weapon": "nurse_weapon_model",
+      "weapon_confidence": "high",
+      "height_m": 2.632,
+      "weapon_to_hand_m": 0.0649
+    },
+    "hero_orion": {
+      "name": "Grey Talon",
+      "model": "models/heroes_staging/archer/archer.vmdl",
+      "model_crc": 184060921,
+      "bones": 275,
+      "clips": 132,
+      "missing_clips": [],
+      "weapon": "archer_bow_model, archer_clip_inbow_model, archer_clip_inhand_model",
+      "weapon_confidence": "high",
+      "height_m": 2.508,
+      "weapon_to_hand_m": 0.0933
+    },
+    "hero_priest": {
+      "name": "Venator",
+      "model": "models/heroes_wip/priest/priest.vmdl",
+      "model_crc": 3328926808,
+      "bones": 227,
+      "clips": 318,
+      "missing_clips": [
+        "models/heroes_wip/priest/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "priest:priest_shotgun, primary_weapon_only, primary_weapon_drum_only",
+      "weapon_confidence": "high",
+      "height_m": 2.777,
+      "weapon_to_hand_m": 0.0476
+    },
+    "hero_punkgoat": {
+      "name": "Billy",
+      "model": "models/heroes_wip/punkgoat/punkgoat.vmdl",
+      "model_crc": 3946789707,
+      "bones": 157,
+      "clips": 188,
+      "missing_clips": [
+        "models/heroes_wip/punkgoat/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "weapon",
+      "weapon_confidence": "high",
+      "height_m": 2.954,
+      "weapon_to_hand_m": 0.0749
+    },
+    "hero_ratking": {
+      "name": "Rat King",
+      "model": "models/heroes_wip/ratking/ratking.vmdl",
+      "model_crc": 1083465613,
+      "bones": 386,
+      "clips": 142,
+      "missing_clips": [],
+      "weapon": "ratking_weapon_model, ammo_full, ammo_18, ammo_17, ammo_16, ammo_15, ammo_14, ammo_13, ammo_12, ammo_11, ammo_10, ammo_09, ammo_08, ammo_07, ammo_06, ammo_05, ammo_04, ammo_03, ammo_02, ammo_01",
+      "weapon_confidence": "high",
+      "height_m": 3.203,
+      "weapon_to_hand_m": 0.0632
+    },
+    "hero_shiv": {
+      "name": "Shiv",
+      "model": "models/heroes_staging/shiv/shiv.vmdl",
+      "model_crc": 1531483833,
+      "bones": 161,
+      "clips": 138,
+      "missing_clips": [],
+      "weapon": "gun",
+      "weapon_confidence": "high",
+      "height_m": 2.434,
+      "weapon_to_hand_m": 0.096
+    },
+    "hero_synth": {
+      "name": "Pocket",
+      "model": "models/heroes_wip/pocket/pocket.vmdl",
+      "model_crc": 152403301,
+      "bones": 375,
+      "clips": 152,
+      "missing_clips": [
+        "models/heroes_staging/synth/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "gun",
+      "weapon_confidence": "high",
+      "height_m": 2.377,
+      "weapon_to_hand_m": 0.0359
+    },
+    "hero_tengu": {
+      "name": "Ivy",
+      "model": "models/heroes_wip/ivy/ivy.vmdl",
+      "model_crc": 2628594391,
+      "bones": 121,
+      "clips": 139,
+      "missing_clips": [
+        "models/heroes_staging/tengu/tengu_v2/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "gun",
+      "weapon_confidence": "high",
+      "height_m": 1.931,
+      "weapon_to_hand_m": 0.0887
+    },
+    "hero_unicorn": {
+      "name": "Celeste",
+      "model": "models/heroes_wip/unicorn/unicorn.vmdl",
+      "model_crc": 504525197,
+      "bones": 385,
+      "clips": 192,
+      "missing_clips": [
+        "models/heroes_wip/unicorn/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "unicorn_baton_a",
+      "weapon_confidence": "high",
+      "height_m": 2.391,
+      "weapon_to_hand_m": 0.0778
+    },
+    "hero_vampirebat": {
+      "name": "Mina",
+      "model": "models/heroes_wip/vampirebat/vampirebat.vmdl",
+      "model_crc": 4216755678,
+      "bones": 232,
+      "clips": 124,
+      "missing_clips": [
+        "models/heroes_wip/vampirebat/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "body:mina_gun, body:mina_gun_vial",
+      "weapon_confidence": "high",
+      "height_m": 2.597,
+      "weapon_to_hand_m": 0.0612
+    },
+    "hero_viper": {
+      "name": "Vyper",
+      "model": "models/heroes_staging/viper/viper.vmdl",
+      "model_crc": 2792665781,
+      "bones": 83,
+      "clips": 153,
+      "missing_clips": [],
+      "weapon": "gun",
+      "weapon_confidence": "high",
+      "height_m": 2.061,
+      "weapon_to_hand_m": 0.1079
+    },
+    "hero_viscous": {
+      "name": "Viscous",
+      "model": "models/heroes_staging/viscous/viscous.vmdl",
+      "model_crc": 624855072,
+      "bones": 86,
+      "clips": 173,
+      "missing_clips": [],
+      "weapon": "gun",
+      "weapon_confidence": "high",
+      "height_m": 2.241,
+      "weapon_to_hand_m": 0.1114
+    },
+    "hero_warden": {
+      "name": "Warden",
+      "model": "models/heroes_staging/warden/warden.vmdl",
+      "model_crc": 3195198953,
+      "bones": 283,
+      "clips": 148,
+      "missing_clips": [
+        "models/heroes_staging/warden/clip/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "gun",
+      "weapon_confidence": "high",
+      "height_m": 2.507,
+      "weapon_to_hand_m": 0.1008
+    },
+    "hero_werewolf": {
+      "name": "Silver",
+      "model": "models/heroes_wip/werewolf/werewolf.vmdl",
+      "model_crc": 936156768,
+      "bones": 209,
+      "clips": 167,
+      "missing_clips": [
+        "models/heroes_wip/werewolf/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "primary_weapon_only",
+      "weapon_confidence": "high",
+      "height_m": 2.342,
+      "weapon_to_hand_m": 0.0479
+    },
+    "hero_wraith": {
+      "name": "Wraith",
+      "model": "models/heroes_wip/wraith/wraith.vmdl",
+      "model_crc": 390426465,
+      "bones": 422,
+      "clips": 170,
+      "missing_clips": [
+        "models/heroes_wip/wraith/clips/ui_hero_reveal.vnmclip"
+      ],
+      "weapon": "gun_model",
+      "weapon_confidence": "high",
+      "height_m": 2.678,
+      "weapon_to_hand_m": 0.0886
+    },
+    "hero_yamato": {
+      "name": "Yamato",
+      "model": "models/heroes_staging/yamato_v2/yamato.vmdl",
+      "model_crc": 4231863782,
+      "bones": 509,
+      "clips": 153,
+      "missing_clips": [],
+      "weapon": "yamato_weapon_shortsword",
+      "weapon_confidence": "high",
+      "height_m": 2.544,
+      "weapon_to_hand_m": 0.0944
+    }
+  }
+}

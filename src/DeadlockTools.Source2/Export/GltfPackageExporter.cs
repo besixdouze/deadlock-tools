@@ -90,7 +90,7 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
                 File.WriteAllText(gltfPath, gltf.ToJsonString());
             }
 
-            var materials = WriteExtraTextures(detail, gltf, workFolder, warnings, progress, ct);
+            var materials = WriteExtraTextures(detail, gltf, request.IncludeHiddenMeshes, workFolder, warnings, progress, ct);
 
             var manifest = BuildManifest(detail, exportedClips, animationNamesInPackage, materials, meshEntries, meshNames, gltfFileName, warnings);
             File.WriteAllText(Path.Combine(workFolder, PackageManifest.FileName), manifest.ToJson());
@@ -204,7 +204,7 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
             .Select(Uri.UnescapeDataString)];
     }
 
-    private List<ManifestMaterial> WriteExtraTextures(HeroDetail detail, JsonNode gltf, string workFolder, List<string> warnings, IProgress<JobProgress> progress, CancellationToken ct)
+    private List<ManifestMaterial> WriteExtraTextures(HeroDetail detail, JsonNode gltf, bool includeHidden, string workFolder, List<string> warnings, IProgress<JobProgress> progress, CancellationToken ct)
     {
         var gltfMaterials = (gltf["materials"]?.AsArray() ?? []).Select(static m => (string?)m?["name"]).OfType<string>().ToList();
         var result = new List<ManifestMaterial>();
@@ -214,13 +214,20 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
         {
             var material = loaded[i];
             progress.Report(new JobProgress("Extra textures", i + 1, loaded.Count));
-            var extra = ExtraTextureWriter.Write(session, material, workFolder, warnings, ct);
             var gltfName = MatchGltfMaterial(material.Path, gltfMaterials);
             if (gltfName is null)
             {
-                warnings.Add($"Material {material.Path} is not in the glTF; its meshes may have been left out.");
+                // Expected when only meshes hidden by default use it; anything else means a mesh went missing.
+                var users = detail.Meshes.Where(m => m.Materials.Contains(material.Path, StringComparer.OrdinalIgnoreCase)).ToList();
+                if (includeHidden || users.Count == 0 || users.Any(static m => m.VisibleByDefault))
+                {
+                    warnings.Add($"Material {material.Path} is not in the glTF; its meshes may have been left out.");
+                }
+
                 continue;
             }
+
+            var extra = ExtraTextureWriter.Write(session, material, workFolder, warnings, ct);
 
             result.Add(new ManifestMaterial(gltfName, material.Path, material.Shader, extra));
         }

@@ -6,7 +6,8 @@ Run with Blender's own Python (the doctor command does this):
 For each package it writes <out_dir>/<hero_id>/verify_result.json and front.png, and at the end
 <out_dir>/contact_sheet.png with every hero. A package fails when it does not import, has no single armature, has
 meshes that are not bound to the armature, lacks a clip action, does not move at all in its clip, has an
-implausible height, or has colour textures that do not load. A weapon far from every hand is a warning.
+implausible height, or has colour textures that do not load. The weapon's distance to the nearest hand is
+measured; doctor compares it with the baseline.
 Progress lines start with "DOCTOR ".
 """
 
@@ -198,9 +199,10 @@ def check(hero_id, package_dir, out_dir):
         if best is not None:
             checks["weapon_to_hand_m"] = round(best[0], 4)
             checks["weapon_nearest"] = {"hand": best[1], "part": best[2]}
+            # Not a failure: some weapons float by design (Solomon's chessboard). doctor compares the distance with
+            # the baseline and reports it when it is new or grew.
             if best[0] > WEAPON_TO_HAND_M:
-                # A warning: some weapons float by design (Solomon's chessboard) or sit on the body.
-                warnings.append(f"the nearest weapon part ({best[2]}) is {best[0]:.2f} m from a hand in {start_action.name.rsplit('/', 1)[-1]}")
+                checks["weapon_far_from_hand"] = True
         else:
             warnings.append("the weapon parts have no vertices")
     elif manifest["weapon"].get("parts"):

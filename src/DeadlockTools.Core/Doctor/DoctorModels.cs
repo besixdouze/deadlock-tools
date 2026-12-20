@@ -93,7 +93,8 @@ public sealed record Baseline
         return baseline.Schema == CurrentSchema ? baseline : throw new InvalidDataException($"The baseline has schema {baseline.Schema}; this version reads {CurrentSchema}.");
     }
 
-    public static Baseline From(DoctorRun run) => new()
+    /// <param name="blender">The Blender check of this run; without it, measurements carry over from <paramref name="previous"/>.</param>
+    public static Baseline From(DoctorRun run, IReadOnlyDictionary<string, BlenderHeroCheck>? blender = null, Baseline? previous = null) => new()
     {
         GameBuild = run.GameBuild,
         AppVersion = run.AppVersion,
@@ -101,8 +102,16 @@ public sealed record Baseline
         CreatedUtc = run.StartedUtc,
         KnownShaders = [.. run.Heroes.SelectMany(static h => h.Shaders).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal)],
         Heroes = new SortedDictionary<string, BaselineHero>(
-            run.Heroes.Where(static h => !h.Failed).ToDictionary(static h => h.Id, static h => new BaselineHero(
-                h.Name, h.Model, h.ModelCrc, h.Bones, h.Clips, [.. h.MissingClips.Order(StringComparer.Ordinal)], h.Weapon, h.WeaponConfidence)),
+            run.Heroes.Where(static h => !h.Failed).ToDictionary(static h => h.Id, h =>
+            {
+                var check = blender?.GetValueOrDefault(h.Id);
+                var old = previous?.Heroes.GetValueOrDefault(h.Id);
+                return new BaselineHero(h.Name, h.Model, h.ModelCrc, h.Bones, h.Clips, [.. h.MissingClips.Order(StringComparer.Ordinal)], h.Weapon, h.WeaponConfidence)
+                {
+                    HeightM = blender is null ? old?.HeightM : check?.Height,
+                    WeaponToHandM = blender is null ? old?.WeaponToHandM : check?.WeaponToHand,
+                };
+            }),
             StringComparer.Ordinal),
     };
 }
@@ -115,4 +124,11 @@ public sealed record BaselineHero(
     int Clips,
     List<string> MissingClips,
     string Weapon,
-    WeaponConfidence WeaponConfidence);
+    WeaponConfidence WeaponConfidence)
+{
+    /// <summary>Height in the start clip as Blender measured it; null when the baseline run skipped Blender.</summary>
+    public double? HeightM { get; init; }
+
+    /// <summary>Nearest weapon vertex to a hand in the start clip, as Blender measured it.</summary>
+    public double? WeaponToHandM { get; init; }
+}
