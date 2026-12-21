@@ -23,6 +23,7 @@
   <ItemGroup>
     <None Include="..\..\data\overrides.json" Link="data\overrides.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\THIRD_PARTY_NOTICES.md" Link="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <!-- The Blender add-on's source, which the app installs with Blender's extension tool. -->
     <None Include="..\..\blender\deadlock_tools_blender\**\*" Exclude="..\..\blender\deadlock_tools_blender\**\__pycache__\**"
           LinkBase="blender\deadlock_tools_blender" CopyToOutputDirectory="PreserveNewest" />

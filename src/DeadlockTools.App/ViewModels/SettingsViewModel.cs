@@ -75,6 +75,23 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public ObservableCollection<string> About { get; } = [];
 
+    public string SourceUrl => Branding.RepositoryUrl;
+
+    /// <summary>The app's licence, from the LICENSE.txt that ships beside it.</summary>
+    public string LicenseText { get; } = ReadLicense();
+
+    private static string ReadLicense()
+    {
+        var file = Path.Combine(AppContext.BaseDirectory, "LICENSE.txt");
+        if (!File.Exists(file))
+        {
+            return $"{file} is missing. The app is under the MIT licence.";
+        }
+
+        // The file wraps at 80 columns; joined, the text fills the panel.
+        return PlainText.JoinWrappedLines(File.ReadAllText(file));
+    }
+
     private bool loading;
 
     private void Load()
@@ -94,6 +111,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         About.Clear();
         About.Add($"{Branding.ProductName} {Branding.AppVersion}. {Branding.Disclaimer} Deadlock and its assets belong to Valve Corporation.");
+        About.Add("Free and open source: the app is under the MIT licence, and the Blender add-on is a separate program " +
+                  "under GPL-3.0-or-later. No ads, accounts or paid features.");
         About.Add($"Reads game files with {ParserInfo.Description}.");
         if (state.Overrides is { } overrides)
         {
@@ -212,6 +231,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [RelayCommand]
     private void OpenLogs() => Shell.OpenFolder(services.LogsFolder);
+
+    [RelayCommand]
+    private static void OpenSource() => Shell.OpenUrl(Branding.RepositoryUrl);
 
     [RelayCommand]
     private void OpenNotices()

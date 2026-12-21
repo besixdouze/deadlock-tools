@@ -22,6 +22,9 @@ public static class Branding
     /// <summary>https URL of the newest overrides.json, or empty when only the bundled copy is used.</summary>
     public static string OverridesUrl => Metadata.GetValueOrDefault("DtOverridesUrl") ?? "";
 
+    /// <summary>The public source repository (https).</summary>
+    public static string RepositoryUrl => Metadata["DtRepositoryUrl"];
+
     /// <summary>Shown wherever the product name appears.</summary>
     public static string Disclaimer => Metadata["DtDisclaimer"];
 

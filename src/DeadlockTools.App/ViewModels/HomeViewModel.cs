@@ -449,6 +449,15 @@ public static class Shell
         }
     }
 
+    /// <summary>Opens a web page in the default browser. Only https addresses the app itself names.</summary>
+    public static void OpenUrl(string url)
+    {
+        if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
+        {
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+        }
+    }
+
     /// <summary>Opens Explorer with the file selected.</summary>
     public static void ShowFile(string file)
     {
