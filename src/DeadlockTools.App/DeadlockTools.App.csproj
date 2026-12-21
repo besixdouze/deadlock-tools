@@ -12,9 +12,13 @@
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
-    <PackageReference Include="Avalonia.Fonts.Inter" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Jost, the bundled fallback font (SIL OFL 1.1), embedded; its licence ships beside the app -->
+    <AvaloniaResource Include="Assets\Fonts\**\*.ttf" />
+    <None Include="Assets\Fonts\Jost\OFL.txt" Link="licenses\Jost-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\data\overrides.json" Link="data\overrides.json" CopyToOutputDirectory="PreserveNewest" />

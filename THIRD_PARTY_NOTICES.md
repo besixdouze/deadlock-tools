@@ -15,8 +15,8 @@ Deadlock Tools is MIT licensed (`LICENSE`); the Blender add-on is GPL-3.0-or-lat
 | SkiaSharp (VRF dependency) | MIT | Texture decoding |
 | OpenTK | MIT | OpenGL context for the viewport |
 | GLFW (native, inside OpenTK.redist.glfw) | zlib | Window and OpenGL context creation |
-| Avalonia, Avalonia.Themes.Fluent, Avalonia.Fonts.Inter, CommunityToolkit.Mvvm | MIT | Interface |
-| Inter typeface by Rasmus Andersson (inside Avalonia.Fonts.Inter) | SIL Open Font License 1.1 | Interface text |
+| Avalonia, Avalonia.Themes.Fluent, CommunityToolkit.Mvvm | MIT | Interface |
+| Jost typeface by the Jost Project Authors (github.com/indestructible-type/Jost, commit 35f141c; Book, Medium, Semi, Bold), in `src/DeadlockTools.App/Assets/Fonts/Jost` with its `OFL.txt` | SIL Open Font License 1.1 | Interface text until the game's fonts load, and for glyphs they lack |
 | Microsoft.Data.Sqlite, Microsoft.Extensions.Logging | MIT | Index, logging |
 | SQLitePCLRaw.bundle_e_sqlite3, SQLitePCLRaw.core (Microsoft.Data.Sqlite dependencies) | Apache-2.0 | Native SQLite binding |
 | SQLite (inside SQLitePCLRaw) | Public domain | Index database engine |

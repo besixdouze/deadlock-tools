@@ -27,6 +27,9 @@ public sealed class GameFonts(ILogger logger)
     private string? loadedFrom;
     private bool registered;
 
+    /// <summary>Set to 0 to leave the game's fonts unloaded, to check the interface in the bundled fallback.</summary>
+    public const string SkipVariable = "DEADLOCK_TOOLS_GAME_FONTS";
+
     public bool BlockLoaded { get; private set; }
     public bool OracleLoaded { get; private set; }
 
@@ -39,6 +42,12 @@ public sealed class GameFonts(ILogger logger)
     /// </summary>
     public bool Load(GameInstall install)
     {
+        if (Environment.GetEnvironmentVariable(SkipVariable) == "0")
+        {
+            logger.LogInformation("Fonts: {Variable}=0, the bundled fallback stays", SkipVariable);
+            return false;
+        }
+
         var folder = FontFolder(install);
         if (string.Equals(folder, loadedFrom, StringComparison.OrdinalIgnoreCase))
         {

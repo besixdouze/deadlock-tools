@@ -105,12 +105,12 @@
     Type, as the game's Panorama CSS defines it: block = VALVE Pulp for page titles, hero names and big numbers;
     oracle = VALVE Oracle for everything else. Both belong to Valve and are read from the user's install at run time
     (Services/GameFonts.cs replaces UiFont, BlockFont and ContentControlThemeFontFamily once they load). Until then,
-    and for glyphs they lack, the bundled fallback below. 13 px minimum.
+    and for glyphs they lack, the bundled fallback below: Jost (Services/BundledFonts.cs, SIL OFL 1.1). 13 px minimum.
   -->
-  <sys:String x:Key="FallbackFontNames">fonts:Inter#Inter, $Default</sys:String>
-  <FontFamily x:Key="UiFont">fonts:Inter#Inter, $Default</FontFamily>
-  <FontFamily x:Key="BlockFont">fonts:Inter#Inter, $Default</FontFamily>
-  <FontFamily x:Key="ContentControlThemeFontFamily">fonts:Inter#Inter, $Default</FontFamily>
+  <sys:String x:Key="FallbackFontNames">fonts:bundled#Jost*, $Default</sys:String>
+  <FontFamily x:Key="UiFont">fonts:bundled#Jost*, $Default</FontFamily>
+  <FontFamily x:Key="BlockFont">fonts:bundled#Jost*, $Default</FontFamily>
+  <FontFamily x:Key="ContentControlThemeFontFamily">fonts:bundled#Jost*, $Default</FontFamily>
   <sys:Double x:Key="FontSizeBody">13</sys:Double>
   <sys:Double x:Key="FontSizeLabel">13</sys:Double>
   <sys:Double x:Key="FontSizeTitle">16</sys:Double>
