@@ -11,6 +11,11 @@
     <DtAddonId>deadlock_tools</DtAddonId>
     <DtDisclaimer>Unofficial, not affiliated with Valve.</DtDisclaimer>
     <!-- Where the app downloads newer overrides.json: the raw file on the repository's main branch. Empty: bundled copy only. -->
+    <!--
+      The installer's package id. Velopack installs to %LOCALAPPDATA%\<id> and empties that folder on install and
+      uninstall, so it must never equal DtDataFolderName (settings, index and logs live there). A test checks.
+    -->
+    <DtPackId>DeadlockToolsApp</DtPackId>
     <!-- The public source repository: the app's Source code button and the update source. -->
     <DtRepositoryUrl>https://github.com/besixdouze/deadlock-tools</DtRepositoryUrl>
     <DtOverridesUrl>https://raw.githubusercontent.com/besixdouze/deadlock-tools/main/data/overrides.json</DtOverridesUrl>
@@ -41,5 +46,6 @@
     <AssemblyMetadata Include="DtDisclaimer" Value="$(DtDisclaimer)" />
     <AssemblyMetadata Include="DtOverridesUrl" Value="$(DtOverridesUrl)" />
     <AssemblyMetadata Include="DtRepositoryUrl" Value="$(DtRepositoryUrl)" />
+    <AssemblyMetadata Include="DtPackId" Value="$(DtPackId)" />
   </ItemGroup>
 </Project>

@@ -42,6 +42,9 @@ public sealed record AppSettings
     [JsonConverter(typeof(JsonStringEnumConverter<ViewportStyle>))]
     public ViewportStyle ViewportStyle { get; init; } = ViewportStyle.Minimal;
 
+    /// <summary>Look for a new version of the app once at start (installed copies only).</summary>
+    public bool CheckForUpdates { get; init; } = true;
+
     /// <summary>Whether the first-run steps were finished or skipped.</summary>
     public bool FirstRunDone { get; init; }
 

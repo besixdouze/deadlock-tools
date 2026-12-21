@@ -15,4 +15,30 @@ public static class PlainText
             .Where(static p => p.Length > 0);
         return string.Join("\n\n", paragraphs);
     }
+
+    /// <summary>
+    /// Release notes written in Markdown, as readable plain text: headings without their #, list items with a bullet,
+    /// emphasis and code marks removed, links as their text. Not a renderer; enough for short notes.
+    /// </summary>
+    public static string FromMarkdown(string markdown)
+    {
+        var lines = markdown.ReplaceLineEndings("\n").Trim().Split('\n').Select(static line =>
+        {
+            var text = line.TrimEnd();
+            var trimmed = text.TrimStart();
+            var indent = text[..(text.Length - trimmed.Length)];
+            if (trimmed.StartsWith('#'))
+            {
+                trimmed = trimmed.TrimStart('#').TrimStart();
+            }
+            else if (trimmed.StartsWith("- ", StringComparison.Ordinal) || trimmed.StartsWith("* ", StringComparison.Ordinal))
+            {
+                trimmed = "• " + trimmed[2..];
+            }
+
+            trimmed = System.Text.RegularExpressions.Regex.Replace(trimmed, @"\[([^\]]+)\]\([^)]+\)", "$1");
+            return indent + trimmed.Replace("**", "").Replace("__", "").Replace("`", "");
+        });
+        return string.Join('\n', lines);
+    }
 }

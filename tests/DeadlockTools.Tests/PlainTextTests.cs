@@ -26,3 +26,15 @@ public class PlainTextTests
         Assert.That(paragraphs.All(static p => !p.Contains('\n')), Is.True);
     }
 }
+
+public class MarkdownNotesTests
+{
+    [Test]
+    public void ReleaseNotesReadAsPlainText()
+    {
+        const string notes = "## What's new\r\n\r\n- **Faster** exports\r\n* Fixed `Haze`'s weapon\r\n  - see [the issue](https://example.com/1)\r\n";
+
+        Assert.That(PlainText.FromMarkdown(notes),
+            Is.EqualTo("What's new\n\n• Faster exports\n• Fixed Haze's weapon\n  • see the issue"));
+    }
+}
