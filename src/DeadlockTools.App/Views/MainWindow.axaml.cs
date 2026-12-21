@@ -24,8 +24,8 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        // Ctrl+1 to Ctrl+4 switch pages; Escape leaves a hero for the grid.
-        if (e.KeyModifiers == KeyModifiers.Control && e.Key is >= Key.D1 and <= Key.D4 && !main.IsFirstRun)
+        // Ctrl+1 to Ctrl+5 switch pages; Escape leaves a hero for the grid.
+        if (e.KeyModifiers == KeyModifiers.Control && e.Key >= Key.D1 && e.Key - Key.D1 < main.NavItems.Count && !main.IsFirstRun)
         {
             main.ShowPage(e.Key - Key.D1);
             e.Handled = true;

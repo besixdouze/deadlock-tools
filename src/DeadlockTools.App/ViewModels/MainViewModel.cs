@@ -19,10 +19,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public MainViewModel(AppServices services)
     {
         this.services = services;
+        Updates = new UpdatesViewModel(services, this);
         Home = new HomeViewModel(services, this);
         Characters = new CharactersViewModel(services, this);
         Exports = new ExportsViewModel(services);
         Settings = new SettingsViewModel(services, this);
+        Console = new ConsoleViewModel(services);
         ExportBar = new ExportBarViewModel(services, this);
 
         NavItems =
@@ -30,6 +32,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             new NavItem("Home", "IconHome", Home),
             new NavItem("Characters", "IconCharacters", Characters),
             new NavItem("Exports", "IconExports", Exports),
+            new NavItem("Console", "IconConsole", Console),
             new NavItem("Settings", "IconSettings", Settings),
         ];
         selectedNav = NavItems[0];
@@ -49,6 +52,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public ExportsViewModel Exports { get; }
 
     public SettingsViewModel Settings { get; }
+
+    /// <summary>The log as it is written.</summary>
+    public ConsoleViewModel Console { get; }
+
+    /// <summary>New versions of the app; shown in Settings, and on Home when one is available.</summary>
+    public UpdatesViewModel Updates { get; }
 
     public ExportBarViewModel ExportBar { get; }
 
@@ -89,6 +98,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Finds and opens the game, then shows the first-run steps or Home.</summary>
     public async Task StartAsync()
     {
+        _ = Updates.CheckAtStartAsync();
         if (!services.Settings.FirstRunDone)
         {
             FirstRun = new FirstRunViewModel(services, this);
@@ -148,6 +158,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public void ShowPage(int navIndex) => SelectedNav = NavItems[navIndex];
 
+    public void ShowSettings() => SelectedNav = NavItems.First(n => n.Page == Settings);
+
     private void CloseHero()
     {
         if (hero is null)
@@ -166,5 +178,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         CloseHero();
         Home.Dispose();
         ExportBar.Dispose();
+        Console.Dispose();
     }
 }

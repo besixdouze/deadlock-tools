@@ -98,6 +98,18 @@
     <Setter Property="CornerRadius" Value="{StaticResource Radius}" />
     <Setter Property="Padding" Value="{StaticResource PadPanel}" />
   </Style>
+  <!-- A panel that asks for attention (a new version on Home): the accent's edge, not its fill. -->
+  <Style Selector="Border.panel.notice">
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <!-- Text inside a panel, set apart (release notes). -->
+  <Style Selector="Border.inset">
+    <Setter Property="Background" Value="{StaticResource BackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="{StaticResource BorderThickness}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius}" />
+    <Setter Property="Padding" Value="12,10" />
+  </Style>
   <Style Selector="Border.raised">
     <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
     <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
@@ -145,7 +157,8 @@
   </Style>
 
   <!-- Buttons: raised by default, accent only for the main action -->
-  <Style Selector="Button, ToggleButton, RepeatButton">
+  <!-- RepeatButton.scrollpage: the scroll bar's track (Theme/Controls.axaml), which must shrink to nothing. -->
+  <Style Selector="Button, ToggleButton, RepeatButton:not(.scrollpage)">
     <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
     <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
@@ -230,6 +243,35 @@
     <Setter Property="Background" Value="{StaticResource HoverBrush}" />
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
   </Style>
+  <!-- The sidebar's Update button: a nav row, not a raised button; cream text once a new version waits. -->
+  <Style Selector="Button.sidebar">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+  </Style>
+  <Style Selector="Button.sidebar:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+  </Style>
+  <Style Selector="Button.sidebar.attention">
+    <Setter Property="Background" Value="{StaticResource AccentSubtleBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <!-- Console: the level tag's colour. -->
+  <Style Selector="TextBlock.loglevel">
+    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+  </Style>
+  <Style Selector="TextBlock.loglevel.warn">
+    <Setter Property="Foreground" Value="{StaticResource WarningBrush}" />
+  </Style>
+  <Style Selector="TextBlock.loglevel.error">
+    <Setter Property="Foreground" Value="{StaticResource ErrorBrush}" />
+  </Style>
+
   <!-- Lists -->
   <Style Selector="ListBox">
     <Setter Property="Background" Value="Transparent" />

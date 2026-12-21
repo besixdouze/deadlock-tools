@@ -19,6 +19,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly AppServices services;
     private readonly MainViewModel main;
 
+    public UpdatesViewModel Updates => main.Updates;
+
     public SettingsViewModel(AppServices services, MainViewModel main)
     {
         this.services = services;
@@ -76,6 +78,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     public ObservableCollection<string> About { get; } = [];
 
     public string SourceUrl => Branding.RepositoryUrl;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LicenseButtonText))]
+    private bool showLicense;
+
+    public string LicenseButtonText => ShowLicense ? "Hide the licence" : "Licence (MIT)";
 
     /// <summary>The app's licence, from the LICENSE.txt that ships beside it.</summary>
     public string LicenseText { get; } = ReadLicense();

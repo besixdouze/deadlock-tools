@@ -14,9 +14,11 @@ public sealed class AppServices : IDisposable
         Presentation = presentation;
         LogsFolder = Path.Combine(Branding.DataFolder, "logs");
         LogFile = new FileLoggerProvider(LogsFolder);
+        Log = new LogBuffer();
         Loggers = LoggerFactory.Create(builder =>
         {
             builder.AddProvider(LogFile);
+            builder.AddProvider(Log);
             builder.SetMinimumLevel(LogLevel.Information);
             // VRF logs every file it cannot find; the screens report what matters themselves.
             builder.AddFilter("vrf", LogLevel.Warning);
@@ -37,6 +39,7 @@ public sealed class AppServices : IDisposable
         Blender = new BlenderService(Loggers);
         Exports = new ExportQueue(Game, Blender, Loggers);
         Fonts = new GameFonts(Loggers.CreateLogger("fonts"));
+        Updates = new UpdateService(Loggers);
     }
 
     /// <summary>
@@ -54,6 +57,9 @@ public sealed class AppServices : IDisposable
     public string LogsFolder { get; }
 
     public FileLoggerProvider LogFile { get; }
+
+    /// <summary>The newest log lines, for the Console page.</summary>
+    public LogBuffer Log { get; }
 
     public ILoggerFactory Loggers { get; }
 
@@ -75,6 +81,9 @@ public sealed class AppServices : IDisposable
     public BlenderService Blender { get; }
 
     public ExportQueue Exports { get; }
+
+    /// <summary>New versions of the app: check, download, restart into them.</summary>
+    public UpdateService Updates { get; }
 
     public event EventHandler<AppSettings>? SettingsChanged;
 

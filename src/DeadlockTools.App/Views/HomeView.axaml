@@ -12,6 +12,22 @@
         <Button Grid.Column="1" Classes="primary" Content="Browse characters" Command="{Binding BrowseCharactersCommand}" />
       </Grid>
 
+      <Border Classes="panel notice" DataContext="{Binding Updates}" x:DataType="vm:UpdatesViewModel" IsVisible="{Binding ShowNotice}">
+        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="title" Text="{Binding OfferTitle}" />
+            <views:StatusText Tone="{Binding Tone}" Text="{Binding Status}" />
+          </StackPanel>
+          <WrapPanel Grid.Column="1" ItemSpacing="8" LineSpacing="8" VerticalAlignment="Center">
+            <Button Classes="primary" Content="Restart to update" Command="{Binding RestartCommand}" IsVisible="{Binding ReadyToRestart}" />
+            <Button Classes="primary" Content="Download" Command="{Binding DownloadCommand}" IsVisible="{Binding ShowDownload}" />
+            <Button Classes="quiet" Content="What's new" Command="{Binding OpenSettingsCommand}" />
+          </WrapPanel>
+          <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Minimum="0" Maximum="100" Value="{Binding Progress}" IsVisible="{Binding Downloading}"
+                       Height="6" Margin="0,12,0,0" AutomationProperties.Name="Download progress" />
+        </Grid>
+      </Border>
+
       <UniformGrid Columns="2" ColumnSpacing="16" RowSpacing="16">
         <!-- Game -->
         <Border Classes="panel">

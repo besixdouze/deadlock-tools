@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DeadlockTools.App.ViewModels"
+             xmlns:log="using:DeadlockTools.App.Logging"
+             x:Class="DeadlockTools.App.Views.ConsoleView"
+             x:DataType="vm:ConsoleViewModel">
+  <DockPanel Margin="{StaticResource PadPage}">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,16">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="page" Text="Console" />
+        <TextBlock Classes="muted" Text="{Binding Summary}" TextWrapping="Wrap" />
+      </StackPanel>
+      <WrapPanel Grid.Column="1" ItemSpacing="16" LineSpacing="4" VerticalAlignment="Bottom">
+        <CheckBox Content="Warnings and errors only" IsChecked="{Binding WarningsOnly}" />
+        <CheckBox Content="Follow new lines" IsChecked="{Binding Follow}" />
+      </WrapPanel>
+    </Grid>
+    <WrapPanel DockPanel.Dock="Bottom" HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="8" Margin="0,12,0,0">
+      <Button Classes="quiet" Content="Copy all" Command="{Binding CopyCommand}" ToolTip.Tip="Copies the lines shown" />
+      <Button Content="Open log file" Command="{Binding OpenLogFileCommand}" />
+      <Button Content="Open logs folder" Command="{Binding OpenLogsFolderCommand}" />
+    </WrapPanel>
+    <Border Classes="panel" Padding="0" ClipToBounds="True">
+      <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl ItemsSource="{Binding Lines}" Margin="0,6" AutomationProperties.Name="Log lines">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <VirtualizingStackPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="log:LogEntry">
+              <Grid ColumnDefinitions="52,70,Auto,*" Margin="14,3">
+                <TextBlock Classes="mono loglevel" Classes.warn="{Binding IsWarning}" Classes.error="{Binding IsError}"
+                           Text="{Binding LevelText}" />
+                <TextBlock Grid.Column="1" Classes="mono muted" Text="{Binding TimeText}" />
+                <TextBlock Grid.Column="2" Classes="mono" Foreground="{StaticResource LabelBrush}" Text="{Binding Category}"
+                           Margin="0,0,10,0" />
+                <SelectableTextBlock Grid.Column="3" Classes="mono" Text="{Binding Message}" TextWrapping="Wrap" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Border>
+  </DockPanel>
+</UserControl>

@@ -59,6 +59,36 @@
         </StackPanel>
       </Border>
 
+      <Border Classes="panel" DataContext="{Binding Updates}" x:DataType="vm:UpdatesViewModel">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="section" Text="UPDATES" />
+          <TextBlock Classes="title" Text="{Binding CurrentVersion}" />
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <ProgressBar IsIndeterminate="True" Width="48" IsVisible="{Binding Checking}" VerticalAlignment="Center" />
+            <views:StatusText Tone="{Binding Tone}" Text="{Binding Status}" />
+          </StackPanel>
+          <StackPanel Spacing="8" IsVisible="{Binding HasOffer}">
+            <TextBlock Classes="title" Text="{Binding OfferTitle}" />
+            <Border Classes="inset" MaxHeight="240">
+              <ScrollViewer>
+                <SelectableTextBlock Text="{Binding OfferNotes}" TextWrapping="Wrap" Classes="secondary" />
+              </ScrollViewer>
+            </Border>
+            <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" IsVisible="{Binding Downloading}" Height="6"
+                         AutomationProperties.Name="Download progress" />
+          </StackPanel>
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <Button Classes="primary" Content="Restart to update" Command="{Binding RestartCommand}" IsVisible="{Binding ReadyToRestart}" />
+            <Button Classes="primary" Content="Download the update" Command="{Binding DownloadCommand}" IsVisible="{Binding ShowDownload}" />
+            <Button Classes="quiet" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding Downloading}" />
+            <Button Content="Check for updates" Command="{Binding CheckCommand}" IsVisible="{Binding IsInstalled}" />
+            <Button Classes="quiet" Content="All releases" Command="{Binding OpenReleasesCommand}" IsVisible="{Binding CanOpenReleases}" />
+          </WrapPanel>
+          <CheckBox Content="Check for a new version when the app starts" IsChecked="{Binding CheckAtStart}" IsVisible="{Binding IsInstalled}" />
+          <TextBlock Classes="muted" Text="{Binding SourceText}" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+
       <Border Classes="panel">
         <StackPanel Spacing="8">
           <TextBlock Classes="section" Text="ABOUT" />
@@ -69,10 +99,11 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <Expander Header="Licence (MIT)" HorizontalAlignment="Stretch">
+          <Border Classes="inset" IsVisible="{Binding ShowLicense}">
             <SelectableTextBlock Text="{Binding LicenseText}" TextWrapping="Wrap" Classes="secondary" />
-          </Expander>
+          </Border>
           <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <ToggleButton Content="{Binding LicenseButtonText}" IsChecked="{Binding ShowLicense}" />
             <Button Content="Open the logs" Command="{Binding OpenLogsCommand}" />
             <Button Classes="quiet" Content="Third-party notices" Command="{Binding OpenNoticesCommand}"
                     ToolTip.Tip="Shows THIRD_PARTY_NOTICES.md: the libraries and the font the app uses, with their licences" />

@@ -145,7 +145,7 @@ public sealed partial class CharactersViewModel : ObservableObject
     private void ClearSearch() => Search = "";
 
     [RelayCommand]
-    private void OpenSettings() => main.ShowPage(3);
+    private void OpenSettings() => main.ShowSettings();
 
     [RelayCommand]
     private Task Retry() => main.OpenGameAsync();

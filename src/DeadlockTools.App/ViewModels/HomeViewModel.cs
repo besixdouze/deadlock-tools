@@ -38,6 +38,8 @@ public sealed partial class HomeViewModel : ObservableObject, IDisposable
     private readonly ILogger logger;
     private readonly CancellationTokenSource closing = new();
 
+    public UpdatesViewModel Updates => main.Updates;
+
     public HomeViewModel(AppServices services, MainViewModel main)
     {
         this.services = services;
@@ -332,7 +334,7 @@ public sealed partial class HomeViewModel : ObservableObject, IDisposable
     private void BrowseCharacters() => main.ShowPage(1);
 
     [RelayCommand]
-    private void OpenSettings() => main.ShowPage(3);
+    private void OpenSettings() => main.ShowSettings();
 
     [RelayCommand]
     private static void OpenFolder(ExportedPackage package) => Shell.OpenFolder(package.Folder);
