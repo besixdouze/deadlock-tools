@@ -1,0 +1,49 @@
+# On a version tag (v0.1.1): test, build the installer and update packages, and put them in a DRAFT GitHub release.
+# Nothing reaches users until the owner publishes the draft: the app's updater reads published releases only.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      REPO_URL: https://github.com/${{ github.repository }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: The tag matches the app version
+        shell: pwsh
+        run: |
+          [xml]$props = Get-Content -Raw Directory.Build.props
+          $version = $props.SelectSingleNode('/Project/PropertyGroup/Version').InnerText.Trim()
+          if ("v$version" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} does not match Version $version in Directory.Build.props" }
+      - name: Build and test
+        run: |
+          dotnet build DeadlockTools.slnx -c Release
+          dotnet test tests/DeadlockTools.Tests -c Release --no-build
+      - name: The previous release, so this one gets a small delta update
+        shell: pwsh
+        run: |
+          dotnet tool restore
+          dotnet vpk download github --repoUrl $env:REPO_URL --token $env:GH_TOKEN --outputDir releases
+          if ($LASTEXITCODE) { Write-Host "No earlier release to build a delta from." }
+          exit 0
+      - name: Pack
+        shell: pwsh
+        run: tools/release/pack.ps1
+      - name: Upload as a draft release
+        shell: pwsh
+        run: |
+          dotnet vpk upload github --repoUrl $env:REPO_URL --token $env:GH_TOKEN --outputDir releases `
+            --releaseName "Deadlock Tools ${{ github.ref_name }}" --tag "${{ github.ref_name }}"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }

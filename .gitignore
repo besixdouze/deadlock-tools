@@ -47,3 +47,5 @@ __pycache__/
 logs/
 *.log
 
+# Installer and update packages (tools/release/pack.ps1)
+/releases/
