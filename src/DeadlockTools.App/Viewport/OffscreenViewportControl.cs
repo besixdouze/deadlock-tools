@@ -18,10 +18,14 @@ public sealed class OffscreenViewportControl : Control
     /// <summary>Let go on detach: a control something still holds must not keep a hero's renderer alive.</summary>
     private HeroViewport? viewport;
     private WriteableBitmap? bitmap;
+    private bool bitmapTransparent;
     private ViewportFrame? pending;
     private readonly Lock pendingLock = new();
     private Point? lastPointer;
     private PointerUpdateKind dragKind;
+
+    /// <summary>Frames carry alpha (the viewport renders with <c>ViewportOptions.Transparent</c>): blend them over the page.</summary>
+    public bool Transparent { get; set; }
 
     public OffscreenViewportControl(HeroViewport viewport)
     {
@@ -104,11 +108,15 @@ public sealed class OffscreenViewportControl : Control
         try
         {
             var size = new PixelSize(frame.Width, frame.Height);
-            if (bitmap is null || bitmap.PixelSize != size)
+            if (bitmap is null || bitmap.PixelSize != size || bitmapTransparent != Transparent)
             {
                 bitmap?.Dispose();
-                var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-                bitmap = new WriteableBitmap(size, new Vector(96 * scaling, 96 * scaling), PixelFormat.Bgra8888, AlphaFormat.Opaque);
+                // Transparent frames come cleared to zero, so their colours are already multiplied by coverage.
+                // 96 DPI keeps the bitmap's size equal to its pixel size: drawn with a source rectangle in scaled units,
+                // a 144 DPI bitmap showed only its top-left two thirds at 150% display scaling.
+                bitmapTransparent = Transparent;
+                bitmap = new WriteableBitmap(size, new Vector(96, 96), PixelFormat.Bgra8888,
+                    Transparent ? AlphaFormat.Premul : AlphaFormat.Opaque);
             }
 
             using var buffer = bitmap.Lock();
@@ -148,7 +156,8 @@ public sealed class OffscreenViewportControl : Control
     {
         if (bitmap is not null)
         {
-            context.DrawImage(bitmap, new Rect(Bounds.Size));
+            // The whole frame, by pixels, into the control: the frame has the control's size times the display scaling.
+            context.DrawImage(bitmap, new Rect(0, 0, bitmap.PixelSize.Width, bitmap.PixelSize.Height), new Rect(Bounds.Size));
         }
     }
 

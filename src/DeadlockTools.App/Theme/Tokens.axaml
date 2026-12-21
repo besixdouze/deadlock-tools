@@ -86,6 +86,8 @@
   <sys:Double x:Key="SidebarWidth">200</sys:Double>
   <sys:Double x:Key="ClipPanelWidth">320</sys:Double>
   <sys:Double x:Key="DetailPanelWidth">320</sys:Double>
+  <!-- Both side panels of the hero page when the page is narrower than 1000 (1080p at 175% scaling, a 1024 window) -->
+  <sys:Double x:Key="NarrowPanelWidth">256</sys:Double>
   <sys:Double x:Key="CardWidth">140</sys:Double>
   <sys:Double x:Key="CardImageHeight">190</sys:Double>
   <sys:Double x:Key="CardSpacing">10</sys:Double>
@@ -96,6 +98,8 @@
   <sys:Double x:Key="HeroNameBandHeight">150</sys:Double>
   <sys:Double x:Key="HeroNameMaxHeight">128</sys:Double>
   <Thickness x:Key="ViewportFrameMargin">16,-24,16,16</Thickness>
+  <!-- Minimal viewport: the timeline bar's gap from the edges, above the toolbar bar -->
+  <Thickness x:Key="FloatingBarMargin">16,0,16,0</Thickness>
 
   <!--
     Type, as the game's Panorama CSS defines it: block = VALVE Pulp for page titles, hero names and big numbers;

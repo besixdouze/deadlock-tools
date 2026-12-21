@@ -48,6 +48,10 @@ public sealed partial class HeroView : UserControl
         {
             ShowViewport();
         }
+        else if (e.PropertyName == nameof(HeroViewModel.StudioViewport) && ViewportHost.Content is OffscreenViewportControl control)
+        {
+            control.Transparent = !model!.StudioViewport;
+        }
         else if (e.PropertyName == nameof(HeroViewModel.Previewed) && model?.Previewed is { } row && !ReferenceEquals(ClipList.SelectedItem, row))
         {
             ClipList.SelectedItem = row;
@@ -61,7 +65,7 @@ public sealed partial class HeroView : UserControl
         {
             null => null,
             { Presentation: DeadlockTools.Viewport.ViewportPresentation.NativeChild } native => new NativeViewportHost(native),
-            var offscreen => new OffscreenViewportControl(offscreen) { [AutomationProperties.NameProperty] = "3D preview" },
+            var offscreen => new OffscreenViewportControl(offscreen) { Transparent = !model.StudioViewport, [AutomationProperties.NameProperty] = "3D preview" },
         };
     }
 

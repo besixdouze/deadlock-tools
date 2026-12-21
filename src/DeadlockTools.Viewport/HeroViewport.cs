@@ -635,6 +635,13 @@ public sealed class HeroViewport : IModelViewport
         }
 
         renderer.IsWireframe = value.Wireframe;
+
+        // Transparent: no 2D sky and a clear with zero alpha, so empty pixels stay empty through post-processing
+        // (which keeps alpha) and the page behind the viewport shows through. Studio: the renderer's background.
+        var transparent = value.Transparent && Presentation == ViewportPresentation.Offscreen;
+        renderer.Skybox2D = transparent ? null : renderer.BaseBackground;
+        mainFramebuffer!.ClearColor = transparent ? new OpenTK.Mathematics.Color4(0f, 0f, 0f, 0f) : OpenTK.Mathematics.Color4.Black;
+
         var mode = value.Textures ? "Default" : "Diffuse";
         renderer.Settings.RenderMode = RenderModes.GetShaderId(mode);
         renderer.Postprocess.Enabled = renderer.Settings.RenderMode == 0;
@@ -791,8 +798,8 @@ public sealed class HeroViewport : IModelViewport
         };
         renderer.Render(renderContext);
 
-        toolsPass!.ShowGrid = options.Grid;
-        renderer.ForceResolveSceneDepth = options.Grid;
+        toolsPass!.ShowGrid = options.Grid && !options.Transparent;
+        renderer.ForceResolveSceneDepth = toolsPass.ShowGrid;
         var target = Presentation == ViewportPresentation.NativeChild ? Framebuffer.GLDefaultFramebuffer : outputFramebuffer!;
         toolsPass.Render(renderer, target, selectionVisuals!, overlayShapes, textRenderer!);
         textRenderer!.Render(camera, renderer.ResolvedSceneDepth);

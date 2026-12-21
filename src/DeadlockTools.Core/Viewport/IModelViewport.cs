@@ -5,9 +5,23 @@ namespace DeadlockTools.Core.Viewport;
 /// <summary>What the viewport toolbar switches on and off.</summary>
 /// <param name="Textures">Off shows the shading without colour textures.</param>
 /// <param name="Weapon">Off hides the meshes and sections <see cref="HeroDetail.Weapon"/> names.</param>
-public sealed record ViewportOptions(bool Grid, bool Wireframe, bool Skeleton, bool Textures, bool Weapon)
+/// <param name="Transparent">
+/// No background and no grid: empty pixels keep zero alpha, so the page behind shows through. Frames are then
+/// premultiplied BGRA. Only for off-screen frames; a native window has nothing behind it.
+/// </param>
+public sealed record ViewportOptions(bool Grid, bool Wireframe, bool Skeleton, bool Textures, bool Weapon, bool Transparent = false)
 {
     public static ViewportOptions Default { get; } = new(Grid: true, Wireframe: false, Skeleton: false, Textures: true, Weapon: true);
+}
+
+/// <summary>How the hero screen shows its viewport.</summary>
+public enum ViewportStyle
+{
+    /// <summary>The hero alone over the page and its art: no background, grid or frame.</summary>
+    Minimal,
+
+    /// <summary>A framed viewport with the renderer's background and a floor grid.</summary>
+    Studio,
 }
 
 /// <summary>The clip the viewport plays and where it is in it.</summary>

@@ -31,9 +31,10 @@
       </Grid>
     </Border>
 
-    <Grid ColumnDefinitions="Auto,*,Auto">
+    <!-- A named container: on a narrow page (small window, high display scaling) the side panels narrow (Styles.axaml) -->
+    <Grid ColumnDefinitions="Auto,*,Auto" Container.Name="heropage" Container.Sizing="Width">
       <!-- Clips -->
-      <Border Width="{StaticResource ClipPanelWidth}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0"
+      <Border Classes="clippanel" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0"
               Background="{StaticResource PanelVeilBrush}">
         <DockPanel Margin="12,12,0,0" IsEnabled="{Binding HasDetail}">
           <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,12,8">
@@ -93,7 +94,8 @@
         </DockPanel>
       </Border>
 
-      <!-- Centre: the hand-lettered name over the art, then the viewport in its frame, in front of the name's foot -->
+      <!-- Centre: the hand-lettered name over the art, then the viewport in front of the name's foot. Minimal (default):
+           the hero alone over the art, controls in floating bars at the bottom. Studio: a frame, background and grid. -->
       <Grid Grid.Column="1" RowDefinitions="Auto,*">
         <Panel Height="{StaticResource HeroNameBandHeight}" Margin="24,8,24,0">
           <Path Data="{Binding NameGeometry}" Fill="{StaticResource TextBrush}" Stretch="Uniform" IsVisible="{Binding !ShowTextName}"
@@ -101,13 +103,12 @@
                 AutomationProperties.Name="{Binding Name}" />
           <TextBlock Classes="hero" Text="{Binding Name}" IsVisible="{Binding ShowTextName}" VerticalAlignment="Center" />
         </Panel>
-        <Border Grid.Row="1" Margin="{StaticResource ViewportFrameMargin}" BorderBrush="{StaticResource BorderBrush}"
-                BorderThickness="{StaticResource BorderThickness}" CornerRadius="{StaticResource Radius}"
-                Background="{StaticResource BackgroundBrush}" ClipToBounds="True">
+        <Border Grid.Row="1" Classes="vpframe" Classes.minimal="{Binding !StudioViewport}">
       <DockPanel>
         <!-- Toolbar -->
-        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="12,8">
-          <StackPanel Orientation="Horizontal" Spacing="6" IsEnabled="{Binding !Loading}">
+        <Border Classes="vptoolbar" Classes.minimal="{Binding !StudioViewport}">
+          <!-- Wraps when the centre column is narrow (small windows, high display scaling) -->
+          <WrapPanel ItemSpacing="6" LineSpacing="6" IsEnabled="{Binding !Loading}">
             <Button Command="{Binding ResetViewCommand}" ToolTip.Tip="Frame the whole hero from the front (Home)">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Path Classes="icon" Data="{StaticResource IconReset}" />
@@ -115,17 +116,21 @@
               </StackPanel>
             </Button>
             <Border Classes="vdivider" Margin="6,4" />
-            <ToggleButton Content="Grid" IsChecked="{Binding ShowGrid}" />
+            <ToggleButton Content="Grid" IsChecked="{Binding ShowGrid}" IsVisible="{Binding StudioViewport}" />
             <ToggleButton Content="Wireframe" IsChecked="{Binding Wireframe}" />
             <ToggleButton Content="Skeleton" IsChecked="{Binding ShowSkeleton}" ToolTip.Tip="Draws the bones over the model" />
             <ToggleButton Content="Textures" IsChecked="{Binding ShowTextures}" ToolTip.Tip="Off shows the shading without colour textures" />
             <ToggleButton Content="Weapon" IsChecked="{Binding ShowWeapon}" ToolTip.Tip="Shows or hides the meshes found as the weapon" />
-          </StackPanel>
+            <Border Classes="vdivider" Margin="6,4" />
+            <ToggleButton Content="Studio" IsChecked="{Binding StudioViewport}"
+                          ToolTip.Tip="A framed viewport with a background and floor grid. Off: the hero alone over the art" />
+          </WrapPanel>
         </Border>
 
         <!-- Timeline -->
-        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="12,8">
-          <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto" IsEnabled="{Binding HasClip}">
+        <!-- A named container: when the bar is narrow, the slider takes its own row (Styles.axaml) -->
+        <Border Classes="vptimeline" Classes.minimal="{Binding !StudioViewport}" Container.Name="timeline" Container.Sizing="Width">
+          <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto" RowDefinitions="Auto,Auto" IsEnabled="{Binding HasClip}">
             <ToggleButton IsChecked="{Binding Playing}" ToolTip.Tip="Play or pause (Space)" AutomationProperties.Name="Play">
               <Panel>
                 <Path Classes="icon filled" Data="{StaticResource IconPlay}" IsVisible="{Binding !Playing}" />
@@ -140,7 +145,7 @@
                           ToolTip.Tip="Next frame (period)" AutomationProperties.Name="Next frame">
               <RepeatButton.CommandParameter><x:Int32>1</x:Int32></RepeatButton.CommandParameter>
             </RepeatButton>
-            <Slider Grid.Column="3" Minimum="0" Maximum="{Binding LastFrame}" Value="{Binding Frame}" Margin="12,0"
+            <Slider Classes="scrub" Minimum="0" Maximum="{Binding LastFrame}" Value="{Binding Frame}" Margin="12,0"
                     IsSnapToTickEnabled="True" TickFrequency="1" SmallChange="1" LargeChange="10" VerticalAlignment="Center"
                     AutomationProperties.Name="Frame" />
             <StackPanel Grid.Column="4" VerticalAlignment="Center" MinWidth="72">
@@ -156,15 +161,12 @@
               </ComboBox.ItemTemplate>
             </ComboBox>
             <ToggleButton Grid.Column="6" IsChecked="{Binding Loop}" ToolTip.Tip="Loop the clip" AutomationProperties.Name="Loop">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <Path Classes="icon" Data="{StaticResource IconLoop}" />
-                <TextBlock Text="Loop" VerticalAlignment="Center" />
-              </StackPanel>
+              <Path Classes="icon" Data="{StaticResource IconLoop}" />
             </ToggleButton>
           </Grid>
         </Border>
 
-        <Panel Background="{StaticResource BackgroundBrush}">
+        <Panel Classes="vpcanvas" Classes.minimal="{Binding !StudioViewport}">
           <ContentControl x:Name="ViewportHost" />
           <!-- Loading -->
           <StackPanel IsVisible="{Binding Loading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
@@ -184,14 +186,14 @@
             <TextBlock Text="{Binding ViewportStatus}" TextWrapping="Wrap" MaxWidth="480" />
           </Border>
           <TextBlock Classes="secondary" Text="Drag to orbit · right-drag to pan · wheel to zoom" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                     Margin="12,8" IsHitTestVisible="False" IsVisible="{Binding !Loading}" />
+                     TextWrapping="Wrap" TextAlignment="Right" Margin="12,8" IsHitTestVisible="False" IsVisible="{Binding !Loading}" />
         </Panel>
       </DockPanel>
         </Border>
       </Grid>
 
       <!-- Facts and export -->
-      <Border Grid.Column="2" Width="{StaticResource DetailPanelWidth}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0"
+      <Border Grid.Column="2" Classes="detailpanel" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0"
               Background="{StaticResource PanelVeilBrush}">
         <DockPanel>
           <!-- Export -->

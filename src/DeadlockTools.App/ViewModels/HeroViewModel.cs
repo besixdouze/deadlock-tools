@@ -41,6 +41,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
         logger = services.Loggers.CreateLogger("hero");
         includeHidden = services.Settings.IncludeHiddenMeshes;
         weaponInRestPose = services.Settings.ShowWeaponInRestPose;
+        studioViewport = services.Settings.ViewportStyle == ViewportStyle.Studio;
         services.Blender.StateChanged += OnBlenderChanged;
         services.SettingsChanged += OnSettingsChanged;
     }
@@ -141,6 +142,13 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool showWeapon = ViewportOptions.Default.Weapon;
 
+    /// <summary>
+    /// Studio: a framed viewport with the renderer's background and the floor grid. Off (the default, minimal): the
+    /// hero alone over the page and its art, with the controls in small floating bars.
+    /// </summary>
+    [ObservableProperty]
+    private bool studioViewport;
+
     [ObservableProperty]
     private bool playing;
 
@@ -178,6 +186,12 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     partial void OnShowTexturesChanged(bool value) => ApplyOptions();
 
     partial void OnShowWeaponChanged(bool value) => ApplyOptions();
+
+    partial void OnStudioViewportChanged(bool value)
+    {
+        services.UpdateSettings(s => s with { ViewportStyle = value ? ViewportStyle.Studio : ViewportStyle.Minimal });
+        ApplyOptions();
+    }
 
     partial void OnPlayingChanged(bool value)
     {
@@ -386,7 +400,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
         }
     });
 
-    private void ApplyOptions() => Viewport?.SetOptions(new ViewportOptions(ShowGrid, Wireframe, ShowSkeleton, ShowTextures, ShowWeapon));
+    private void ApplyOptions() => Viewport?.SetOptions(new ViewportOptions(ShowGrid, Wireframe, ShowSkeleton, ShowTextures, ShowWeapon, Transparent: !StudioViewport));
 
     [RelayCommand]
     private void ResetView() => Viewport?.ResetCamera();

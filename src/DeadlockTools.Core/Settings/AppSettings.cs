@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using DeadlockTools.Core.Blender;
 using DeadlockTools.Core.Cache;
+using DeadlockTools.Core.Viewport;
 
 namespace DeadlockTools.Core.Settings;
 
@@ -36,6 +37,10 @@ public sealed record AppSettings
 
     /// <summary>Keep the weapon visible in the rest (A) pose in Blender, where the game binds it.</summary>
     public bool ShowWeaponInRestPose { get; init; }
+
+    /// <summary>How the hero screen's viewport looks.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<ViewportStyle>))]
+    public ViewportStyle ViewportStyle { get; init; } = ViewportStyle.Minimal;
 
     /// <summary>Whether the first-run steps were finished or skipped.</summary>
     public bool FirstRunDone { get; init; }
