@@ -1,0 +1,26 @@
+# Opens an issue when the public game-tracking repository shows a Deadlock build newer than last_tested_build in
+# data/overrides.json. Reads the game's published text files at run time and copies none into this repository.
+# Locally: python tools/watch/game_tracking.py --dry-run
+name: Watch Deadlock builds
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Watcher tests
+        run: python3 -m unittest discover -s tools/watch
+      - name: Compare the newest build with the tested one
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/watch/game_tracking.py

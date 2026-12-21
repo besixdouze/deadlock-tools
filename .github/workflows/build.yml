@@ -1,0 +1,27 @@
+# Builds the solution and runs the tests that need neither the game nor Blender (those skip themselves).
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Build
+        run: dotnet build DeadlockTools.slnx -c Release
+      - name: Unit and architecture tests
+        run: dotnet test tests/DeadlockTools.Tests -c Release --no-build
+      - name: Patch watcher tests
+        run: python -m unittest discover -s tools/watch

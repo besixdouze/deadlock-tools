@@ -187,6 +187,18 @@ CRCs and two measurements, never game content, so it is committed.
 Test packages go to `%TEMP%\DeadlockTools-doctor\<build>` and are deleted unless `--keep` or `--out` is given.
 Reports and renders are git-ignored.
 
+## Patch watcher and CI
+
+`.github/workflows/watch-game.yml` runs `tools/watch/game_tracking.py` every six hours. It reads `steam.inf`,
+`heroes.vdata` and `pak01_dir.txt` from SteamTracking/GameTracking-Deadlock (public text files the game publishes)
+at the newest commit and just before the newest build change. When that build is newer than `last_tested_build`
+and no issue titled "Deadlock build N: ..." exists, it opens one: hero records added, removed or changed (old and
+new values of the keys `HeroRecordReader` reads), hero models and skeletons added, removed or changed by CRC, and
+clip counts. Nothing is written to this repository. `--dry-run` prints the issue locally.
+
+`.github/workflows/build.yml` builds in Release and runs the unit, architecture and watcher tests on every push to
+`main` and every pull request. Actions are pinned to commit hashes; update the hash and the version comment together.
+
 ## Where a fix goes
 
 | Symptom | Fix |
