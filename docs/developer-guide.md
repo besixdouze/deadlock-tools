@@ -52,7 +52,8 @@ lists every command. The app is `src/DeadlockTools.App/bin/Debug/net11.0-windows
   full names.
 - **Clips may drive part of a rig.** Mo & Krill clips share one skeleton, yet 11 move only Krill.
 - **Bind pose is not a clip.** Some weapons lie at the feet in the bind pose; the start clip
-  (`StartClip.Choose`) is never the bind pose.
+  (`StartClip.Choose`) is never the bind pose. Blender opens on the bind pose (manifest `start_pose: rest`) and hides
+  the weapon there unless the export asked otherwise (`rest_pose_weapon`); the app's viewport opens on the start clip.
 - Booleans in vdata are text "0"/"1"; textures can genuinely be 1 x 1.
 
 ## The Blender add-on
@@ -64,7 +65,7 @@ A separate program, GPL-3.0-or-later, packaged as a Blender 5.2 extension (`blen
 | File | Job |
 | --- | --- |
 | `package.py` | Reads and checks `manifest.json`; pure Python, names every problem. Unknown keys are ignored within schema 1 |
-| `importer.py` | One collection per hero; every clip one action named `action_name`, with a fake user; the start clip playing with its slot; weapon toggle; frame-rate rule |
+| `importer.py` | One collection per hero; every clip one action named `action_name`, with a fake user; the A pose after import (`show_rest_pose`, hiding the weapon if the package asks) or the start clip playing with its slot; weapon toggle; frame-rate rule |
 | `listener.py` | HTTP on 127.0.0.1, random port, token in `%LOCALAPPDATA%\DeadlockTools\blender.json`; never touches bpy |
 | `jobs.py` | A `bpy.app.timers` callback takes queued requests and imports them on the main thread |
 | `properties.py`, `operators.py`, `ui.py` | Data saved in the .blend, the operators, the sidebar panel (View3D > Sidebar > Deadlock Tools) |
@@ -120,6 +121,12 @@ manifest; regenerate it with `DEADLOCK_TOOLS_UPDATE_FIXTURES=1` after a delibera
   `PanoramaImages.ReadVector` and parsed by `Core/Images/SvgPaths`) and the background (`BackgroundImage`, from the
   `hero_background_default` stylesheet, `Source2/Heroes/HeroBackgrounds`). `Views/HeroPortrait` falls back to a plain
   card with the name in Pulp; the hero page falls back to the name as text.
+- The hero screen's viewport has two looks (`AppSettings.ViewportStyle`): minimal renders with
+  `ViewportOptions.Transparent` (no 2D sky, a zero-alpha clear, premultiplied frames shown over the page's art) and
+  studio with the renderer's background and grid. `ViewportRenderTests` checks the alpha off-screen.
+- Narrow layouts use container queries in `Theme/Styles.axaml`: `heropage` (side panels to `NarrowPanelWidth` below
+  1000) and `timeline` (the frame slider on its own row below 480). Check the hero page at 100%, 150% and 175%
+  display scaling after a layout change; 1080p at 175% is the narrowest window the app must fit.
 - `Views/LogoMark` is the logo placeholder; the window icon is drawn from it at start. The real logo replaces it there.
 - Home refreshes the asset index after the game opens (`GameService.RefreshIndexAsync`, its own session) and shows
   `IndexStore.LastChangedDiff`.
