@@ -16,6 +16,16 @@ Deadlock Tools is MIT licensed (`LICENSE`); the Blender add-on is GPL-3.0-or-lat
 | OpenTK | MIT | OpenGL context for the viewport |
 | GLFW (native, inside OpenTK.redist.glfw) | zlib | Window and OpenGL context creation |
 | Avalonia, Avalonia.Themes.Fluent, CommunityToolkit.Mvvm | MIT | Interface |
+| MicroCom.Runtime, Tmds.DBus.Protocol (Avalonia dependencies) | MIT | Interface plumbing |
+| HarfBuzzSharp (Avalonia dependency); HarfBuzz itself, native inside it | MIT; Old MIT | Text shaping |
+| Skia (native, inside SkiaSharp) | BSD-3-Clause | 2D drawing |
+| ANGLE (native, in Avalonia.Angle.Windows.Natives), Copyright The ANGLE Project Authors | BSD-3-Clause | OpenGL ES on Direct3D for the interface |
+| Velopack | MIT | Installer and updates |
+| Datamodel.NET (KeyValues2), TinyBCSharp, NLayer, K4os.Compression.LZ4 (VRF dependencies) | MIT | DMX, BCn textures, MP3, LZ4 |
+| Blake3 (Blake3.NET, VRF dependency) | BSD-2-Clause | Hashing |
+| Vortice.SPIRV, Vortice.SpirvCross (renderer dependencies) | MIT | Shader translation |
+| SPIRV-Cross (native, inside Vortice.SpirvCross) | Apache-2.0 | Shader translation |
+| .NET runtime (the installer is self-contained) | MIT | Runs the app |
 | Jost typeface by the Jost Project Authors (github.com/indestructible-type/Jost, commit 35f141c; Book, Medium, Semi, Bold), in `src/DeadlockTools.App/Assets/Fonts/Jost` with its `OFL.txt` | SIL Open Font License 1.1 | Interface text until the game's fonts load, and for glyphs they lack |
 | Microsoft.Data.Sqlite, Microsoft.Extensions.Logging | MIT | Index, logging |
 | SQLitePCLRaw.bundle_e_sqlite3, SQLitePCLRaw.core (Microsoft.Data.Sqlite dependencies) | Apache-2.0 | Native SQLite binding |

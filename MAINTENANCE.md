@@ -31,7 +31,21 @@ One page, for the owner. The details are in `docs/developer-guide.md`.
 - **ValveResourceFormat** releases (github.com/ValveResourceFormat/ValveResourceFormat). Update only when a patch
   needs it or a release fixes something we use, and always both packages together.
 - **Blender** releases. After a new version, run the add-on tests (the command is in `docs/developer-guide.md`).
-- **Issues from users.** Ask for the log (Settings > About > Open the logs) and the game build.
+- **Issues from users.** Ask for the log (the Console page, Open log file) and the game build.
+
+## Releasing a new version
+
+1. Raise `Version` in `Directory.Build.props` and add a `## <version>` section to `CHANGELOG.md`. That section is
+   the "what's new" text people see in the app before they update.
+2. Commit, then create and push the tag `v<version>` (for example `v0.1.1`), only after the doctor is clean.
+3. The **Release** workflow builds, runs the tests, packs the installer and the update packages, and uploads them to
+   a **draft** release on GitHub. Nobody gets it yet.
+4. Open the draft on GitHub, check the notes and files, and press **Publish release**. Installed apps find it the
+   next time they start (or when someone presses Check for updates) and update after a restart.
+
+The installer is per user and needs no administrator rights. It installs to `%LOCALAPPDATA%\DeadlockToolsApp`;
+settings, logs and the index stay in `%LOCALAPPDATA%\DeadlockTools` and survive updates and uninstalling. The
+installer is not code-signed yet, so Windows SmartScreen warns on the first run until a signing option is chosen.
 
 ## Two version numbers
 

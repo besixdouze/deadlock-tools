@@ -134,6 +134,14 @@ manifest; regenerate it with `DEADLOCK_TOOLS_UPDATE_FIXTURES=1` after a delibera
   worst delay and memory. `DEADLOCK_TOOLS_MEMORY_CHECK=1` also logs memory after each hero closes, after a full
   collection that itself pauses the interface.
 - The add-on and `THIRD_PARTY_NOTICES.md` are copied next to the app, so Install the add-on works from the app.
+- Updates: `Services/UpdateService` wraps Velopack's `UpdateManager`; `ViewModels/UpdatesViewModel` drives the
+  Settings panel, the Home notice and the sidebar button (one command: check, download, or restart, whichever is
+  next). The source is the repository's GitHub releases unless `DEADLOCK_TOOLS_UPDATE_SOURCE` names another
+  (`Core/Updates/UpdateSource`: a GitHub repository, an https feed, or a local folder). `AppSettings.CheckForUpdates`
+  turns the check at start off. Restart refuses while an export runs.
+- The Console page shows `Logging/LogBuffer`, a second logger provider that keeps the newest 3000 lines in memory;
+  the file logger is unchanged.
+- `Theme/Controls.axaml` holds control themes that replace Fluent's: the scroll bar (one thin shape, no arrows).
 
 ## The index
 
@@ -198,6 +206,18 @@ clip counts. Nothing is written to this repository. `--dry-run` prints the issue
 
 `.github/workflows/build.yml` builds in Release and runs the unit, architecture and watcher tests on every push to
 `main` and every pull request. Actions are pinned to commit hashes; update the hash and the version comment together.
+
+## Releases
+
+`.github/workflows/release.yml` runs on a `v*` tag: it checks that the tag matches `Version` in
+`Directory.Build.props`, builds, tests, downloads the previous release (so Velopack can make a delta package), runs
+`tools/release/pack.ps1` and uploads everything to a draft GitHub release. `pack.ps1` publishes self-contained for
+win-x64, checks the licence, notices, overrides and add-on are in the folder, and runs `vpk pack`; vpk is a local
+tool (`dotnet-tools.json`) at the same version as the `Velopack` package. Keep the two equal.
+
+To test an update without GitHub: `pack.ps1` twice (the second with `-Version` one higher), install the first
+`releases/DeadlockToolsApp-win-Setup.exe`, set `DEADLOCK_TOOLS_UPDATE_SOURCE` to the `releases` folder and start the
+installed app. Uninstall with `%LOCALAPPDATA%\DeadlockToolsApp\Update.exe uninstall`.
 
 ## Where a fix goes
 
