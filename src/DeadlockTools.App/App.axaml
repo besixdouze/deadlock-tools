@@ -15,7 +15,7 @@
       <FluentTheme.Palettes>
         <!-- Fluent's own controls (scroll bars, sliders, menus) in the same tokens -->
         <ColorPaletteResources x:Key="Dark"
-                               Accent="#EAD8B4"
+                               Accent="#EFDFC0"
                                RegionColor="#0A0B0B"
                                ErrorText="#FF5656"
                                AltHigh="#0A0B0B" AltLow="#0A0B0B" AltMedium="#0A0B0B" AltMediumHigh="#0A0B0B" AltMediumLow="#0A0B0B"

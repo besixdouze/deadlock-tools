@@ -25,12 +25,12 @@
   <Color x:Key="DimColor">#485758</Color>
 
   <!--
-    Accent: the main action and the selected item only. The cream of Deadlock's emblem (the colour alone, estimated
-    by eye from the owner's reference; the emblem itself is Valve's and is not used). A step deeper than the text
+    Accent: the main action and the selected item only. The cream of Deadlock's emblem (the colour alone, picked by
+    the owner with an eyedropper; the emblem itself is Valve's and is not used). A step deeper than the text
     colour, so a filled button or a selected fill still reads apart from ordinary text.
   -->
-  <Color x:Key="AccentColor">#EAD8B4</Color>
-  <Color x:Key="AccentHoverColor">#F4E5C8</Color>
+  <Color x:Key="AccentColor">#EFDFC0</Color>
+  <Color x:Key="AccentHoverColor">#F6EBD5</Color>
   <Color x:Key="AccentSubtleColor">#25241F</Color>
 
   <!-- States: always shown with an icon or a word as well -->
