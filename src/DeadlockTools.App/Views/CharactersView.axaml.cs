@@ -20,11 +20,19 @@ public sealed partial class CharactersView : UserControl
 
     private void UpdateColumns(double width)
     {
-        var card = this.TryFindResource("CardWidth", out var value) && value is double w ? w : 140;
-        var spacing = this.TryFindResource("CardSpacing", out var gap) && gap is double g ? g : 8;
+        double Token(string key) => this.TryFindResource(key, out var value) && value is double number ? number : throw new KeyNotFoundException(key);
+        var spacing = Token("CardSpacing");
         // The scroll viewer's right padding and the scroll bar take 24 + 16.
-        Model?.SetColumns((int)Math.Floor((width - 40 + spacing) / (card + spacing)));
+        var room = Math.Max(1, width - 40);
+        // A wide window gets bigger cards as well as more of them, and the cards always fill the row.
+        var wanted = Math.Clamp(room / CardsAcrossWideWindow, Token("CardWidth"), Token("CardMaxWidth"));
+        var columns = Math.Max(1, (int)Math.Floor((room + spacing) / (wanted + spacing)));
+        var card = Math.Floor((room - ((columns - 1) * spacing)) / columns);
+        Model?.SetCards(columns, card, Math.Round(card * Token("CardImageHeight") / Token("CardWidth")));
     }
+
+    /// <summary>A window wide enough for this many cards at their smallest starts to grow them.</summary>
+    private const int CardsAcrossWideWindow = 10;
 
     protected override void OnKeyDown(KeyEventArgs e)
     {

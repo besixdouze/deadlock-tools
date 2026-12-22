@@ -1,6 +1,7 @@
 using DeadlockTools.App.Logging;
 using DeadlockTools.Core;
 using DeadlockTools.Core.Cache;
+using DeadlockTools.Core.Diagnostics;
 using DeadlockTools.Core.Settings;
 using Microsoft.Extensions.Logging;
 
@@ -9,9 +10,13 @@ namespace DeadlockTools.App.Services;
 /// <summary>Everything the screens share, made once at start-up.</summary>
 public sealed class AppServices : IDisposable
 {
-    public AppServices(DeadlockTools.Viewport.ViewportPresentation presentation)
+    private readonly DeadlockTools.Viewport.ViewportPresentation? givenPresentation;
+    private volatile bool detailedLog;
+
+    /// <param name="presentation">From the command line; null takes the setting.</param>
+    public AppServices(DeadlockTools.Viewport.ViewportPresentation? presentation)
     {
-        Presentation = presentation;
+        givenPresentation = presentation;
         LogsFolder = Path.Combine(Branding.DataFolder, "logs");
         LogFile = new FileLoggerProvider(LogsFolder);
         Log = new LogBuffer();
@@ -19,16 +24,17 @@ public sealed class AppServices : IDisposable
         {
             builder.AddProvider(LogFile);
             builder.AddProvider(Log);
-            builder.SetMinimumLevel(LogLevel.Information);
-            // VRF logs every file it cannot find; the screens report what matters themselves.
-            builder.AddFilter("vrf", LogLevel.Warning);
+            builder.SetMinimumLevel(LogLevel.Debug);
+            // VRF logs every file it cannot find; the screens report what matters themselves. The filter runs for every
+            // line, so Settings can turn the detailed log on and off while the app runs.
+            builder.AddFilter((category, level) => detailedLog || level >= (category == "vrf" ? LogLevel.Warning : LogLevel.Information));
         });
         Logger = Loggers.CreateLogger("app");
-        Logger.LogInformation("{Product} {Version} starting ({Disclaimer}); viewport {Presentation}", Branding.ProductName, Branding.AppVersion, Branding.Disclaimer, presentation);
-
         SettingsPath = AppSettings.DefaultPath;
         Settings = AppSettings.Load(SettingsPath, out var problem);
         SettingsProblem = problem;
+        detailedLog = Settings.DetailedLog;
+        Logger.LogInformation("{Product} {Version} starting ({Disclaimer}); viewport {Presentation}", Branding.ProductName, Branding.AppVersion, Branding.Disclaimer, Presentation);
         if (problem is not null)
         {
             Logger.LogWarning("{Problem}", problem);
@@ -43,16 +49,17 @@ public sealed class AppServices : IDisposable
     }
 
     /// <summary>
-    /// How the viewport reaches the screen. Off-screen by default (overlays and focus work over it);
-    /// <c>--viewport native</c> uses a native child window, kept for diagnosing driver problems.
+    /// How the viewport of the next hero reaches the screen. Off-screen by default (overlays and focus work over it);
+    /// Settings or <c>--viewport native</c> use a native child window, kept for diagnosing driver problems.
     /// </summary>
-    public DeadlockTools.Viewport.ViewportPresentation Presentation { get; }
+    public DeadlockTools.Viewport.ViewportPresentation Presentation => givenPresentation
+        ?? (Settings.NativeViewport ? DeadlockTools.Viewport.ViewportPresentation.NativeChild : DeadlockTools.Viewport.ViewportPresentation.Offscreen);
 
     /// <summary>
-    /// Set <c>DEADLOCK_TOOLS_MEMORY_CHECK=1</c> to log the process's memory after a full collection each time a hero
-    /// page closes. The collection runs off the interface thread; it is a diagnostic, off by default.
+    /// Log the process's memory after a full collection each time a hero page closes: the setting, or
+    /// <c>DEADLOCK_TOOLS_MEMORY_CHECK=1</c>. The collection runs off the interface thread; it is a diagnostic.
     /// </summary>
-    public bool MemoryCheck { get; } = Environment.GetEnvironmentVariable("DEADLOCK_TOOLS_MEMORY_CHECK") == "1";
+    public bool MemoryCheck => Settings.LogMemory || Environment.GetEnvironmentVariable("DEADLOCK_TOOLS_MEMORY_CHECK") == "1";
 
     public string LogsFolder { get; }
 
@@ -102,9 +109,31 @@ public sealed class AppServices : IDisposable
         }
 
         Settings = next;
+        detailedLog = next.DetailedLog;
         Images.MaxBytes = next.ImageCacheBytes;
         SettingsChanged?.Invoke(this, next);
         return null;
+    }
+
+    /// <summary>The text for a bug report: versions, the state of the game and Blender, the options and the latest problems.</summary>
+    public string BuildReport()
+    {
+        var game = Game.State;
+        var s = Settings;
+        return DiagnosticsReport.Build(
+            [
+                ("Copy", Updates.IsInstalled ? "installed" : "not installed (development or unpacked)"),
+                ("Game", game.IsOpen ? $"build {game.Install!.Build}" : game.Problem),
+                ("Data corrections", game.Overrides?.File is { } file ? $"revision {file.Revision}, tested against build {file.LastTestedBuild}" : "none read"),
+                ("Parser", DeadlockTools.Source2.ParserInfo.Description),
+                ("Windows", $"{Environment.OSVersion.Version}, .NET {Environment.Version}"),
+                ("Blender", Blender.State.Problem is { } problem ? $"{Blender.State.Summary}: {problem}" : Blender.State.Summary),
+                ("Preview", $"{Presentation}, {s.ViewportStyle}"),
+                ("Export options", $"clips {s.ClipsOnOpen?.ToString() ?? "None"}, hidden meshes {s.IncludeHiddenMeshes}, every frame {s.KeepEveryFrame}, " +
+                    $"opens in {s.ExportStartPose}, weapon in the A pose {s.ShowWeaponInRestPose}, bones {s.BoneDirection}, frame rate {s.SendFrameRate}, " +
+                    $"at the cursor {s.PlaceAtCursor}, fit the timeline {s.FitTimeline}"),
+            ],
+            [.. Log.Since(0).Where(static e => e.Level >= LogLevel.Warning).Select(static e => $"{e.LevelText} {e.TimeText} {e.Category}: {e.Message}")]);
     }
 
     public void Dispose()

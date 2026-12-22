@@ -3,7 +3,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DeadlockTools.App.Services;
 using DeadlockTools.Core;
-using DeadlockTools.Core.Blender;
 using DeadlockTools.Source2;
 
 namespace DeadlockTools.App.ViewModels;
@@ -12,6 +11,21 @@ namespace DeadlockTools.App.ViewModels;
 public sealed record Choice<T>(string Label, T Value)
 {
     public override string ToString() => Label;
+}
+
+/// <summary>The tabs of the Settings page.</summary>
+public enum SettingsSection
+{
+    /// <summary>Updates and the portrait cache.</summary>
+    Application,
+
+    /// <summary>Where the game, the exports and Blender are.</summary>
+    Installation,
+
+    /// <summary>Logs, folders and switches for finding a problem.</summary>
+    Debug,
+
+    About,
 }
 
 public sealed partial class SettingsViewModel : ObservableObject
@@ -25,19 +39,42 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         this.services = services;
         this.main = main;
-        Blender = new BlenderPanelViewModel(services);
+        Blender = main.Plugins.Blender;
+        Export = main.ExportOptions;
+        section = Sections[0].Value;
         services.Game.StateChanged += (_, _) => MainViewModel.Post(Load);
         Load();
     }
 
+    /// <summary>Shared with Plugins, which has the rest of it.</summary>
     public BlenderPanelViewModel Blender { get; }
 
-    public static IReadOnlyList<Choice<FrameRateChoice>> FrameRateChoices { get; } =
-    [
-        new("Ask in Blender each time", FrameRateChoice.Ask),
-        new("Keep the scene's frame rate", FrameRateChoice.Keep),
-        new("Switch the scene to the clips' rate", FrameRateChoice.Switch),
-    ];
+    /// <summary>Shared with Export options, which has the rest of it.</summary>
+    public ExportOptionsViewModel Export { get; }
+
+    public static IReadOnlyList<Choice<SettingsSection>> Sections { get; } =
+        [.. Enum.GetValues<SettingsSection>().Select(static s => new Choice<SettingsSection>(s.ToString(), s))];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedSection), nameof(ShowApplication), nameof(ShowInstallation), nameof(ShowDebug), nameof(ShowAbout))]
+    private SettingsSection section;
+
+    /// <summary>The tab list's selection. A list clears it while its items change; that is not a choice.</summary>
+    public Choice<SettingsSection>? SelectedSection
+    {
+        get => Sections.First(c => c.Value == Section);
+        set => Section = value?.Value ?? Section;
+    }
+
+    public bool ShowApplication => Section == SettingsSection.Application;
+
+    public bool ShowInstallation => Section == SettingsSection.Installation;
+
+    public bool ShowDebug => Section == SettingsSection.Debug;
+
+    public bool ShowAbout => Section == SettingsSection.About;
+
+    partial void OnSectionChanged(SettingsSection value) => Message = null;
 
     public static IReadOnlyList<Choice<long>> CacheChoices { get; } =
     [
@@ -55,15 +92,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     private string gameStatus = "";
 
     [ObservableProperty]
-    private string exportFolder = "";
-
-    [ObservableProperty]
-    private string blenderExe = "";
-
-    [ObservableProperty]
-    private Choice<FrameRateChoice>? frameRate;
-
-    [ObservableProperty]
     private Choice<long>? cacheLimit;
 
     [ObservableProperty]
@@ -74,6 +102,46 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private bool busy;
+
+    // ---- Debug
+
+    [ObservableProperty]
+    private bool detailedLog;
+
+    [ObservableProperty]
+    private bool logMemory;
+
+    [ObservableProperty]
+    private bool nativeViewport;
+
+    public string LogsFolder => services.LogsFolder;
+
+    public string DataFolder => Branding.DataFolder;
+
+    partial void OnDetailedLogChanged(bool value) => SaveUnlessLoading(s => s with { DetailedLog = value });
+
+    partial void OnLogMemoryChanged(bool value) => SaveUnlessLoading(s => s with { LogMemory = value });
+
+    partial void OnNativeViewportChanged(bool value) => SaveUnlessLoading(s => s with { NativeViewport = value });
+
+    [RelayCommand]
+    private void OpenConsole() => main.ShowPage(main.Console);
+
+    [RelayCommand]
+    private async Task CopyReport()
+    {
+        await ClipboardService.SetTextAsync(services.BuildReport());
+        Message = "The report is copied.";
+    }
+
+    [RelayCommand]
+    private static void OpenDataFolder()
+    {
+        Directory.CreateDirectory(Branding.DataFolder);
+        Shell.OpenFolder(Branding.DataFolder);
+    }
+
+    // ---- About
 
     public ObservableCollection<string> About { get; } = [];
 
@@ -111,9 +179,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         GameStatus = state.IsOpen
             ? $"Build {state.Install!.Build}{(settings.GameFolder is null ? ", found through Steam" : ", chosen by you")}"
             : state.Problem ?? "";
-        ExportFolder = settings.ExportFolder;
-        BlenderExe = settings.BlenderPath ?? Blender.BlenderPath ?? "";
-        FrameRate = FrameRateChoices.First(c => c.Value == settings.SendFrameRate);
+        DetailedLog = settings.DetailedLog;
+        LogMemory = settings.LogMemory;
+        NativeViewport = settings.NativeViewport;
         CacheLimit = CacheChoices.FirstOrDefault(c => c.Value == settings.ImageCacheBytes) ?? CacheChoices[2];
         UpdateCacheText();
 
@@ -129,8 +197,6 @@ public sealed partial class SettingsViewModel : ObservableObject
                 : $"Data corrections: none could be read ({overrides.Source}).");
         }
 
-        About.Add($"Settings: {services.SettingsPath}");
-        About.Add($"Logs: {services.LogsFolder}");
         loading = false;
     }
 
@@ -140,14 +206,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         CacheText = $"{services.Images.Count()} images, {used / 1024.0 / 1024.0:0.0} MB in {services.Images.Folder}";
     }
 
-    partial void OnFrameRateChanged(Choice<FrameRateChoice>? value)
-    {
-        if (!loading && value is not null)
-        {
-            Save(s => s with { SendFrameRate = value.Value });
-        }
-    }
-
     partial void OnCacheLimitChanged(Choice<long>? value)
     {
         if (!loading && value is not null)
@@ -155,6 +213,14 @@ public sealed partial class SettingsViewModel : ObservableObject
             Save(s => s with { ImageCacheBytes = value.Value });
             services.Images.Trim();
             UpdateCacheText();
+        }
+    }
+
+    private void SaveUnlessLoading(Func<Core.Settings.AppSettings, Core.Settings.AppSettings> change)
+    {
+        if (!loading)
+        {
+            Save(change);
         }
     }
 
@@ -197,36 +263,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         Busy = false;
         Message = services.Game.State.IsOpen ? $"Opened build {services.Game.State.Install!.Build}." : services.Game.State.Problem;
         Load();
-    }
-
-    [RelayCommand]
-    private async Task ChooseExportFolder()
-    {
-        var folder = await DialogService.PickFolderAsync("Choose where exports go", ExportFolder);
-        if (folder is not null)
-        {
-            Save(s => s with { ExportFolder = folder });
-            ExportFolder = folder;
-        }
-    }
-
-    [RelayCommand]
-    private void OpenExportFolder()
-    {
-        Directory.CreateDirectory(ExportFolder);
-        Shell.OpenFolder(ExportFolder);
-    }
-
-    [RelayCommand]
-    private async Task ChooseBlender()
-    {
-        var exe = await DialogService.PickExeAsync("Choose blender.exe", BlenderExe);
-        if (exe is not null)
-        {
-            Save(s => s with { BlenderPath = exe });
-            BlenderExe = exe;
-            Blender.FindBlender();
-        }
     }
 
     [RelayCommand]

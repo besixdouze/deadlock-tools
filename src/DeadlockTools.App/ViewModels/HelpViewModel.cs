@@ -1,0 +1,112 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using DeadlockTools.App.Services;
+using DeadlockTools.Core;
+using DeadlockTools.Core.Blender;
+
+namespace DeadlockTools.App.ViewModels;
+
+/// <summary>A key or mouse action and what it does.</summary>
+public sealed record HelpKey(string Keys, string What);
+
+/// <summary>Keys that belong to one place in the app.</summary>
+public sealed record HelpKeyGroup(string Where, IReadOnlyList<HelpKey> Keys);
+
+/// <summary>A problem and what to do about it.</summary>
+public sealed record HelpAnswer(string Problem, string Answer);
+
+/// <summary>A folder or file the app uses, with a button that opens it.</summary>
+public sealed record HelpPlace(string What, string Path);
+
+/// <summary>The Help page: first steps, keys, where files go, and what to do when something is wrong.</summary>
+public sealed partial class HelpViewModel(AppServices services, MainViewModel main) : ObservableObject
+{
+    public string Intro => $"How {Branding.ProductName} works, and what to do when something does not.";
+
+    public IReadOnlyList<string> Steps { get; } =
+    [
+        "Open Characters and choose a hero. The preview uses the game's own models and clips, read from your install.",
+        "Click a clip's name to play it. Tick the clips you want to export, or use a preset such as Essentials.",
+        "Press Export to write the files, or Send to Blender when Blender is open with the add-on. The add-on is under Plugins.",
+        $"In Blender, press N in the 3D view and open the {Branding.ProductName} tab: it lists the hero's clips, plays them and shows or hides the weapon.",
+    ];
+
+    // Read when the page first shows: the sidebar is complete by then.
+    public IReadOnlyList<HelpKeyGroup> KeyGroups => field ??=
+    [
+        new("Anywhere",
+        [
+            new($"Ctrl+1 to Ctrl+{main.NavItems.Count}", "The pages of the sidebar, from the top"),
+            new("F1", "This page"),
+        ]),
+        new("Characters",
+        [
+            new("Ctrl+F", "Search heroes"),
+            new("Arrow keys, Enter", "Move between heroes, open one"),
+        ]),
+        new("Hero page",
+        [
+            new("Space", "Play or pause"),
+            new("Comma, period", "One frame back or forward"),
+            new("Home", "Frame the whole hero"),
+            new("Ctrl+F", "Search clips"),
+            new("Esc", "Back to Characters"),
+        ]),
+        new("3D preview",
+        [
+            new("Drag, arrow keys", "Turn around the hero"),
+            new("Right-drag, Shift+arrow keys", "Move the view sideways"),
+            new("Wheel, plus and minus", "Closer or further"),
+        ]),
+    ];
+
+    public IReadOnlyList<HelpAnswer> Answers { get; } =
+    [
+        new("The game is not found", "Open Settings, Installation, and choose the Deadlock folder: the one that holds the game folder."),
+        new("Send to Blender does not appear", $"Blender {AddonInstaller.MinimumBlender} or newer must be open with the add-on enabled. Install the add-on from Plugins, then restart Blender."),
+        new("The weapon is missing in Blender", "It is hidden in the A pose, where the game keeps many weapons at the feet. Play a clip, or turn on Weapon in the A pose under Export options."),
+        new("The bones look scattered in Blender", "They are the game's own directions. Choose Balanced or Connected under Export options; the motion stays the same."),
+        new("A hero stopped working after a game update", "The game's files changed. Check Updates in the sidebar, then send a report if there is no new version yet."),
+        new("The preview is black or does not start", "Update the graphics driver. If that does not help, turn on Preview in its own window under Settings, Debug."),
+    ];
+
+    public IReadOnlyList<HelpPlace> Places =>
+    [
+        new("Exports", services.Settings.ExportFolder),
+        new("Logs", services.LogsFolder),
+        new("Settings, index and portrait cache", Branding.DataFolder),
+    ];
+
+    [ObservableProperty]
+    private string? copied;
+
+    /// <summary>The export folder may have changed since the page was last open.</summary>
+    public void Refresh()
+    {
+        Copied = null;
+        OnPropertyChanged(nameof(Places));
+    }
+
+    [RelayCommand]
+    private static void OpenPlace(HelpPlace place)
+    {
+        Directory.CreateDirectory(place.Path);
+        Shell.OpenFolder(place.Path);
+    }
+
+    [RelayCommand]
+    private async Task CopyReport()
+    {
+        await ClipboardService.SetTextAsync(services.BuildReport());
+        Copied = "Copied. Paste it into the problem you report.";
+    }
+
+    [RelayCommand]
+    private static void ReportProblem() => Shell.OpenUrl($"{Branding.RepositoryUrl}/issues");
+
+    [RelayCommand]
+    private void OpenPlugins() => main.ShowPage(main.Plugins);
+
+    [RelayCommand]
+    private void OpenConsole() => main.ShowPage(main.Console);
+}

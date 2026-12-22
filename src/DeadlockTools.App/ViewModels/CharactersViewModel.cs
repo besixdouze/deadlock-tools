@@ -102,9 +102,17 @@ public sealed partial class CharactersViewModel : ObservableObject
         Apply();
     }
 
-    /// <summary>Called by the view when its width allows a different number of cards per row.</summary>
-    public void SetColumns(int value)
+    [ObservableProperty]
+    private double cardWidth;
+
+    [ObservableProperty]
+    private double cardHeight;
+
+    /// <summary>Called by the view when its width changes: how many cards a row holds, and their size.</summary>
+    public void SetCards(int value, double width, double height)
     {
+        CardWidth = width;
+        CardHeight = height;
         value = Math.Max(1, value);
         if (value != columns)
         {
@@ -145,7 +153,7 @@ public sealed partial class CharactersViewModel : ObservableObject
     private void ClearSearch() => Search = "";
 
     [RelayCommand]
-    private void OpenSettings() => main.ShowSettings();
+    private void OpenSettings() => main.ShowSettings(SettingsSection.Installation);
 
     [RelayCommand]
     private Task Retry() => main.OpenGameAsync();

@@ -331,10 +331,10 @@ public sealed partial class HomeViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void BrowseCharacters() => main.ShowPage(1);
+    private void BrowseCharacters() => main.ShowPage(main.Characters);
 
     [RelayCommand]
-    private void OpenSettings() => main.ShowSettings();
+    private void OpenSettings() => main.ShowSettings(SettingsSection.Installation);
 
     [RelayCommand]
     private static void OpenFolder(ExportedPackage package) => Shell.OpenFolder(package.Folder);
@@ -344,11 +344,20 @@ public sealed partial class HomeViewModel : ObservableObject, IDisposable
 public sealed partial class BlenderPanelViewModel : ObservableObject
 {
     private readonly AppServices services;
+    private string? chosenPath;
 
     public BlenderPanelViewModel(AppServices services)
     {
         this.services = services;
         services.Blender.StateChanged += (_, state) => MainViewModel.Post(() => Apply(state));
+        // Chosen on another page: every panel shows the same Blender.
+        services.SettingsChanged += (_, settings) => MainViewModel.Post(() =>
+        {
+            if (settings.BlenderPath != chosenPath)
+            {
+                FindBlender();
+            }
+        });
         Apply(services.Blender.State);
         FindBlender();
     }
@@ -361,6 +370,10 @@ public sealed partial class BlenderPanelViewModel : ObservableObject
 
     [ObservableProperty]
     private string? problem;
+
+    /// <summary>Set while the open Blender runs an older add-on than the one that comes with this app.</summary>
+    [ObservableProperty]
+    private string? addonNote;
 
     [ObservableProperty]
     private string? blenderPath;
@@ -389,12 +402,17 @@ public sealed partial class BlenderPanelViewModel : ObservableObject
         Connected = state.Connected;
         Summary = state.Connected ? $"Connected: {state.Summary}" : state.Summary;
         Problem = state.Problem;
+        AddonNote = state.Connected && AddonInstaller.ShippedVersion() is { } shipped
+            && (!Version.TryParse(state.AddonVersion, out var running) || running < shipped)
+            ? $"This Blender runs add-on {state.AddonVersion}; this app comes with {shipped}. Install the add-on again, then restart Blender."
+            : null;
         OnPropertyChanged(nameof(Tone));
     }
 
     public void FindBlender()
     {
-        BlenderPath = AddonInstaller.FindBlender(services.Settings.BlenderPath, out var problem);
+        chosenPath = services.Settings.BlenderPath;
+        BlenderPath = AddonInstaller.FindBlender(chosenPath, out var problem);
         BlenderProblem = problem;
         InstallCommand.NotifyCanExecuteChanged();
     }
@@ -434,6 +452,15 @@ public sealed partial class BlenderPanelViewModel : ObservableObject
         }
 
         await services.Blender.RefreshAsync(CancellationToken.None);
+    }
+
+    [RelayCommand]
+    private async Task ChooseBlender()
+    {
+        if (await DialogService.PickExeAsync("Choose blender.exe", BlenderPath) is { } exe)
+        {
+            BlenderProblem = services.UpdateSettings(s => s with { BlenderPath = exe });
+        }
     }
 
     [RelayCommand]

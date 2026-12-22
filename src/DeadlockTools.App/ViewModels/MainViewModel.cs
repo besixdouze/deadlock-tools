@@ -23,8 +23,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Home = new HomeViewModel(services, this);
         Characters = new CharactersViewModel(services, this);
         Exports = new ExportsViewModel(services);
+        ExportOptions = new ExportOptionsViewModel(services);
+        Plugins = new PluginsViewModel(services);
         Settings = new SettingsViewModel(services, this);
         Console = new ConsoleViewModel(services);
+        Help = new HelpViewModel(services, this);
         ExportBar = new ExportBarViewModel(services, this);
 
         NavItems =
@@ -32,7 +35,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             new NavItem("Home", "IconHome", Home),
             new NavItem("Characters", "IconCharacters", Characters),
             new NavItem("Exports", "IconExports", Exports),
+            new NavItem("Export options", "IconOptions", ExportOptions),
+            new NavItem("Plugins", "IconPlugins", Plugins),
             new NavItem("Console", "IconConsole", Console),
+            new NavItem("Help", "IconHelp", Help),
             new NavItem("Settings", "IconSettings", Settings),
         ];
         selectedNav = NavItems[0];
@@ -51,7 +57,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public ExportsViewModel Exports { get; }
 
+    /// <summary>What exports write and how Blender takes them.</summary>
+    public ExportOptionsViewModel ExportOptions { get; }
+
+    /// <summary>The programs exports go to.</summary>
+    public PluginsViewModel Plugins { get; }
+
     public SettingsViewModel Settings { get; }
+
+    public HelpViewModel Help { get; }
 
     /// <summary>The log as it is written.</summary>
     public ConsoleViewModel Console { get; }
@@ -93,6 +107,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             exports.Refresh();
         }
+        else if (value.Page is HelpViewModel help)
+        {
+            help.Refresh();
+        }
     }
 
     /// <summary>Finds and opens the game, then shows the first-run steps or Home.</summary>
@@ -129,7 +147,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public async Task FinishFirstRunAsync()
     {
         FirstRun = null;
-        SelectedNav = NavItems[1];
+        ShowPage(Characters);
         await OpenGameAsync();
     }
 
@@ -143,7 +161,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         CurrentPage = hero;
         // A hero page belongs to Characters: highlight it without leaving the hero.
         highlightOnly = true;
-        SelectedNav = NavItems[1];
+        ShowPage(Characters);
         highlightOnly = false;
 
         _ = hero.LoadAsync();
@@ -156,9 +174,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         CurrentPage = Characters;
     }
 
-    public void ShowPage(int navIndex) => SelectedNav = NavItems[navIndex];
+    public void ShowPage(object page) => SelectedNav = NavItems.First(n => n.Page == page);
 
-    public void ShowSettings() => SelectedNav = NavItems.First(n => n.Page == Settings);
+    /// <summary>Settings, at the section the caller is about.</summary>
+    public void ShowSettings(SettingsSection section)
+    {
+        Settings.Section = section;
+        ShowPage(Settings);
+    }
 
     private void CloseHero()
     {

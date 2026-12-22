@@ -15,12 +15,14 @@
                            IsVisible="{Binding BlenderPath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <views:StatusText Tone="Warning" Text="{Binding BlenderProblem}" />
     </StackPanel>
-    <StackPanel Orientation="Horizontal" Spacing="8">
+    <views:StatusText Tone="Warning" Text="{Binding AddonNote}" />
+    <WrapPanel ItemSpacing="8" LineSpacing="8">
       <Button Content="Install the add-on" Command="{Binding InstallCommand}"
               ToolTip.Tip="Builds the add-on and installs it into this Blender with Blender's own extension tool" />
+      <Button Classes="quiet" Content="Choose blender.exe" Command="{Binding ChooseBlenderCommand}" />
       <Button Classes="quiet" Content="Check again" Command="{Binding CheckCommand}" />
       <ProgressBar IsIndeterminate="True" Width="120" IsVisible="{Binding Installing}" VerticalAlignment="Center" />
-    </StackPanel>
+    </WrapPanel>
     <views:StatusText Tone="{Binding InstallTone}" Text="{Binding InstallMessage}" />
   </StackPanel>
 </UserControl>

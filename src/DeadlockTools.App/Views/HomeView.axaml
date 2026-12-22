@@ -5,8 +5,8 @@
              xmlns:views="using:DeadlockTools.App.Views"
              x:Class="DeadlockTools.App.Views.HomeView"
              x:DataType="vm:HomeViewModel">
-  <ScrollViewer>
-    <StackPanel Margin="{StaticResource PadPage}" Spacing="24" MaxWidth="1040" HorizontalAlignment="Left">
+  <ScrollViewer Classes="page">
+    <StackPanel Margin="{StaticResource PadPage}" Spacing="{StaticResource PageSpacing}">
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Classes="page" Text="Home" VerticalAlignment="Center" />
         <Button Grid.Column="1" Classes="primary" Content="Browse characters" Command="{Binding BrowseCharactersCommand}" />
@@ -28,7 +28,7 @@
         </Grid>
       </Border>
 
-      <UniformGrid Columns="2" ColumnSpacing="16" RowSpacing="16">
+      <views:ColumnsPanel Classes="pair">
         <!-- Game -->
         <Border Classes="panel">
           <StackPanel Spacing="12">
@@ -50,89 +50,94 @@
             <views:BlenderPanelView DataContext="{Binding Blender}" />
           </StackPanel>
         </Border>
-      </UniformGrid>
+      </views:ColumnsPanel>
 
-      <!-- What changed in the last patch -->
-      <Border Classes="panel">
-        <StackPanel Spacing="12">
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Classes="section" Text="WHAT CHANGED IN THE LAST PATCH" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Classes="quiet" Content="Scan again" Command="{Binding ScanCommand}" />
-          </Grid>
-          <StackPanel Orientation="Horizontal" Spacing="12">
-            <ProgressBar IsIndeterminate="True" Width="48" IsVisible="{Binding Scanning}" VerticalAlignment="Center" />
-            <TextBlock Classes="title" Text="{Binding ChangesTitle}" TextWrapping="Wrap" />
+      <!-- A wide page puts the last patch beside the recent heroes and exports. -->
+      <views:ColumnsPanel Classes="wide">
+        <!-- What changed in the last patch -->
+        <Border Classes="panel">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="section" Text="WHAT CHANGED IN THE LAST PATCH" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Classes="quiet" Content="Scan again" Command="{Binding ScanCommand}" />
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <ProgressBar IsIndeterminate="True" Width="48" IsVisible="{Binding Scanning}" VerticalAlignment="Center" />
+              <TextBlock Classes="title" Text="{Binding ChangesTitle}" TextWrapping="Wrap" />
+            </StackPanel>
+            <TextBlock Classes="secondary" Text="{Binding ChangesDetail}" TextWrapping="Wrap"
+                       IsVisible="{Binding ChangesDetail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock Text="{Binding ChangesKinds}" TextWrapping="Wrap" LineHeight="20"
+                       IsVisible="{Binding ChangesKinds, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <ItemsControl ItemsSource="{Binding ChangedHeroes}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:ChangedHeroViewModel">
+                  <Grid ColumnDefinitions="160,*" Margin="0,2">
+                    <Button Classes="link" Content="{Binding Name}" IsEnabled="{Binding CanOpen}" HorizontalAlignment="Left"
+                            AutomationProperties.Name="{Binding Name, StringFormat='Open {0}'}"
+                            Command="{Binding $parent[views:HomeView].((vm:HomeViewModel)DataContext).OpenChangedHeroCommand}" CommandParameter="{Binding}" />
+                    <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding What}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="secondary" Text="{Binding MoreChangedHeroes}"
+                       IsVisible="{Binding MoreChangedHeroes, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <views:StatusText Tone="{Binding ChangesTone}" Text="{Binding ChangesNote}" />
           </StackPanel>
-          <TextBlock Classes="secondary" Text="{Binding ChangesDetail}" TextWrapping="Wrap"
-                     IsVisible="{Binding ChangesDetail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          <TextBlock Text="{Binding ChangesKinds}" TextWrapping="Wrap" LineHeight="20"
-                     IsVisible="{Binding ChangesKinds, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          <ItemsControl ItemsSource="{Binding ChangedHeroes}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="vm:ChangedHeroViewModel">
-                <Grid ColumnDefinitions="160,*" Margin="0,2">
-                  <Button Classes="link" Content="{Binding Name}" IsEnabled="{Binding CanOpen}" HorizontalAlignment="Left"
-                          AutomationProperties.Name="{Binding Name, StringFormat='Open {0}'}"
-                          Command="{Binding $parent[views:HomeView].((vm:HomeViewModel)DataContext).OpenChangedHeroCommand}" CommandParameter="{Binding}" />
-                  <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding What}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <TextBlock Classes="secondary" Text="{Binding MoreChangedHeroes}"
-                     IsVisible="{Binding MoreChangedHeroes, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          <views:StatusText Tone="{Binding ChangesTone}" Text="{Binding ChangesNote}" />
-        </StackPanel>
-      </Border>
+        </Border>
 
-      <!-- Recent heroes -->
-      <Border Classes="panel">
-        <StackPanel Spacing="8">
-          <TextBlock Classes="section" Text="RECENT HEROES" />
-          <TextBlock Classes="secondary" IsVisible="{Binding !HasRecentHeroes}"
-                     Text="Heroes you open appear here." />
-          <ItemsControl ItemsSource="{Binding RecentHeroes}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <WrapPanel ItemSpacing="8" LineSpacing="8" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="vm:HeroCardViewModel">
-                <views:HeroCard Classes="card" AutomationProperties.Name="{Binding Name}"
-                                Command="{Binding $parent[views:HomeView].((vm:HomeViewModel)DataContext).OpenHeroCommand}" CommandParameter="{Binding}">
-                  <views:HeroPortrait Width="{StaticResource SmallCardWidth}" Height="{StaticResource SmallCardHeight}" />
-                </views:HeroCard>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
-      </Border>
+        <StackPanel Spacing="{StaticResource PageSpacing}">
+          <!-- Recent heroes -->
+          <Border Classes="panel">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="section" Text="RECENT HEROES" />
+              <TextBlock Classes="secondary" IsVisible="{Binding !HasRecentHeroes}"
+                         Text="Heroes you open appear here." />
+              <ItemsControl ItemsSource="{Binding RecentHeroes}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel ItemSpacing="8" LineSpacing="8" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:HeroCardViewModel">
+                    <views:HeroCard Classes="card" AutomationProperties.Name="{Binding Name}"
+                                    Command="{Binding $parent[views:HomeView].((vm:HomeViewModel)DataContext).OpenHeroCommand}" CommandParameter="{Binding}">
+                      <views:HeroPortrait Classes="recent" />
+                    </views:HeroCard>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
 
-      <!-- Recent exports -->
-      <Border Classes="panel">
-        <StackPanel Spacing="8">
-          <TextBlock Classes="section" Text="RECENT EXPORTS" />
-          <TextBlock Classes="secondary" IsVisible="{Binding !HasRecentExports}"
-                     Text="Nothing exported yet. Open a hero from Characters, pick clips and export." />
-          <ItemsControl ItemsSource="{Binding RecentExports}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="s:ExportedPackage">
-                <Grid ColumnDefinitions="*,Auto" Margin="0,4">
-                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding HeroName}" FontWeight="SemiBold" />
-                    <TextBlock Classes="secondary" Text="{Binding ClipCount, StringFormat='{}{0} clips'}" />
-                    <TextBlock Classes="secondary" Text="{Binding GameBuild, StringFormat='build {0}'}" />
-                    <TextBlock Classes="secondary" Text="{Binding Written, StringFormat='{}{0:g}'}" />
-                  </StackPanel>
-                  <Button Grid.Column="1" Classes="quiet" Content="Open folder"
-                          Command="{Binding $parent[views:HomeView].((vm:HomeViewModel)DataContext).OpenFolderCommand}" CommandParameter="{Binding}" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+          <!-- Recent exports -->
+          <Border Classes="panel">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="section" Text="RECENT EXPORTS" />
+              <TextBlock Classes="secondary" IsVisible="{Binding !HasRecentExports}"
+                         Text="Nothing exported yet. Open a hero from Characters, pick clips and export." />
+              <ItemsControl ItemsSource="{Binding RecentExports}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="s:ExportedPackage">
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,4">
+                      <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding HeroName}" FontWeight="SemiBold" />
+                        <TextBlock Classes="secondary" Text="{Binding ClipCount, StringFormat='{}{0} clips'}" />
+                        <TextBlock Classes="secondary" Text="{Binding GameBuild, StringFormat='build {0}'}" />
+                        <TextBlock Classes="secondary" Text="{Binding Written, StringFormat='{}{0:g}'}" />
+                      </StackPanel>
+                      <Button Grid.Column="1" Classes="quiet" Content="Open folder"
+                              Command="{Binding $parent[views:HomeView].((vm:HomeViewModel)DataContext).OpenFolderCommand}" CommandParameter="{Binding}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
         </StackPanel>
-      </Border>
+      </views:ColumnsPanel>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

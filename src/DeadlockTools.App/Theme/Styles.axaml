@@ -1,6 +1,7 @@
 <!-- Control styles. Values come from Tokens.axaml only. -->
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:DeadlockTools.App.Views">
 
   <Style Selector="Window">
     <Setter Property="Background" Value="{StaticResource BackgroundBrush}" />
@@ -191,6 +192,12 @@
     <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
   </Style>
 
+  <!-- On a panel the disabled background is the panel's own: the outline still says this is a button. -->
+  <Style Selector="Button:disabled:not(.quiet):not(.link) /template/ ContentPresenter">
+    <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="{StaticResource BorderThickness}" />
+  </Style>
+
   <Style Selector="Button.primary">
     <Setter Property="Background" Value="{StaticResource AccentBrush}" />
     <Setter Property="Foreground" Value="{StaticResource TextOnAccentBrush}" />
@@ -213,18 +220,18 @@
   </Style>
 
   <Style Selector="Button.quiet, ToggleButton.quiet">
-    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Background" Value="{StaticResource ClearBrush}" />
     <Setter Property="BorderBrush" Value="Transparent" />
   </Style>
   <Style Selector="Button.link">
-    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Background" Value="{StaticResource ClearBrush}" />
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
   </Style>
   <Style Selector="Button.link:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Background" Value="{StaticResource ClearBrush}" />
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
   </Style>
 
@@ -245,7 +252,7 @@
   </Style>
   <!-- The sidebar's Update button: a nav row, not a raised button; cream text once a new version waits. -->
   <Style Selector="Button.sidebar">
-    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Background" Value="{StaticResource ClearBrush}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="12,8" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -278,6 +285,7 @@
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
   </Style>
   <Style Selector="ListBoxItem">
+    <Setter Property="Background" Value="{StaticResource ClearBrush}" />
     <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
   </Style>
   <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
@@ -299,8 +307,9 @@
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
-  <!-- Hero viewport. Studio: a frame with the toolbar on top and the timeline below. Minimal: no frame or
-       background, so the hero stands over the page's art; toolbar and timeline float at the bottom. -->
+  <!-- Hero viewport. The timeline and the toolbar float at the bottom in both looks, at the same place, so switching
+       never moves a button. Studio adds a frame and a background behind them. Minimal has neither (the frame keeps its
+       thickness, unseen), so the hero stands over the page's art. -->
   <Style Selector="Border.vpframe">
     <Setter Property="Margin" Value="{StaticResource ViewportFrameMargin}" />
     <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
@@ -310,33 +319,22 @@
     <Setter Property="ClipToBounds" Value="True" />
   </Style>
   <Style Selector="Border.vpframe.minimal">
-    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="Background" Value="Transparent" />
   </Style>
-  <Style Selector="Border.vptoolbar">
-    <Setter Property="DockPanel.Dock" Value="Top" />
-    <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
-    <Setter Property="BorderThickness" Value="0,0,0,1" />
-    <Setter Property="Padding" Value="12,8" />
-  </Style>
-  <Style Selector="Border.vptimeline">
-    <Setter Property="DockPanel.Dock" Value="Bottom" />
-    <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
-    <Setter Property="BorderThickness" Value="0,1,0,0" />
-    <Setter Property="Padding" Value="12,8" />
-  </Style>
-  <Style Selector="Border.vptoolbar.minimal, Border.vptimeline.minimal">
+  <Style Selector="Border.vptoolbar, Border.vptimeline">
     <Setter Property="DockPanel.Dock" Value="Bottom" />
     <Setter Property="Background" Value="{StaticResource PanelVeilBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
     <Setter Property="BorderThickness" Value="{StaticResource BorderThickness}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius}" />
     <Setter Property="Padding" Value="8,6" />
   </Style>
-  <Style Selector="Border.vptoolbar.minimal">
+  <Style Selector="Border.vptoolbar">
     <Setter Property="HorizontalAlignment" Value="Center" />
-    <Setter Property="Margin" Value="0,6,0,0" />
+    <Setter Property="Margin" Value="{StaticResource FloatingToolbarMargin}" />
   </Style>
-  <Style Selector="Border.vptimeline.minimal">
+  <Style Selector="Border.vptimeline">
     <Setter Property="Margin" Value="{StaticResource FloatingBarMargin}" />
   </Style>
   <!-- The hero page's side panels; on a narrow page they give the viewport more room -->
@@ -350,18 +348,131 @@
     <Style Selector="Border.clippanel, Border.detailpanel">
       <Setter Property="Width" Value="{StaticResource NarrowPanelWidth}" />
     </Style>
+    <Style Selector="Border.vptoolbar, Border.vptimeline">
+      <Setter Property="Margin" Value="{StaticResource FloatingNarrowMargin}" />
+    </Style>
+    <!-- Tighter buttons fit two rows; the hint would cover the hero, and Help has it. -->
+    <Style Selector="Border.vptoolbar Button, Border.vptoolbar ToggleButton">
+      <Setter Property="Padding" Value="{StaticResource PadControlTight}" />
+    </Style>
+    <Style Selector="Border.vptoolbar Border.vdivider">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="TextBlock.vphint">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
   </ContainerQuery>
+  <ContainerQuery Name="heropage" Query="min-width:1600">
+    <Style Selector="Border.clippanel, Border.detailpanel">
+      <Setter Property="Width" Value="{StaticResource WidePanelWidth}" />
+    </Style>
+  </ContainerQuery>
+
+  <!-- Pages fill the window. A page's ScrollViewer is the container "page"; its panels sit in ColumnsPanels that get
+       their number of columns from the page's width: "pair" for two short panels, "wide" for long ones. -->
+  <Style Selector="ScrollViewer.page">
+    <Setter Property="Container.Name" Value="page" />
+    <Setter Property="Container.Sizing" Value="Width" />
+    <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+  </Style>
+  <Style Selector="views|ColumnsPanel">
+    <Setter Property="Spacing" Value="{StaticResource PageSpacing}" />
+  </Style>
+  <ContainerQuery Name="page" Query="min-width:720">
+    <Style Selector="views|ColumnsPanel.pair">
+      <Setter Property="Columns" Value="2" />
+    </Style>
+  </ContainerQuery>
+  <Style Selector="views|HeroPortrait.recent">
+    <Setter Property="Width" Value="{StaticResource SmallCardWidth}" />
+    <Setter Property="Height" Value="{StaticResource SmallCardHeight}" />
+  </Style>
+  <ContainerQuery Name="page" Query="min-width:1320">
+    <Style Selector="views|HeroPortrait.recent">
+      <Setter Property="Width" Value="{StaticResource CardWidth}" />
+      <Setter Property="Height" Value="{StaticResource CardImageHeight}" />
+    </Style>
+    <Style Selector="views|ColumnsPanel.wide">
+      <Setter Property="Columns" Value="2" />
+    </Style>
+  </ContainerQuery>
+
+  <!-- A setting: its name and one line about it on the left, the control on the right; under it when the page is narrow -->
+  <Style Selector="views|SettingRow /template/ ContentPresenter#PART_Control">
+    <Setter Property="Grid.Column" Value="1" />
+    <Setter Property="Margin" Value="24,0,0,0" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+  </Style>
+  <ContainerQuery Name="page" Query="max-width:620">
+    <Style Selector="views|SettingRow /template/ ContentPresenter#PART_Control">
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Margin" Value="0,10,0,0" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+  </ContainerQuery>
+  <Style Selector="views|SettingRow > ComboBox">
+    <Setter Property="Width" Value="{StaticResource SettingControlWidth}" />
+  </Style>
+  <Style Selector="views|SettingRow > ToggleSwitch">
+    <Setter Property="OnContent" Value="" />
+    <Setter Property="OffContent" Value="" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Margin" Value="0" />
+  </Style>
+
+  <!-- A row of tabs over a page's sections -->
+  <Style Selector="ListBox.tabs">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <WrapPanel ItemSpacing="4" LineSpacing="4" />
+      </ItemsPanelTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ListBox.tabs > ListBoxItem">
+    <Setter Property="Padding" Value="14,7" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius}" />
+    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+  </Style>
+  <Style Selector="ListBox.tabs > ListBoxItem:selected /template/ ContentPresenter">
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="{StaticResource BorderThickness}" />
+  </Style>
+  <Style Selector="Border.key">
+    <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="{StaticResource BorderThickness}" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
+    <Setter Property="Padding" Value="8,3" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
   <!-- The timeline's frame slider: its column is set here, not on the element, so the query below can move it -->
   <Style Selector="Slider.scrub">
     <Setter Property="Grid.Column" Value="3" />
   </Style>
-  <!-- A narrow timeline (small window, high display scaling): the frame slider gets a row of its own -->
+  <Style Selector="StackPanel.readout">
+    <Setter Property="Grid.Column" Value="4" />
+  </Style>
+  <!-- A narrow timeline (small window, high display scaling): the frame slider and the frame number get a row of their
+       own, so the buttons, the speed and the loop always fit -->
   <ContainerQuery Name="timeline" Query="max-width:480">
     <Style Selector="Slider.scrub">
       <Setter Property="Grid.Row" Value="1" />
       <Setter Property="Grid.Column" Value="0" />
-      <Setter Property="Grid.ColumnSpan" Value="7" />
+      <Setter Property="Grid.ColumnSpan" Value="4" />
       <Setter Property="Margin" Value="4,2,4,0" />
+    </Style>
+    <Style Selector="StackPanel.readout">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.Column" Value="4" />
+      <Setter Property="Grid.ColumnSpan" Value="3" />
+      <Setter Property="Margin" Value="0,4,4,0" />
     </Style>
   </ContainerQuery>
   <Style Selector="Panel.vpcanvas">
@@ -418,12 +529,12 @@
   <!-- Hero portrait cards (Views/HeroPortrait): no button chrome; the frame lights up on hover -->
   <Style Selector="Button.card">
     <Setter Property="Padding" Value="0" />
-    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Background" Value="{StaticResource ClearBrush}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
   </Style>
   <Style Selector="Button.card:pointerover /template/ ContentPresenter, Button.card:pressed /template/ ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Background" Value="{StaticResource ClearBrush}" />
   </Style>
   <Style Selector="Border.portrait">
     <Setter Property="Background" Value="{StaticResource RaisedBrush}" />

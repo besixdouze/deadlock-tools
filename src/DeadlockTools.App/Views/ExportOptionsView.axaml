@@ -1,0 +1,68 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DeadlockTools.App.ViewModels"
+             xmlns:views="using:DeadlockTools.App.Views"
+             x:Class="DeadlockTools.App.Views.ExportOptionsView"
+             x:DataType="vm:ExportOptionsViewModel">
+  <ScrollViewer Classes="page">
+    <StackPanel Margin="{StaticResource PadPage}" Spacing="{StaticResource PageSpacing}">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="page" Text="Export options" />
+          <TextBlock Classes="muted" Text="Used by every export from now on. Changes are saved as you make them." TextWrapping="Wrap" />
+        </StackPanel>
+        <Button Grid.Column="1" Classes="quiet" Content="Reset" Command="{Binding ResetOptionsCommand}" VerticalAlignment="Center"
+                ToolTip.Tip="Puts every option on this page back to its default. The export folder stays." />
+      </Grid>
+      <views:StatusText Tone="Error" Text="{Binding Message}" />
+      <views:StatusText Tone="Warning" Text="{Binding AddonNote}" />
+
+      <views:ColumnsPanel Classes="wide">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="FILES" />
+          <views:SettingRow Title="Export folder" Path="{Binding ExportFolder}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Content="Choose" Command="{Binding ChooseExportFolderCommand}" AutomationProperties.Name="Choose the export folder" />
+              <Button Classes="quiet" Content="Open" Command="{Binding OpenExportFolderCommand}" AutomationProperties.Name="Open the export folder" />
+            </StackPanel>
+          </views:SettingRow>
+          <views:SettingRow Title="Clips ticked when a hero opens" Description="The preset a hero page starts with. You can still tick and untick there.">
+            <ComboBox ItemsSource="{x:Static vm:ExportOptionsViewModel.ClipChoices}" SelectedItem="{Binding Clips}"
+                      AutomationProperties.Name="Clips ticked when a hero opens" />
+          </views:SettingRow>
+          <views:SettingRow Title="Include hidden meshes" Description="Also exports meshes the game hides by default, such as alternate heads. They arrive hidden in Blender.">
+            <ToggleSwitch IsChecked="{Binding IncludeHidden}" AutomationProperties.Name="Include hidden meshes" />
+          </views:SettingRow>
+          <views:SettingRow Title="Keep every animation frame" Description="Writes all frames instead of leaving out the ones that follow from their neighbours. The motion looks the same; the files get bigger.">
+            <ToggleSwitch IsChecked="{Binding KeepEveryFrame}" AutomationProperties.Name="Keep every animation frame" />
+          </views:SettingRow>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="IN BLENDER" />
+          <views:SettingRow Title="Hero opens in" Description="What you see right after the import. Every exported clip is there either way.">
+            <ComboBox ItemsSource="{x:Static vm:ExportOptionsViewModel.StartPoseChoices}" SelectedItem="{Binding OpensIn}"
+                      AutomationProperties.Name="Hero opens in" />
+          </views:SettingRow>
+          <views:SettingRow Title="Weapon in the A pose" Description="The game keeps many weapons at the feet in this pose. Off hides the weapon until a clip plays.">
+            <ToggleSwitch IsChecked="{Binding WeaponInRestPose}" AutomationProperties.Name="Weapon in the A pose" />
+          </views:SettingRow>
+          <views:SettingRow Title="Bone direction" Description="Balanced and Connected turn the bones towards each other, which is easier to pose. The motion stays the same.">
+            <ComboBox ItemsSource="{x:Static vm:ExportOptionsViewModel.BoneChoices}" SelectedItem="{Binding Bones}"
+                      AutomationProperties.Name="Bone direction" />
+          </views:SettingRow>
+          <views:SettingRow Title="Place at the 3D cursor" Description="Off places the hero at the centre of the scene.">
+            <ToggleSwitch IsChecked="{Binding PlaceAtCursor}" AutomationProperties.Name="Place at the 3D cursor" />
+          </views:SettingRow>
+          <views:SettingRow Title="Fit the timeline to the clip" Description="Playing a clip sets the scene's first and last frame to it. Off leaves the timeline as you set it.">
+            <ToggleSwitch IsChecked="{Binding FitTimeline}" AutomationProperties.Name="Fit the timeline to the clip" />
+          </views:SettingRow>
+          <views:SettingRow Title="Different frame rate" Description="What to do when the scene already has animation at another frame rate than the clips.">
+            <ComboBox ItemsSource="{x:Static vm:ExportOptionsViewModel.FrameRateChoices}" SelectedItem="{Binding FrameRate}"
+                      AutomationProperties.Name="Different frame rate" />
+          </views:SettingRow>
+        </StackPanel>
+      </views:ColumnsPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

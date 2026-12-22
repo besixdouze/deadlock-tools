@@ -94,8 +94,8 @@
         </DockPanel>
       </Border>
 
-      <!-- Centre: the hand-lettered name over the art, then the viewport in front of the name's foot. Minimal (default):
-           the hero alone over the art, controls in floating bars at the bottom. Studio: a frame, background and grid. -->
+      <!-- Centre: the hand-lettered name over the art, then the viewport in front of the name's foot. The controls float at
+           the bottom. Minimal (default): the hero alone over the art. Studio: a frame, background and grid. -->
       <Grid Grid.Column="1" RowDefinitions="Auto,*">
         <Panel Height="{StaticResource HeroNameBandHeight}" Margin="24,8,24,0">
           <Path Data="{Binding NameGeometry}" Fill="{StaticResource TextBrush}" Stretch="Uniform" IsVisible="{Binding !ShowTextName}"
@@ -105,8 +105,8 @@
         </Panel>
         <Border Grid.Row="1" Classes="vpframe" Classes.minimal="{Binding !StudioViewport}">
       <DockPanel>
-        <!-- Toolbar -->
-        <Border Classes="vptoolbar" Classes.minimal="{Binding !StudioViewport}">
+        <!-- Toolbar: docked first, so it is the lowest bar. Every button keeps its place whatever is on or off. -->
+        <Border Classes="vptoolbar">
           <!-- Wraps when the centre column is narrow (small windows, high display scaling) -->
           <WrapPanel ItemSpacing="6" LineSpacing="6" IsEnabled="{Binding !Loading}">
             <Button Command="{Binding ResetViewCommand}" ToolTip.Tip="Frame the whole hero from the front (Home)">
@@ -116,7 +116,8 @@
               </StackPanel>
             </Button>
             <Border Classes="vdivider" Margin="6,4" />
-            <ToggleButton Content="Grid" IsChecked="{Binding ShowGrid}" IsVisible="{Binding StudioViewport}" />
+            <ToggleButton Content="Grid" IsChecked="{Binding ShowGrid}" IsEnabled="{Binding StudioViewport}"
+                          ToolTip.Tip="A floor grid. Studio only" ToolTip.ShowOnDisabled="True" />
             <ToggleButton Content="Wireframe" IsChecked="{Binding Wireframe}" />
             <ToggleButton Content="Skeleton" IsChecked="{Binding ShowSkeleton}" ToolTip.Tip="Draws the bones over the model" />
             <ToggleButton Content="Textures" IsChecked="{Binding ShowTextures}" ToolTip.Tip="Off shows the shading without colour textures" />
@@ -129,7 +130,7 @@
 
         <!-- Timeline -->
         <!-- A named container: when the bar is narrow, the slider takes its own row (Styles.axaml) -->
-        <Border Classes="vptimeline" Classes.minimal="{Binding !StudioViewport}" Container.Name="timeline" Container.Sizing="Width">
+        <Border Classes="vptimeline" Container.Name="timeline" Container.Sizing="Width">
           <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto" RowDefinitions="Auto,Auto" IsEnabled="{Binding HasClip}">
             <ToggleButton IsChecked="{Binding Playing}" ToolTip.Tip="Play or pause (Space)" AutomationProperties.Name="Play">
               <Panel>
@@ -148,7 +149,7 @@
             <Slider Classes="scrub" Minimum="0" Maximum="{Binding LastFrame}" Value="{Binding Frame}" Margin="12,0"
                     IsSnapToTickEnabled="True" TickFrequency="1" SmallChange="1" LargeChange="10" VerticalAlignment="Center"
                     AutomationProperties.Name="Frame" />
-            <StackPanel Grid.Column="4" VerticalAlignment="Center" MinWidth="72">
+            <StackPanel Classes="readout" VerticalAlignment="Center" MinWidth="72">
               <TextBlock Classes="mono" Text="{Binding FrameText}" HorizontalAlignment="Right" />
               <TextBlock Classes="secondary" Text="{Binding RateText}" HorizontalAlignment="Right" />
             </StackPanel>
@@ -185,7 +186,7 @@
                   HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12" Padding="10,6" IsHitTestVisible="False">
             <TextBlock Text="{Binding ViewportStatus}" TextWrapping="Wrap" MaxWidth="480" />
           </Border>
-          <TextBlock Classes="secondary" Text="Drag to orbit · right-drag to pan · wheel to zoom" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+          <TextBlock Classes="secondary vphint" Text="Drag to orbit · right-drag to pan · wheel to zoom" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                      TextWrapping="Wrap" TextAlignment="Right" Margin="12,8" IsHitTestVisible="False" IsVisible="{Binding !Loading}" />
         </Panel>
       </DockPanel>

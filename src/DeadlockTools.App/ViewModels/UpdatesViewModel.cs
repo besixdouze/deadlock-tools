@@ -213,7 +213,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
     {
         if (!IsInstalled)
         {
-            main.ShowSettings();
+            main.ShowSettings(SettingsSection.Application);
         }
         else if (ReadyToRestart)
         {
@@ -221,7 +221,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
         }
         else if (Busy)
         {
-            main.ShowSettings();
+            main.ShowSettings(SettingsSection.Application);
         }
         else if (Offer is not null)
         {
@@ -237,7 +237,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
     private void OpenReleases() => Shell.OpenUrl($"{updates.Source.Location}/releases");
 
     [RelayCommand]
-    private void OpenSettings() => main.ShowSettings();
+    private void OpenSettings() => main.ShowSettings(SettingsSection.Application);
 
     private static string FormatSize(long bytes) => bytes >= 1_000_000 ? $"{bytes / 1_000_000.0:0} MB" : $"{bytes / 1000.0:0} KB";
 }

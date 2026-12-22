@@ -71,7 +71,8 @@
                   <views:HeroCard Classes="card" Command="{Binding $parent[views:CharactersView].((vm:CharactersViewModel)DataContext).OpenCommand}"
                                   CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}"
                                   ToolTip.Tip="{Binding Hero.Id}">
-                    <views:HeroPortrait Width="{StaticResource CardWidth}" Height="{StaticResource CardImageHeight}" />
+                    <views:HeroPortrait Width="{Binding $parent[views:CharactersView].((vm:CharactersViewModel)DataContext).CardWidth}"
+                                        Height="{Binding $parent[views:CharactersView].((vm:CharactersViewModel)DataContext).CardHeight}" />
                   </views:HeroCard>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>

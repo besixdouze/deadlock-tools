@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DeadlockTools.App.ViewModels"
+             xmlns:views="using:DeadlockTools.App.Views"
+             x:Class="DeadlockTools.App.Views.PluginsView"
+             x:DataType="vm:PluginsViewModel">
+  <ScrollViewer Classes="page">
+    <StackPanel Margin="{StaticResource PadPage}" Spacing="{StaticResource PageSpacing}">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="page" Text="Plugins" />
+        <TextBlock Classes="muted" Text="Plugins let the app send heroes straight into another program." TextWrapping="Wrap" />
+      </StackPanel>
+
+      <views:ColumnsPanel Classes="pair">
+        <Border Classes="panel">
+          <StackPanel Spacing="16">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Path Classes="icon" Data="{StaticResource IconRig}" />
+              <TextBlock Grid.Column="1" Classes="title" Text="Blender" Margin="12,0" />
+              <Panel Grid.Column="2">
+                <Border Classes="badge good" IsVisible="{Binding Blender.Connected}"><TextBlock Text="Connected" /></Border>
+                <Border Classes="badge" IsVisible="{Binding !Blender.Connected}"><TextBlock Text="Not connected" /></Border>
+              </Panel>
+            </Grid>
+            <views:BlenderPanelView DataContext="{Binding Blender}" />
+          </StackPanel>
+        </Border>
+
+        <!-- Planned, and labelled so: the button is there for the plugin to come and stays off until it exists. -->
+        <Border Classes="panel">
+          <StackPanel Spacing="16">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Path Classes="icon" Data="{StaticResource IconEngine}" />
+              <TextBlock Grid.Column="1" Classes="title" Text="Unreal Engine" Margin="12,0" />
+              <Border Grid.Column="2" Classes="badge"><TextBlock Text="Not available yet" /></Border>
+            </Grid>
+            <StackPanel Spacing="12">
+              <TextBlock TextWrapping="Wrap" Text="A plugin that sends heroes into an Unreal Engine project is planned. It is not built yet." />
+              <TextBlock Classes="secondary" TextWrapping="Wrap"
+                         Text="Until then, every export is a glTF 2.0 file, a format Unreal Engine can open by itself. That has not been tested with these heroes yet." />
+              <Button Content="Install the plugin" IsEnabled="False" ToolTip.Tip="Not available yet" ToolTip.ShowOnDisabled="True" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </views:ColumnsPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

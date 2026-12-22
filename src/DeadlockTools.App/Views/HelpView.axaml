@@ -1,0 +1,118 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DeadlockTools.App.ViewModels"
+             xmlns:views="using:DeadlockTools.App.Views"
+             x:Class="DeadlockTools.App.Views.HelpView"
+             x:DataType="vm:HelpViewModel">
+  <ScrollViewer Classes="page">
+    <StackPanel Margin="{StaticResource PadPage}" Spacing="{StaticResource PageSpacing}">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="page" Text="Help" />
+        <TextBlock Classes="muted" Text="{Binding Intro}" TextWrapping="Wrap" />
+      </StackPanel>
+
+      <views:ColumnsPanel Classes="wide">
+        <StackPanel Spacing="{StaticResource PageSpacing}">
+          <Border Classes="panel">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="section" Text="FIRST STEPS" />
+              <ItemsControl ItemsSource="{Binding Steps}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap" LineHeight="19" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button Content="Open Plugins" Command="{Binding OpenPluginsCommand}" />
+            </StackPanel>
+          </Border>
+
+          <Border Classes="panel">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="section" Text="WHEN SOMETHING IS WRONG" />
+              <ItemsControl ItemsSource="{Binding Answers}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:HelpAnswer">
+                    <StackPanel Spacing="3">
+                      <TextBlock Text="{Binding Problem}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                      <TextBlock Classes="secondary" Text="{Binding Answer}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="{StaticResource PageSpacing}">
+          <Border Classes="panel">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="section" Text="KEYS AND MOUSE" />
+              <ItemsControl ItemsSource="{Binding KeyGroups}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Spacing="14" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:HelpKeyGroup">
+                    <StackPanel Spacing="6">
+                      <TextBlock Text="{Binding Where}" FontWeight="SemiBold" />
+                      <ItemsControl ItemsSource="{Binding Keys}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate DataType="vm:HelpKey">
+                            <Grid ColumnDefinitions="220,*" Margin="0,0,0,4">
+                              <Border Classes="key"><TextBlock Text="{Binding Keys}" TextWrapping="Wrap" /></Border>
+                              <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding What}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </views:ColumnsPanel>
+
+      <views:ColumnsPanel Classes="wide">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="WHERE THINGS ARE" />
+          <ItemsControl ItemsSource="{Binding Places}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:HelpPlace">
+                <views:SettingRow Title="{Binding What}" Path="{Binding Path}">
+                  <Button Content="Open" Command="{Binding $parent[views:HelpView].((vm:HelpViewModel)DataContext).OpenPlaceCommand}" CommandParameter="{Binding}"
+                          AutomationProperties.Name="{Binding What, StringFormat='Open {0}'}" />
+                </views:SettingRow>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="REPORT A PROBLEM" />
+          <views:SettingRow Title="Copy a report" Description="Versions, options and the latest warnings, ready to paste. Your Windows user folder is left out.">
+            <Button Content="Copy" Command="{Binding CopyReportCommand}" AutomationProperties.Name="Copy a report" />
+          </views:SettingRow>
+          <views:StatusText Tone="Good" Text="{Binding Copied}" />
+          <views:SettingRow Title="Known problems" Description="Look for your problem on GitHub, or write a new one.">
+            <Button Content="Open GitHub" Command="{Binding ReportProblemCommand}" />
+          </views:SettingRow>
+          <views:SettingRow Title="Console" Description="Every line the app wrote since it started.">
+            <Button Content="Open" Command="{Binding OpenConsoleCommand}" AutomationProperties.Name="Open the Console" />
+          </views:SettingRow>
+        </StackPanel>
+      </views:ColumnsPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

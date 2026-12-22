@@ -90,7 +90,7 @@ public sealed partial class ExportBarViewModel : ObservableObject, IDisposable
     private void ShowAll()
     {
         Expanded = false;
-        main.ShowPage(2);
+        main.ShowPage(main.Exports);
     }
 
     public void Dispose()

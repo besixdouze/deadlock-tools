@@ -92,7 +92,7 @@ public sealed class FileLoggerProvider : ILoggerProvider
     {
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
-        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Information;
+        public bool IsEnabled(LogLevel logLevel) => logLevel != LogLevel.None;
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
@@ -116,6 +116,7 @@ public sealed class FileLoggerProvider : ILoggerProvider
 
         private static string Level(LogLevel level) => level switch
         {
+            LogLevel.Trace or LogLevel.Debug => "DEBUG",
             LogLevel.Information => "INFO ",
             LogLevel.Warning => "WARN ",
             LogLevel.Error => "ERROR",

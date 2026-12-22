@@ -12,6 +12,9 @@
     <DataTemplate DataType="vm:CharactersViewModel"><views:CharactersView /></DataTemplate>
     <DataTemplate DataType="vm:HeroViewModel"><views:HeroView /></DataTemplate>
     <DataTemplate DataType="vm:ExportsViewModel"><views:ExportsView /></DataTemplate>
+    <DataTemplate DataType="vm:ExportOptionsViewModel"><views:ExportOptionsView /></DataTemplate>
+    <DataTemplate DataType="vm:PluginsViewModel"><views:PluginsView /></DataTemplate>
+    <DataTemplate DataType="vm:HelpViewModel"><views:HelpView /></DataTemplate>
     <DataTemplate DataType="vm:SettingsViewModel"><views:SettingsView /></DataTemplate>
     <DataTemplate DataType="vm:ConsoleViewModel"><views:ConsoleView /></DataTemplate>
     <DataTemplate DataType="vm:FirstRunViewModel"><views:FirstRunView /></DataTemplate>

@@ -4,7 +4,30 @@
   thin shape; the pointer only brightens the thumb. Clicking the track pages, dragging the thumb scrolls.
 -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:views="using:DeadlockTools.App.Views">
+  <!-- A setting's card. Where the control sits (right, or below on a narrow page) is in Styles.axaml. -->
+  <ControlTheme x:Key="{x:Type views:SettingRow}" TargetType="views:SettingRow">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="{StaticResource BorderThickness}" CornerRadius="{StaticResource Radius}"
+                Padding="{StaticResource SettingRowPadding}">
+          <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+            <StackPanel Spacing="3" VerticalAlignment="Center">
+              <TextBlock Text="{TemplateBinding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock Classes="secondary" Text="{TemplateBinding Description}" TextWrapping="Wrap"
+                         IsVisible="{TemplateBinding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <SelectableTextBlock Classes="mono muted" Text="{TemplateBinding Path}" TextWrapping="Wrap"
+                                   IsVisible="{TemplateBinding Path, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+            <ContentPresenter x:Name="PART_Control" Content="{TemplateBinding Content}" VerticalAlignment="Center" />
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
   <ControlTheme x:Key="ScrollThumbTheme" TargetType="Thumb">
     <Setter Property="Background" Value="{DynamicResource DimBrush}" />
     <Setter Property="Template">

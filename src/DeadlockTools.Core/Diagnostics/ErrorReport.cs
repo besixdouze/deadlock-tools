@@ -32,6 +32,15 @@ public static class ErrorReport
 
         text.AppendLine();
         text.AppendLine(error.ToString());
-        return text.ToString();
+        return HideUserFolder(text.ToString());
     }
+
+    /// <summary>
+    /// The text with the user's own folder written as %USERPROFILE%: reports are pasted in public, and that path holds
+    /// the Windows account name.
+    /// </summary>
+    public static string HideUserFolder(string text) =>
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) is { Length: > 0 } folder
+            ? text.Replace(folder, "%USERPROFILE%", StringComparison.OrdinalIgnoreCase)
+            : text;
 }

@@ -26,7 +26,7 @@ public sealed class App : Application
             var mode = args.SkipWhile(static a => a != "--viewport").Skip(1).FirstOrDefault();
             services = new AppServices(string.Equals(mode, "native", StringComparison.OrdinalIgnoreCase)
                 ? DeadlockTools.Viewport.ViewportPresentation.NativeChild
-                : DeadlockTools.Viewport.ViewportPresentation.Offscreen);
+                : null);
             LoadGameFontsEarly(services);
             var main = new MainViewModel(services);
             var window = new MainWindow { DataContext = main, Icon = LogoMark.CreateWindowIcon() };

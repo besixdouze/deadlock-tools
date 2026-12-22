@@ -4,94 +4,110 @@
              xmlns:views="using:DeadlockTools.App.Views"
              x:Class="DeadlockTools.App.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
-  <ScrollViewer>
-    <StackPanel Margin="{StaticResource PadPage}" Spacing="24" MaxWidth="820" HorizontalAlignment="Left">
+  <ScrollViewer Classes="page">
+    <StackPanel Margin="{StaticResource PadPage}" Spacing="{StaticResource PageSpacing}">
       <TextBlock Classes="page" Text="Settings" />
+      <ListBox Classes="tabs" ItemsSource="{x:Static vm:SettingsViewModel.Sections}" SelectedItem="{Binding SelectedSection}"
+               AutomationProperties.Name="Settings sections" />
       <views:StatusText Tone="Neutral" Text="{Binding Message}" />
 
-      <Border Classes="panel">
-        <StackPanel Spacing="12">
-          <TextBlock Classes="section" Text="GAME" />
-          <SelectableTextBlock Classes="mono" Text="{Binding GameFolder}" TextWrapping="Wrap" />
-          <TextBlock Classes="secondary" Text="{Binding GameStatus}" TextWrapping="Wrap" />
-          <TextBlock Classes="secondary" TextWrapping="Wrap"
-                     Text="The app only reads the game's files. It never writes inside the Deadlock folder and never touches the running game." />
+      <!-- Application -->
+      <StackPanel Spacing="8" IsVisible="{Binding ShowApplication}">
+        <TextBlock Classes="section" Text="UPDATES" />
+        <Border Classes="panel" DataContext="{Binding Updates}" x:DataType="vm:UpdatesViewModel">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="title" Text="{Binding CurrentVersion}" />
+            <Grid ColumnDefinitions="Auto,*">
+              <ProgressBar IsIndeterminate="True" Width="48" IsVisible="{Binding Checking}" VerticalAlignment="Center" Margin="0,0,12,0" />
+              <views:StatusText Grid.Column="1" Tone="{Binding Tone}" Text="{Binding Status}" />
+            </Grid>
+            <StackPanel Spacing="8" IsVisible="{Binding HasOffer}">
+              <TextBlock Classes="title" Text="{Binding OfferTitle}" />
+              <Border Classes="inset" MaxHeight="240">
+                <ScrollViewer>
+                  <SelectableTextBlock Text="{Binding OfferNotes}" TextWrapping="Wrap" Classes="secondary" />
+                </ScrollViewer>
+              </Border>
+              <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" IsVisible="{Binding Downloading}" Height="6"
+                           AutomationProperties.Name="Download progress" />
+            </StackPanel>
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Classes="primary" Content="Restart to update" Command="{Binding RestartCommand}" IsVisible="{Binding ReadyToRestart}" />
+              <Button Classes="primary" Content="Download the update" Command="{Binding DownloadCommand}" IsVisible="{Binding ShowDownload}" />
+              <Button Classes="quiet" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding Downloading}" />
+              <Button Content="Check for updates" Command="{Binding CheckCommand}" IsVisible="{Binding IsInstalled}" />
+              <Button Classes="quiet" Content="All releases" Command="{Binding OpenReleasesCommand}" IsVisible="{Binding CanOpenReleases}" />
+            </WrapPanel>
+            <TextBlock Classes="muted" Text="{Binding SourceText}" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+        <views:SettingRow Title="Check at start" Description="Looks for a new version each time the app starts." IsVisible="{Binding Updates.IsInstalled}">
+          <ToggleSwitch IsChecked="{Binding Updates.CheckAtStart}" AutomationProperties.Name="Check at start" />
+        </views:SettingRow>
+
+        <TextBlock Classes="section" Text="PORTRAITS" Margin="0,8,0,0" />
+        <views:SettingRow Title="Portrait cache" Description="{Binding CacheText}">
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Content="Choose folder" Command="{Binding ChooseGameFolderCommand}" IsEnabled="{Binding !Busy}" />
-            <Button Classes="quiet" Content="Find through Steam" Command="{Binding DetectGameCommand}" IsEnabled="{Binding !Busy}" />
+            <ComboBox ItemsSource="{x:Static vm:SettingsViewModel.CacheChoices}" SelectedItem="{Binding CacheLimit}"
+                      ToolTip.Tip="The most disk space the cache takes" AutomationProperties.Name="Cache size limit" />
+            <Button Content="Clear" Command="{Binding ClearCacheCommand}" AutomationProperties.Name="Clear the portrait cache" />
           </StackPanel>
-        </StackPanel>
-      </Border>
+        </views:SettingRow>
+      </StackPanel>
 
-      <Border Classes="panel">
-        <StackPanel Spacing="12">
-          <TextBlock Classes="section" Text="EXPORTS" />
-          <SelectableTextBlock Classes="mono" Text="{Binding ExportFolder}" TextWrapping="Wrap" />
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Content="Choose folder" Command="{Binding ChooseExportFolderCommand}" />
-            <Button Classes="quiet" Content="Open" Command="{Binding OpenExportFolderCommand}" />
-          </StackPanel>
-          <StackPanel Spacing="4">
-            <TextBlock Text="When the clips' frame rate differs from the Blender scene" />
-            <ComboBox ItemsSource="{x:Static vm:SettingsViewModel.FrameRateChoices}" SelectedItem="{Binding FrameRate}" MinWidth="320"
-                      AutomationProperties.Name="Frame rate rule" />
-          </StackPanel>
-        </StackPanel>
-      </Border>
-
-      <Border Classes="panel">
-        <StackPanel Spacing="12">
-          <TextBlock Classes="section" Text="BLENDER" />
-          <views:BlenderPanelView DataContext="{Binding Blender}" />
-          <Button Classes="quiet" Content="Choose blender.exe" Command="{Binding ChooseBlenderCommand}" />
-        </StackPanel>
-      </Border>
-
-      <Border Classes="panel">
-        <StackPanel Spacing="12">
-          <TextBlock Classes="section" Text="PORTRAIT CACHE" />
-          <TextBlock Classes="secondary" Text="{Binding CacheText}" TextWrapping="Wrap" />
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Text="Size limit" VerticalAlignment="Center" />
-            <ComboBox ItemsSource="{x:Static vm:SettingsViewModel.CacheChoices}" SelectedItem="{Binding CacheLimit}" AutomationProperties.Name="Cache size limit" />
-            <Button Content="Clear the cache" Command="{Binding ClearCacheCommand}" />
-          </StackPanel>
-        </StackPanel>
-      </Border>
-
-      <Border Classes="panel" DataContext="{Binding Updates}" x:DataType="vm:UpdatesViewModel">
-        <StackPanel Spacing="12">
-          <TextBlock Classes="section" Text="UPDATES" />
-          <TextBlock Classes="title" Text="{Binding CurrentVersion}" />
-          <StackPanel Orientation="Horizontal" Spacing="12">
-            <ProgressBar IsIndeterminate="True" Width="48" IsVisible="{Binding Checking}" VerticalAlignment="Center" />
-            <views:StatusText Tone="{Binding Tone}" Text="{Binding Status}" />
-          </StackPanel>
-          <StackPanel Spacing="8" IsVisible="{Binding HasOffer}">
-            <TextBlock Classes="title" Text="{Binding OfferTitle}" />
-            <Border Classes="inset" MaxHeight="240">
-              <ScrollViewer>
-                <SelectableTextBlock Text="{Binding OfferNotes}" TextWrapping="Wrap" Classes="secondary" />
-              </ScrollViewer>
-            </Border>
-            <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" IsVisible="{Binding Downloading}" Height="6"
-                         AutomationProperties.Name="Download progress" />
-          </StackPanel>
+      <!-- Installation -->
+      <StackPanel Spacing="8" IsVisible="{Binding ShowInstallation}">
+        <views:SettingRow Title="Deadlock folder" Description="{Binding GameStatus}" Path="{Binding GameFolder}">
           <WrapPanel ItemSpacing="8" LineSpacing="8">
-            <Button Classes="primary" Content="Restart to update" Command="{Binding RestartCommand}" IsVisible="{Binding ReadyToRestart}" />
-            <Button Classes="primary" Content="Download the update" Command="{Binding DownloadCommand}" IsVisible="{Binding ShowDownload}" />
-            <Button Classes="quiet" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding Downloading}" />
-            <Button Content="Check for updates" Command="{Binding CheckCommand}" IsVisible="{Binding IsInstalled}" />
-            <Button Classes="quiet" Content="All releases" Command="{Binding OpenReleasesCommand}" IsVisible="{Binding CanOpenReleases}" />
+            <Button Content="Choose" Command="{Binding ChooseGameFolderCommand}" IsEnabled="{Binding !Busy}" AutomationProperties.Name="Choose the Deadlock folder" />
+            <Button Classes="quiet" Content="Find through Steam" Command="{Binding DetectGameCommand}" IsEnabled="{Binding !Busy}" />
           </WrapPanel>
-          <CheckBox Content="Check for a new version when the app starts" IsChecked="{Binding CheckAtStart}" IsVisible="{Binding IsInstalled}" />
-          <TextBlock Classes="muted" Text="{Binding SourceText}" TextWrapping="Wrap" />
-        </StackPanel>
-      </Border>
+        </views:SettingRow>
+        <TextBlock Classes="muted" TextWrapping="Wrap" Margin="16,0,16,8"
+                   Text="The app only reads the game's files. It never writes inside the Deadlock folder and never touches the running game." />
+        <views:SettingRow Title="Export folder" Description="Each export makes a folder of its own in here." Path="{Binding Export.ExportFolder}">
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <Button Content="Choose" Command="{Binding Export.ChooseExportFolderCommand}" AutomationProperties.Name="Choose the export folder" />
+            <Button Classes="quiet" Content="Open" Command="{Binding Export.OpenExportFolderCommand}" AutomationProperties.Name="Open the export folder" />
+          </WrapPanel>
+        </views:SettingRow>
+        <views:SettingRow Title="Blender" Description="The Blender the add-on is installed into. Install it from Plugins." Path="{Binding Blender.BlenderPath}">
+          <Button Content="Choose" Command="{Binding Blender.ChooseBlenderCommand}" AutomationProperties.Name="Choose blender.exe" />
+        </views:SettingRow>
+        <views:StatusText Tone="Warning" Text="{Binding Blender.BlenderProblem}" />
+      </StackPanel>
 
-      <Border Classes="panel">
+      <!-- Debug -->
+      <StackPanel Spacing="8" IsVisible="{Binding ShowDebug}">
+        <TextBlock Classes="section" Text="LOGS" />
+        <views:SettingRow Title="Console" Description="Every line the app wrote since it started.">
+          <Button Content="Open" Command="{Binding OpenConsoleCommand}" AutomationProperties.Name="Open the Console" />
+        </views:SettingRow>
+        <views:SettingRow Title="Log files" Path="{Binding LogsFolder}">
+          <Button Content="Open" Command="{Binding OpenLogsCommand}" AutomationProperties.Name="Open the logs" />
+        </views:SettingRow>
+        <views:SettingRow Title="Detailed log" Description="Also writes what the file reader and the renderer say. Turn it on, repeat the problem, then look in the Console or the newest log file.">
+          <ToggleSwitch IsChecked="{Binding DetailedLog}" AutomationProperties.Name="Detailed log" />
+        </views:SettingRow>
+        <views:SettingRow Title="Copy a report" Description="Versions, options and the latest warnings, ready to paste. Your Windows user folder is left out.">
+          <Button Content="Copy" Command="{Binding CopyReportCommand}" AutomationProperties.Name="Copy a report" />
+        </views:SettingRow>
+
+        <TextBlock Classes="section" Text="CHECKS" Margin="0,8,0,0" />
+        <views:SettingRow Title="Preview in its own window" Description="Lets the graphics driver draw straight into a window inside the app. Try it when the preview stays black. Used from the next hero you open.">
+          <ToggleSwitch IsChecked="{Binding NativeViewport}" AutomationProperties.Name="Preview in its own window" />
+        </views:SettingRow>
+        <views:SettingRow Title="Log memory" Description="Writes how much memory the app uses each time you leave a hero.">
+          <ToggleSwitch IsChecked="{Binding LogMemory}" AutomationProperties.Name="Log memory" />
+        </views:SettingRow>
+        <views:SettingRow Title="Data folder" Description="Settings, the asset index and the portrait cache." Path="{Binding DataFolder}">
+          <Button Content="Open" Command="{Binding OpenDataFolderCommand}" AutomationProperties.Name="Open the data folder" />
+        </views:SettingRow>
+      </StackPanel>
+
+      <!-- About -->
+      <Border Classes="panel" IsVisible="{Binding ShowAbout}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="section" Text="ABOUT" />
           <ItemsControl ItemsSource="{Binding About}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="x:String">
@@ -104,11 +120,9 @@
           </Border>
           <WrapPanel ItemSpacing="8" LineSpacing="8">
             <ToggleButton Content="{Binding LicenseButtonText}" IsChecked="{Binding ShowLicense}" />
-            <Button Content="Open the logs" Command="{Binding OpenLogsCommand}" />
-            <Button Classes="quiet" Content="Third-party notices" Command="{Binding OpenNoticesCommand}"
+            <Button Content="Third-party notices" Command="{Binding OpenNoticesCommand}"
                     ToolTip.Tip="Shows THIRD_PARTY_NOTICES.md: the libraries and the font the app uses, with their licences" />
-            <Button Classes="quiet" Content="Source code" Command="{Binding OpenSourceCommand}"
-                    ToolTip.Tip="{Binding SourceUrl}" />
+            <Button Content="Source code" Command="{Binding OpenSourceCommand}" ToolTip.Tip="{Binding SourceUrl}" />
           </WrapPanel>
         </StackPanel>
       </Border>
