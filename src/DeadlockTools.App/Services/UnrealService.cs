@@ -72,6 +72,13 @@ public sealed class UnrealService : IDisposable
         UnrealState next;
         try
         {
+            if (!File.Exists(connectionPath))
+            {
+                // The usual state before the editor is opened. The panel says what to do next, so no reason is
+                // shown: the link's own message is written for the command line and names a command.
+                return Publish(new UnrealState(false, "Unreal Engine is not listening", null, null));
+            }
+
             var connection = UnrealConnection.Read(connectionPath);
             if (!connection.ProcessRuns())
             {
@@ -102,6 +109,11 @@ public sealed class UnrealService : IDisposable
             next = new UnrealState(false, "Unreal Engine does not answer", e.Message, null);
         }
 
+        return Publish(next);
+    }
+
+    private UnrealState Publish(UnrealState next)
+    {
         if (next != State)
         {
             State = next;

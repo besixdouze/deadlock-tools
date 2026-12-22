@@ -72,6 +72,13 @@ public sealed class BlenderService : IDisposable
         BlenderState next;
         try
         {
+            if (!File.Exists(connectionPath))
+            {
+                // The usual state before Blender is opened. The panel says what to do next, so no reason is
+                // shown: the link's own message is written for the command line and names a command.
+                return Publish(new BlenderState(false, "Blender is not listening", null, null));
+            }
+
             var connection = BlenderConnection.Read(connectionPath);
             if (!connection.ProcessRuns())
             {
@@ -100,6 +107,11 @@ public sealed class BlenderService : IDisposable
             next = new BlenderState(false, "Blender does not answer", e.Message, null);
         }
 
+        return Publish(next);
+    }
+
+    private BlenderState Publish(BlenderState next)
+    {
         if (next != State)
         {
             State = next;
