@@ -266,7 +266,9 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
             detail.Weapon.Explanation,
             [.. detail.RelatedModels]);
 
-        if (detail.Weapon.Confidence != WeaponConfidence.NotFound && weapon.Meshes.Count == 0)
+        // Only when parts were found and none of them reached the glTF. A hero whose override says it has no weapon
+        // mesh (Infernus, Calico, Drifter) has no parts, and nothing is missing from its package.
+        if (detail.Weapon.Parts.Count > 0 && weapon.Meshes.Count == 0)
         {
             warnings.Add("The weapon meshes were detected but are not in the glTF.");
         }

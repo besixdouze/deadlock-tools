@@ -133,9 +133,14 @@ Rules:
 - **Names.** Interchange would name each animation sequence after the whole glTF animation path. The naming
   pipeline (a Python `InterchangePythonPipelineBase`) renames the factory nodes; Interchange copies pipeline objects,
   so the plan reaches it through a module-level table keyed by the source file.
-- **Frame rate.** Clips are sampled at the hero's most common whole rate (30 for Haze), so key counts equal the
-  manifest's `frames`. A one-frame pose becomes two keys; the few clips stored at about one frame a second become
-  one key per sampled frame.
+- **Frame rate.** Unreal imports every clip of a file at one rate, and heroes mix rates (Mo & Krill has 51 clips
+  at 24 and 50 at 30). `names.sample_rate` picks the whole rate that keeps the most: one point for each clip at
+  that rate (its key count equals the manifest's `frames`), half for each slower clip (same motion, keys between
+  its own), none for a faster clip (it loses keys), the higher rate on a tie. That is 30 for the six heroes
+  tried (Haze, Mo & Krill, Ivy, Lash, Infernus, McGinnis). The import's answer warns with the number of clips
+  sampled below their own rate. A one-frame pose becomes two keys; the few clips stored at about one frame a
+  second become one key per sampled frame. Keeping each clip's own rate would need one import per rate, which is
+  not built.
 - **Units.** Interchange converts metres to centimetres and the axes; nothing is scaled by hand.
 - **Commandlets.** `init_unreal.py` runs in them too, so the listener checks the command line for `-run=`. Tests
   and `serve_once.py` call `jobs.process_one` themselves. Never ask `LevelEditorSubsystem` whether a game is

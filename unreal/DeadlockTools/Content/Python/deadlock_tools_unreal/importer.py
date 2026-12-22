@@ -140,7 +140,8 @@ def import_package(pkg, destination=DEFAULT_DESTINATION):
     if rate is not None:
         faster = sum(1 for clip in pkg.clips if clip.frames > 1 and clip.fps > rate + 0.05)
         if faster:
-            warnings.append(f"{faster} clips have more than {rate} frames a second and were sampled at {rate}.")
+            what = "1 clip has" if faster == 1 else f"{faster} clips have"
+            warnings.append(f"{what} more than {rate} frames a second and {'was' if faster == 1 else 'were'} sampled at {rate}.")
 
     return {
         "status": "imported",

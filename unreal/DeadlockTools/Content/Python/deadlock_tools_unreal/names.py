@@ -63,8 +63,13 @@ def plan(pkg):
 
 
 def sample_rate(pkg):
-    """The whole frame rate most clips share, or None without animated clips. Clip rates are frames over a rounded
-    duration (30.0005), so rates within 0.05 of a whole number count as that number."""
+    """The one whole frame rate a hero's clips are sampled at, or None without animated clips.
+
+    Unreal imports every clip of a file at one rate, and heroes mix rates (Mo & Krill: 51 clips at 24, 50 at 30).
+    A clip at exactly the rate keeps its keys; a slower clip keeps its motion, with keys between its own; a faster
+    clip loses keys. So each candidate rate scores one for every clip at it and half for every slower clip, and the
+    best score wins, the higher rate on a tie. Clip rates are frames over a rounded duration (30.0005), so rates
+    within 0.05 of a whole number count as that number."""
     counts = {}
     for clip in pkg.clips:
         whole = round(clip.fps)
@@ -72,7 +77,11 @@ def sample_rate(pkg):
             counts[whole] = counts.get(whole, 0) + 1
     if not counts:
         return None
-    return max(counts, key=lambda rate: (counts[rate], rate))
+
+    def kept(rate):
+        return counts[rate] + 0.5 * sum(count for other, count in counts.items() if other < rate)
+
+    return max(counts, key=lambda rate: (kept(rate), rate))
 
 
 def clean_destination(path, default="/Game/DeadlockTools"):

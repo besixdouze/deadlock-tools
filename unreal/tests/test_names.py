@@ -10,6 +10,17 @@ import fixture
 from deadlock_tools_unreal import names, package
 
 
+class _Clip:
+    def __init__(self, fps, frames):
+        self.fps = fps
+        self.frames = frames
+
+
+class _Package:
+    def __init__(self, clips):
+        self.clips = clips
+
+
 class NameTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -46,6 +57,23 @@ class NameTests(unittest.TestCase):
 
     def test_the_sample_rate_is_the_whole_rate_most_clips_share(self):
         self.assertEqual(names.sample_rate(self.package), 30)
+
+    def test_the_sample_rate_prefers_slowing_no_clip_down_over_keeping_the_most_keys(self):
+        def rate(*groups):
+            clips = [_Clip(fps, 40) for fps, count in groups for _ in range(count)]
+            return names.sample_rate(_Package(clips))
+
+        # Mo & Krill in build 6916: sampling at 24 would cut keys from 54 clips, sampling at 30 from 4.
+        self.assertEqual(rate((18, 1), (20, 1), (21, 2), (23, 1), (24, 51), (30, 50), (38, 2), (60, 2)), 30)
+        # Ivy: one odd clip does not pull every other clip off its keys.
+        self.assertEqual(rate((24, 18), (30, 111), (35, 1)), 30)
+        # A hero that is nearly all at 24 stays at 24.
+        self.assertEqual(rate((24, 100), (30, 5)), 24)
+        self.assertEqual(rate((30.0005, 3)), 30)
+
+    def test_the_sample_rate_ignores_poses_and_rates_that_are_not_whole(self):
+        self.assertIsNone(names.sample_rate(_Package([_Clip(30, 1), _Clip(29.5, 40)])))
+        self.assertEqual(names.sample_rate(_Package([_Clip(60, 1), _Clip(24, 12)])), 24)
 
     def test_the_destination_must_be_a_folder_under_game(self):
         self.assertEqual(names.clean_destination(None), "/Game/DeadlockTools")
