@@ -42,7 +42,7 @@ The app is `src/DeadlockTools.App/bin/Debug/net11.0-windows/win-x64/deadlock-too
 `src/DeadlockTools.Cli/bin/Debug/net11.0-windows/win-x64/deadlock-tools.exe`. Tests that need the game or Blender
 skip unless `DEADLOCK_TOOLS_GAME_DIR` or `DEADLOCK_TOOLS_BLENDER` is set; see `docs/developer-guide.md`.
 
-The Blender add-on installs from the app (first run, or the Blender panel in Settings) or with
+The Blender add-on installs from the app (first run, or the Plugins page) or with
 `deadlock-tools blender install`.
 
 ## How it is built

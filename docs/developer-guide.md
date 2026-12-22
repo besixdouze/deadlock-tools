@@ -124,9 +124,20 @@ manifest; regenerate it with `DEADLOCK_TOOLS_UPDATE_FIXTURES=1` after a delibera
 - The hero screen's viewport has two looks (`AppSettings.ViewportStyle`): minimal renders with
   `ViewportOptions.Transparent` (no 2D sky, a zero-alpha clear, premultiplied frames shown over the page's art) and
   studio with the renderer's background and grid. `ViewportRenderTests` checks the alpha off-screen.
-- Narrow layouts use container queries in `Theme/Styles.axaml`: `heropage` (side panels to `NarrowPanelWidth` below
-  1000) and `timeline` (the frame slider on its own row below 480). Check the hero page at 100%, 150% and 175%
+- The timeline and the toolbar sit at the bottom in both looks and no button moves between them: what does not apply
+  is disabled, not hidden.
+- Layouts follow the window through container queries in `Theme/Styles.axaml`: `page` (a page's `ScrollViewer`;
+  `Views/ColumnsPanel` gets two columns at 720 as `pair` and at 1320 as `wide`, `Views/SettingRow` puts its control
+  under the text below 620), `heropage` (side panels to `NarrowPanelWidth` and a tighter toolbar below 1000,
+  `WidePanelWidth` from 1600) and `timeline` (the frame slider and number on their own row below 480). The hero grid
+  sizes its cards in `CharactersView.axaml.cs`. Pages have no maximum width. Check the hero page at 100%, 150% and 175%
   display scaling after a layout change; 1080p at 175% is the narrowest window the app must fit.
+- Loop: the clip that plays has its own loop flag in VRF, so `HeroViewport.SetLoop` changes that clip too
+  (`ALoopTurnedOffStopsAtTheEndOfTheClip`).
+- `ExportOptionsViewModel` and `BlenderPanelViewModel` exist once and are shared by the pages that show them
+  (Export options, Plugins, Home, Settings). An option that Blender applies travels in `BlenderImportOptions`; one the
+  add-on learned later than 0.1.0 must count in `NeedsNewerAddon`, so the app can say the add-on is too old.
+- Plugins lists Unreal Engine as "Not available yet", with a disabled button. It is a placeholder the owner asked for.
 - `Views/LogoMark` is the logo placeholder; the window icon is drawn from it at start. The real logo replaces it there.
 - Home refreshes the asset index after the game opens (`GameService.RefreshIndexAsync`, its own session) and shows
   `IndexStore.LastChangedDiff`.
@@ -140,7 +151,8 @@ manifest; regenerate it with `DEADLOCK_TOOLS_UPDATE_FIXTURES=1` after a delibera
   (`Core/Updates/UpdateSource`: a GitHub repository, an https feed, or a local folder). `AppSettings.CheckForUpdates`
   turns the check at start off. Restart refuses while an export runs.
 - The Console page shows `Logging/LogBuffer`, a second logger provider that keeps the newest 3000 lines in memory;
-  the file logger is unchanged.
+  the file logger is unchanged. Settings, Debug, Detailed log lets both take Debug lines and the reader's warnings,
+  at once. `AppServices.BuildReport` writes the text for issues; it masks the user folder.
 - `Theme/Controls.axaml` holds control themes that replace Fluent's: the scroll bar (one thin shape, no arrows).
 
 ## The index

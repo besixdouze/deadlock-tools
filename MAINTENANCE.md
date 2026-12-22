@@ -31,7 +31,8 @@ One page, for the owner. The details are in `docs/developer-guide.md`.
 - **ValveResourceFormat** releases (github.com/ValveResourceFormat/ValveResourceFormat). Update only when a patch
   needs it or a release fixes something we use, and always both packages together.
 - **Blender** releases. After a new version, run the add-on tests (the command is in `docs/developer-guide.md`).
-- **Issues from users.** Ask for the log (the Console page, Open log file) and the game build.
+- **Issues from users.** Ask for the text of **Copy a report** (the Help page): versions, options and the latest
+  warnings. For more, Settings, Debug, **Detailed log**, then the log file.
 
 ## Releasing a new version
 
