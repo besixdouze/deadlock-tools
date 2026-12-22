@@ -97,22 +97,11 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
             File.WriteAllText(Path.Combine(workFolder, "report.md"), ReportWriter.Write(manifest, detail, request, stopwatch.Elapsed));
 
             progress.Report(new JobProgress("Finishing"));
-            if (Directory.Exists(finalFolder))
-            {
-                // Only replace something that is one of our packages.
-                if (!File.Exists(Path.Combine(finalFolder, PackageManifest.FileName)))
-                {
-                    throw new IOException($"{finalFolder} exists and is not an export package; it was left alone.");
-                }
-
-                Directory.Delete(finalFolder, recursive: true);
-            }
-
-            Directory.Move(workFolder, finalFolder);
+            var leftover = PackageFolders.Replace(workFolder, finalFolder);
 
             var files = Directory.GetFiles(finalFolder, "*", SearchOption.AllDirectories);
             return new ExportResult(finalFolder, Path.Combine(finalFolder, PackageManifest.FileName), stopwatch.Elapsed,
-                files.Sum(static f => new FileInfo(f).Length), files.Length, manifest.Warnings);
+                files.Sum(static f => new FileInfo(f).Length), files.Length, leftover is null ? manifest.Warnings : [.. manifest.Warnings, leftover]);
         }
         catch
         {
@@ -354,20 +343,8 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
         return cleaned.Trim('_');
     }
 
-    private static void TryDelete(string folder)
-    {
-        try
-        {
-            if (Directory.Exists(folder))
-            {
-                Directory.Delete(folder, recursive: true);
-            }
-        }
-        catch (IOException)
-        {
-            // Left for the next run to clean up; it never looks like a finished package.
-        }
-    }
+    /// <summary>If it cannot be removed it stays; its name starts with a dot, so it never looks like a finished package.</summary>
+    private static void TryDelete(string folder) => FolderTree.TryDelete(folder);
 
     /// <summary>Reports on the calling thread, unlike Progress&lt;T&gt;, so messages keep their order.</summary>
     private sealed class ForwardingProgress(Action<string> report) : IProgress<string>

@@ -209,10 +209,7 @@ internal static class DoctorCommand
     {
         try
         {
-            if (Directory.Exists(folder))
-            {
-                Directory.Delete(folder, recursive: true);
-            }
+            FolderTree.Delete(folder);
         }
         catch (IOException e)
         {
