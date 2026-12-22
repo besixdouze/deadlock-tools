@@ -1,6 +1,7 @@
 * text=auto
 *.cs text eol=crlf
 *.py text eol=lf
+*.toml text eol=lf
 *.md text
 *.json text
 *.png binary

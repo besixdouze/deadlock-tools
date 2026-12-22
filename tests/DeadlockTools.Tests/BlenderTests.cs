@@ -41,10 +41,10 @@ public class AddonContractTests
         string Prop(string name) => props.Descendants(name).Single().Value;
 
         var branding = File.ReadAllText(AddonFile("deadlock_tools_blender", "branding.py"));
-        string Py(string name) => Regex.Match(branding, $"^{name} = \"(.*)\"$", RegexOptions.Multiline).Groups[1].Value;
+        string Py(string name) => Regex.Match(branding, $"^{name} = \"(.*)\"\\r?$", RegexOptions.Multiline).Groups[1].Value;
 
         var toml = File.ReadAllText(AddonFile("deadlock_tools_blender", "blender_manifest.toml"));
-        string Toml(string name) => Regex.Match(toml, $"^{name} = \"(.*)\"$", RegexOptions.Multiline).Groups[1].Value;
+        string Toml(string name) => Regex.Match(toml, $"^{name} = \"(.*)\"\\r?$", RegexOptions.Multiline).Groups[1].Value;
 
         Assert.Multiple(() =>
         {
