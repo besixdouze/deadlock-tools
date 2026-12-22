@@ -15,5 +15,9 @@ First release, tested against Deadlock build 6916.
   (A pose or a clip, bone direction, at the 3D cursor, timeline, frame rate).
 - See what the last game patch changed, and a console with the app's log.
 - Help (F1) with keys, answers and a report to paste into an issue; a Debug section in Settings.
-- A Plugins page for Blender. Unreal Engine is listed there as planned: it does not work yet.
+- Send a hero into an open Unreal Engine project with the plugin: one skeletal mesh, its skeleton, materials,
+  textures and an animation sequence per clip. Tested with Unreal Engine 5.8 only.
+- A Plugins page that installs and shows the Blender add-on and the Unreal Engine plugin.
+- Exporting a hero again replaces the earlier export whole, also in a folder OneDrive syncs; if another program
+  holds the earlier files, they stay as they were and the export says why.
 - Updates itself: Settings, or the button at the bottom left.

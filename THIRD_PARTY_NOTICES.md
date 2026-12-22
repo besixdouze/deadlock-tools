@@ -3,7 +3,9 @@
 Deadlock Tools is unofficial and not affiliated with Valve. Deadlock and its assets belong to Valve Corporation.
 The app reads the user's own installed game files; no game content is distributed with it.
 
-Deadlock Tools is MIT licensed (`LICENSE`); the Blender add-on is GPL-3.0-or-later (see below).
+Deadlock Tools is MIT licensed (`LICENSE`); the Blender add-on is GPL-3.0-or-later (see below). The Unreal Engine
+plugin (`unreal/DeadlockTools`) is MIT too: it holds no code from Epic Games and calls the engine's Python interface
+in the user's own Unreal Engine. Unreal Engine belongs to Epic Games, Inc.; this project is not affiliated with it.
 
 ## Libraries used as packages
 

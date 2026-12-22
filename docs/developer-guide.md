@@ -12,6 +12,8 @@ $env:DEADLOCK_TOOLS_GAME_DIR="D:\Program Files\Steam Library\steamapps\common\De
 dotnet test tests/DeadlockTools.Tests --filter Category=RequiresGame    # needs the game, about 10 s
 $env:DEADLOCK_TOOLS_BLENDER="C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
 dotnet test tests/DeadlockTools.Tests --filter Category=RequiresBlender # add-on tests in Blender, about 12 s
+$env:DEADLOCK_TOOLS_UNREAL="C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
+dotnet test tests/DeadlockTools.Tests --filter Category=RequiresUnreal  # plugin tests in Unreal, needs the game too
 ```
 
 The add-on tests alone: `blender --background --factory-startup --python-exit-code 1 --python
@@ -55,6 +57,12 @@ lists every command. The app is `src/DeadlockTools.App/bin/Debug/net11.0-windows
   (`StartClip.Choose`) is never the bind pose. Blender opens on the bind pose (manifest `start_pose: rest`) and hides
   the weapon there unless the export asked otherwise (`rest_pose_weapon`); the app's viewport opens on the start clip.
 - Booleans in vdata are text "0"/"1"; textures can genuinely be 1 x 1.
+- **Never delete a package to replace it.** The export folder is in Documents by default, and OneDrive marks the
+  folders it syncs read-only: Windows then deletes the files and refuses the folder, which once left an export
+  half removed and blocked the next one. `PackageFolders.Replace` (Core) renames the earlier package aside, moves
+  the new one in and only then removes the old one; a package another program holds open stays whole and the
+  export says so. Anything else that removes a folder tree uses `FolderTree.Delete`, which clears read-only marks,
+  retries while a file is briefly held, and never follows a link out of the folder.
 
 ## The Blender add-on
 
@@ -98,14 +106,69 @@ The app side is `Core/Blender/BlenderLink` (connection file, status, import, job
 protocol 1 (`listener.py` docstring). `blender/tests/fixtures/app_manifest.json` must equal the app's sample
 manifest; regenerate it with `DEADLOCK_TOOLS_UPDATE_FIXTURES=1` after a deliberate change.
 
+## The Unreal Engine plugin
+
+`unreal/DeadlockTools` is a project plugin made of Python and a descriptor: no C++ module, so nothing is compiled and
+it works in a Blueprint-only project. It is MIT like the app, because Unreal Engine's licence does not allow GPL
+code in a plugin; `listener.py` and `package.py` are the add-on's files, re-used by their author under MIT.
+`deadlock-tools unreal install <project.uproject>` (or the Plugins page) copies the folder into
+`<project>\Plugins\DeadlockTools` and leaves the `.uproject` alone: `EnabledByDefault` turns it on, and the plugins
+it lists (Python, Interchange) with it.
+
+| File | Job |
+| --- | --- |
+| `Content/Python/init_unreal.py` | Run by Unreal at start-up: starts the listener, except in a commandlet |
+| `package.py` | The same manifest reader as the add-on; `TheTwoManifestReadersStayInStep` keeps the two equal below their headers |
+| `names.py` | Pure: asset names (`SK_<Hero>`, `SKEL_<Hero>`, `A_<Hero>_<clip>`, unique without case), the sample rate, the content folder check |
+| `importer.py` | One Interchange import of the package's glTF: forced skeletal, meshes combined by skeleton, the game's normals and tangents kept, no physics asset, a fixed sample rate; a Python pipeline names the assets and puts the clips under `Animations` |
+| `listener.py` | The add-on's listener with the plugin's words: 127.0.0.1, random port, token in `%LOCALAPPDATA%\DeadlockTools\unreal.json`; never touches `unreal` |
+| `jobs.py` | A Slate tick callback takes queued requests and imports them on the game thread |
+| `branding.py` | Names shared with the app; `UnrealContractTests` checks them |
+
+Rules:
+
+- **One import, all assets.** A hero lands in `/Game/DeadlockTools/<Hero>` (the request's `destination` changes the
+  parent). Sending it again imports over the same assets, so references in the project keep working. Interchange
+  does not list materials it kept in its result: count assets from the folder.
+- **Names.** Interchange would name each animation sequence after the whole glTF animation path. The naming
+  pipeline (a Python `InterchangePythonPipelineBase`) renames the factory nodes; Interchange copies pipeline objects,
+  so the plan reaches it through a module-level table keyed by the source file.
+- **Frame rate.** Clips are sampled at the hero's most common whole rate (30 for Haze), so key counts equal the
+  manifest's `frames`. A one-frame pose becomes two keys; the few clips stored at about one frame a second become
+  one key per sampled frame.
+- **Units.** Interchange converts metres to centimetres and the axes; nothing is scaled by hand.
+- **Commandlets.** `init_unreal.py` runs in them too, so the listener checks the command line for `-run=`. Tests
+  and `serve_once.py` call `jobs.process_one` themselves. Never ask `LevelEditorSubsystem` whether a game is
+  playing in a commandlet: the engine crashes; `UnrealEditorSubsystem.get_game_world()` is safe.
+- **`-script=` takes forward slashes.** Unreal reads a backslash there as an escape.
+
+The plugin's tests are unittest cases in `unreal/tests`: `python unreal/tests/run_tests.py` runs the pure ones
+anywhere, and inside Unreal (`UnrealEditor-Cmd.exe <project> -run=pythonscript -script=<repo>/unreal/tests/run_tests.py
+-unattended -nullrhi`, with `DEADLOCK_TOOLS_TEST_PACKAGE` set to an export's `manifest.json`) they also import a real
+hero twice over real HTTP. `UnrealPluginTests` does that on a temp project and then sends a package from
+`UnrealLink` to `serve_once.py`. Unreal's cache server (`zenserver.exe`) outlives the editor by a few seconds and
+locks the cache folder, so the tests wait before deleting it.
+
+Those tests run in a commandlet, where the listener is started by hand. The listener a user gets was checked in a
+real editor without a window (`UnrealEditor.exe <project> -RenderOffscreen -unattended -nosplash`): it is up about
+30 s after the start, `unreal status`, `send --to unreal` and the app's Send to Unreal Engine all reached it, and
+after a normal exit `unreal.json` was gone. Such an editor ignores a close request from outside; a script ends it
+with `unreal.SystemLibrary.quit_editor()`. When an editor is killed instead, the file stays and `unreal status`
+says its process is no longer running.
+
+The app side is `Core/Unreal/UnrealLink` and `UnrealPluginInstaller`, the app's `UnrealService`, and the CLI's
+`send --to unreal`, `export --send --to unreal`, `unreal status` and `unreal install`. Only Unreal Engine 5.8 has
+been tested (`UnrealPluginInstaller.TestedEngine`).
+
 ## The app
 
 `DeadlockTools.App` is Avalonia 12 with CommunityToolkit.Mvvm and compiled bindings.
 
 - `Services/AppServices` is the composition root: logging (rolling file in `%LOCALAPPDATA%\DeadlockTools\logs`),
   settings (`Core/Settings/AppSettings`, `settings.json`), the image cache, `GameService` (one read-only session for
-  browsing, one task at a time on a worker), `BlenderService` (the add-on connection), and `ExportQueue` (one export
-  at a time, each on its own session, cancellable, with real steps).
+  browsing, one task at a time on a worker), `BlenderService` and `UnrealService` (the add-on's and the plugin's
+  connection, each checked every 3 s), and `ExportQueue` (one export at a time, each on its own session,
+  cancellable, with real steps; an `ExportJob` goes to `ExportDestination` Files, Blender or Unreal).
 - `ViewModels/` hold the pages; `Views/` the XAML. `MainViewModel` owns navigation; a hero page belongs to
   Characters. `HeroViewModel` creates one `HeroViewport` per visit and disposes it off the interface thread (its
   `Dispose` joins the render thread). Any control that shows a viewport must let go of it when it leaves the
@@ -137,7 +200,9 @@ manifest; regenerate it with `DEADLOCK_TOOLS_UPDATE_FIXTURES=1` after a delibera
 - `ExportOptionsViewModel` and `BlenderPanelViewModel` exist once and are shared by the pages that show them
   (Export options, Plugins, Home, Settings). An option that Blender applies travels in `BlenderImportOptions`; one the
   add-on learned later than 0.1.0 must count in `NeedsNewerAddon`, so the app can say the add-on is too old.
-- Plugins lists Unreal Engine as "Not available yet", with a disabled button. It is a placeholder the owner asked for.
+- The hero page's main button sends to Blender when it listens, else to Unreal Engine when that does, else exports
+  files; with both open, Unreal Engine gets a second button. The Plugins page's Unreal card installs the plugin into
+  the project chosen there (`UnrealProject` in the settings), or the one that is open.
 - `Views/LogoMark` is the logo placeholder; the window icon is drawn from it at start. The real logo replaces it there.
 - Home refreshes the asset index after the game opens (`GameService.RefreshIndexAsync`, its own session) and shows
   `IndexStore.LastChangedDiff`.
@@ -224,7 +289,7 @@ clip counts. Nothing is written to this repository. `--dry-run` prints the issue
 `.github/workflows/release.yml` runs on a `v*` tag: it checks that the tag matches `Version` in
 `Directory.Build.props`, builds, tests, downloads the previous release (so Velopack can make a delta package), runs
 `tools/release/pack.ps1` and uploads everything to a draft GitHub release. `pack.ps1` publishes self-contained for
-win-x64, checks the licence, notices, overrides and add-on are in the folder, and runs `vpk pack`; vpk is a local
+win-x64, checks the licence, notices, overrides, add-on and Unreal plugin are in the folder, and runs `vpk pack`; vpk is a local
 tool (`dotnet-tools.json`) at the same version as the `Velopack` package. Keep the two equal.
 
 To test an update without GitHub: `pack.ps1` twice (the second with `-Version` one higher), install the first
@@ -239,8 +304,11 @@ installed app. Uninstall with `%LOCALAPPDATA%\DeadlockToolsApp\Update.exe uninst
 | `UnsupportedFormat` or `CorruptedResource` on files that load in the game | newer ValveResourceFormat: update `ValveResourceFormat` and `ValveResourceFormat.Renderer` together in `Directory.Packages.props`, check every VRF call against `reference/vrf` at the new tag, fix compile errors in Source2 (and Viewport) only |
 | `MissingDependency`, `BrokenRelationship` | read the hero with `deadlock-tools hero <id>` and `clips <id> -v`; usually a moved file, a code fix in the Source2 folder for that format |
 | `ExportConversion` | `Source2/Export` or `Source2/Textures` |
+| An export says the earlier one "is in use by another program", or a `.<Hero>_<build>.old-…` folder stays behind | `Core/Export/PackageFolders.cs` and `Core/FolderTree.cs`; close the program that holds the files (a sync client, a file window, Blender or Unreal Engine) and export again, which also clears the leftover |
 | `BlenderImport` | `blender/deadlock_tools_blender/importer.py` (a Blender change), `tools/blender/` (the checks) and the package contract (`schemas/manifest.schema.json`, bump `schema` when breaking) |
 | `send` cannot reach Blender | `deadlock-tools blender status`; the add-on panel shows whether it listens |
+| `UnrealImport` | `unreal/DeadlockTools/Content/Python/deadlock_tools_unreal/importer.py` (an Interchange change: check the pipeline property names with `dir()` in that engine version), then the tests in `unreal/tests` |
+| `send --to unreal` cannot reach Unreal Engine | `deadlock-tools unreal status`; the editor's Output Log has a "Deadlock Tools: listening" line when the plugin started |
 | Viewport blank, wrong or slow | `DeadlockTools.Viewport/HeroViewport.cs`; compare with `--viewport native`; the log's `viewport:` lines |
 | The window pauses | the log's `ui:` lines say when and how long; move the work off the interface thread |
 | Memory grows per hero | run with `DEADLOCK_TOOLS_MEMORY_CHECK=1` and read `Memory after closing` in the log |
@@ -252,6 +320,6 @@ Patch day as a whole: `MAINTENANCE.md`.
 ## Versions
 
 Two numbers. The app version is in `Directory.Build.props`. (The add-on has its own version in
-`blender_manifest.toml`; it is a separate program.) The Deadlock compatibility version is
+`blender_manifest.toml` and the Unreal plugin in `DeadlockTools.uplugin`; they are separate programs.) The Deadlock compatibility version is
 `last_tested_build` in `data/overrides.json`, and it can move without an app release. `detect` compares it with
 the installed build.
