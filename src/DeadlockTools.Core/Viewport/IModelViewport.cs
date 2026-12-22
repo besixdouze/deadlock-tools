@@ -43,12 +43,17 @@ public interface IModelViewport : IDisposable
     /// <summary>Decodes the clip the first time, then plays it from its first frame.</summary>
     Task PlayAsync(string clipPath, CancellationToken ct);
 
+    /// <summary>Plays or pauses. Playing a clip that stopped at its end starts it over.</summary>
     void SetPlaying(bool playing);
 
     void SeekFrame(int frame);
 
     void SetSpeed(float speed);
 
+    /// <summary>
+    /// Whether clips start over at their end, from now on and for every clip played later. Off lets the current round
+    /// finish and holds the last frame; on again sets a clip that had stopped there going.
+    /// </summary>
     void SetLoop(bool loop);
 
     void SetOptions(ViewportOptions options);

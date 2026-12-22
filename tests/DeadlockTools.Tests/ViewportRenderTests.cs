@@ -93,6 +93,87 @@ public class ViewportRenderTests
         });
     }
 
+    /// <summary>
+    /// The loop button, as the hero page uses it: off lets the clip finish and hold, Play starts it over, and on again
+    /// keeps it going. The renderer reads its loop flag only when a clip starts, so each step is on a playing clip.
+    /// </summary>
+    [Test]
+    public async Task ALoopTurnedOffStopsAtTheEndOfTheClip()
+    {
+        using var session = GameSession.Open(install!);
+        var detail = new HeroCatalog(session).Load("hero_haze");
+        var idle = StartClip.Choose(detail.Clips, null) ?? throw new AssertionException("Haze has no start clip.");
+        var length = TimeSpan.FromSeconds((idle.Frames - 1) / idle.Fps);
+
+        using var viewport = new HeroViewport(install!, ViewportPresentation.Offscreen, NullLogger.Instance);
+        viewport.FrameReady += (_, frame) => frame.Release();
+        viewport.Start();
+        await viewport.Ready.WaitAsync(TimeSpan.FromSeconds(30));
+        viewport.Resize(Width, Height);
+        await viewport.LoadAsync(detail, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(60));
+        viewport.SetSpeed(2);
+        await viewport.PlayAsync(idle.Path, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+
+        async Task<PlaybackState> Until(Func<PlaybackState, bool> reached, string what)
+        {
+            for (var waited = TimeSpan.Zero; waited < length + TimeSpan.FromSeconds(10); waited += TimeSpan.FromMilliseconds(20))
+            {
+                if (reached(viewport.Playback))
+                {
+                    return viewport.Playback;
+                }
+
+                await Task.Delay(20);
+            }
+
+            throw new AssertionException($"{what} did not happen: {viewport.Playback}");
+        }
+
+        async Task<bool> WrapsAround()
+        {
+            var last = viewport.Playback.Frame;
+            for (var waited = TimeSpan.Zero; waited < length + TimeSpan.FromSeconds(3); waited += TimeSpan.FromMilliseconds(20))
+            {
+                await Task.Delay(20);
+                var now = viewport.Playback.Frame;
+                if (now < last)
+                {
+                    return true;
+                }
+
+                last = now;
+            }
+
+            return false;
+        }
+
+        // Past the first round, where the clip's time is longer than the clip.
+        Assert.That(await WrapsAround(), Is.True, "clips loop to begin with");
+        await Until(static p => p.Frame > 3, "the second round");
+        viewport.SetLoop(false);
+        await Task.Delay(100);
+        Assert.That(viewport.Playback.Playing && viewport.Playback.Frame < idle.Frames - 1, Is.True, $"the round goes on: {viewport.Playback}");
+        var stopped = await Until(static p => !p.Playing, "stopping at the end");
+        Assert.That((stopped.Frame, stopped.Loop), Is.EqualTo((stopped.FrameCount - 1, false)), "it holds the last frame");
+        var drawn = viewport.FramesDrawn;
+        await Task.Delay(500);
+        Assert.That(viewport.FramesDrawn - drawn, Is.LessThanOrEqualTo(2), "a held frame is not drawn again and again");
+
+        viewport.SetPlaying(true);
+        await Until(p => p.Playing && p.Frame > 0 && p.Frame < p.FrameCount / 2, "playing again from the start");
+        await Until(static p => !p.Playing, "stopping a second time");
+
+        viewport.SetLoop(true);
+        await Until(static p => p.Playing, "the loop going on");
+        Assert.That(await WrapsAround(), Is.True, "loops again");
+        viewport.SetPlaying(false);
+        viewport.SetLoop(false);
+        await Task.Delay(200);
+        viewport.SetLoop(true);
+        await Task.Delay(200);
+        Assert.That(viewport.Playback.Playing, Is.False, "the loop button never starts a clip the user paused");
+    }
+
     private sealed record FrameStats(int[] CornerAlpha, double ClearShare, double SolidShare)
     {
         public override string ToString() => $"corners {string.Join(",", CornerAlpha)}, clear {ClearShare:P1}, solid {SolidShare:P1}";

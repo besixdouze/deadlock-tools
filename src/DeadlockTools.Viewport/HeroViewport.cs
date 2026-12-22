@@ -21,6 +21,7 @@ using ValveResourceFormat.Renderer.Materials;
 using ValveResourceFormat.Renderer.SceneNodes;
 using ValveResourceFormat.CompiledShader;
 using ValveResourceFormat.ResourceTypes;
+using ValveResourceFormat.ResourceTypes.ModelAnimation;
 using ValveResourceFormat.ResourceTypes.ModelAnimation2;
 
 namespace DeadlockTools.Viewport;
@@ -100,6 +101,7 @@ public sealed class HeroViewport : IModelViewport
     private bool dirty = true;
     private long lastFrame;
     private int lastReportedFrame = -1;
+    private bool loop = true;
 
     // Orbit camera, in game units and degrees. Heroes face +X.
     private Vector3 target;
@@ -240,12 +242,20 @@ public sealed class HeroViewport : IModelViewport
 
     public void SetPlaying(bool playing) => Post(() =>
     {
-        if (modelNode is null)
+        if (modelNode?.AnimationController is not { } controller)
         {
             return;
         }
 
-        modelNode.AnimationController.IsPaused = !playing;
+        if (playing && controller.ActiveAnimation is { } animation)
+        {
+            // A clip that ran to its end without looping holds itself paused, apart from the controller: setting its
+            // time lets it move again. From the end it starts over.
+            var ended = !loop && controller.Frame >= animation.FrameCount - 1;
+            controller.SetAnimationProperties(animation.Name, time: ended ? 0f : TimeInCycle(controller, animation));
+        }
+
+        controller.IsPaused = !playing;
         ReportPlayback(force: true);
     });
 
@@ -270,12 +280,29 @@ public sealed class HeroViewport : IModelViewport
 
     public void SetLoop(bool loop) => Post(() =>
     {
-        if (modelNode is not null)
+        this.loop = loop;
+        if (modelNode?.AnimationController is not { } controller)
         {
-            modelNode.AnimationController.Looping = loop;
-            ReportPlayback(force: true);
+            return;
         }
+
+        // The controller's own flag is only read when a clip starts, so the clip that is playing is told as well.
+        controller.Looping = loop;
+        if (controller.ActiveAnimation is { } animation)
+        {
+            // The clip's time runs on over every loop: bring it back into one cycle, or turning the loop off would
+            // jump to the last frame at once. A clip that had stopped at its end plays on.
+            var resume = loop && controller.ActiveClipFinished;
+            var paused = controller.IsPaused && !resume;
+            controller.SetAnimationProperties(animation.Name, time: TimeInCycle(controller, animation), looping: loop);
+            controller.IsPaused = paused;
+        }
+
+        ReportPlayback(force: true);
     });
+
+    private static float TimeInCycle(AnimationController controller, AnimationBase animation) =>
+        controller.Time - animation.GetCyclePosition(controller.Time).Cycle * animation.CycleDuration;
 
     public void SetOptions(ViewportOptions options) => Post(() => ApplyOptions(options));
 
@@ -618,6 +645,7 @@ public sealed class HeroViewport : IModelViewport
             throw new InvalidDataException($"{clipPath} loaded but the renderer lists it under another name.");
         }
 
+        modelNode.AnimationController.Looping = loop;
         modelNode.SetAnimation(animation);
         modelNode.AnimationController.IsPaused = false;
         modelNode.AnimationController.Frame = 0;
@@ -885,7 +913,9 @@ public sealed class HeroViewport : IModelViewport
         var controller = modelNode?.AnimationController;
         var animation = controller?.ActiveAnimation;
         var frame = animation is null ? 0 : controller!.Frame;
-        if (!force && frame == lastReportedFrame)
+        var playing = controller is { IsPaused: false } && animation is not null;
+        // A clip that stops at its end changes to paused without moving to another frame.
+        if (!force && frame == lastReportedFrame && playing == playback.Playing)
         {
             return;
         }
@@ -896,8 +926,8 @@ public sealed class HeroViewport : IModelViewport
             frame,
             animation?.FrameCount ?? 0,
             animation?.Fps ?? 0,
-            Playing: controller is { IsPaused: false } && animation is not null,
-            Loop: controller?.Looping ?? true,
+            Playing: playing,
+            Loop: loop,
             Speed: controller?.FrametimeMultiplier ?? 1);
         PlaybackChanged?.Invoke(this, playback);
     }
