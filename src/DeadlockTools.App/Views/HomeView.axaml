@@ -9,7 +9,7 @@
     <StackPanel Margin="{StaticResource PadPage}" Spacing="{StaticResource PageSpacing}">
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Classes="page" Text="Home" VerticalAlignment="Center" />
-        <Button Grid.Column="1" Classes="primary" Content="Browse characters" Command="{Binding BrowseCharactersCommand}" />
+        <Button Grid.Column="1" Classes="primary pageactions" Content="Browse characters" Command="{Binding BrowseCharactersCommand}" />
       </Grid>
 
       <Border Classes="panel notice" DataContext="{Binding Updates}" x:DataType="vm:UpdatesViewModel" IsVisible="{Binding ShowNotice}">
@@ -37,9 +37,9 @@
               <ProgressBar IsIndeterminate="True" Width="48" IsVisible="{Binding GameBusy}" VerticalAlignment="Center" />
               <TextBlock Classes="title" Text="{Binding GameTitle}" />
             </StackPanel>
-            <SelectableTextBlock Classes="mono" Text="{Binding GameDetail}" TextWrapping="Wrap" />
+            <TextBlock Classes="mono" Text="{Binding GameDetail, Converter={x:Static views:SoftBreaks.Instance}}" TextWrapping="Wrap" />
             <views:StatusText Tone="{Binding GameTone}" Text="{Binding Compatibility}" />
-            <Button Classes="quiet" Content="Change in Settings" Command="{Binding OpenSettingsCommand}" />
+            <Button Content="Change in Settings" Command="{Binding OpenSettingsCommand}" HorizontalAlignment="Left" />
           </StackPanel>
         </Border>
 
@@ -59,7 +59,7 @@
           <StackPanel Spacing="12">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Classes="section" Text="WHAT CHANGED IN THE LAST PATCH" VerticalAlignment="Center" />
-              <Button Grid.Column="1" Classes="quiet" Content="Scan again" Command="{Binding ScanCommand}" />
+              <Button Grid.Column="1" Content="Scan again" Command="{Binding ScanCommand}" />
             </Grid>
             <StackPanel Orientation="Horizontal" Spacing="12">
               <ProgressBar IsIndeterminate="True" Width="48" IsVisible="{Binding Scanning}" VerticalAlignment="Center" />
@@ -128,7 +128,7 @@
                         <TextBlock Classes="secondary" Text="{Binding GameBuild, StringFormat='build {0}'}" />
                         <TextBlock Classes="secondary" Text="{Binding Written, StringFormat='{}{0:g}'}" />
                       </StackPanel>
-                      <Button Grid.Column="1" Classes="quiet" Content="Open folder"
+                      <Button Grid.Column="1" Content="Open folder"
                               Command="{Binding $parent[views:HomeView].((vm:HomeViewModel)DataContext).OpenFolderCommand}" CommandParameter="{Binding}" />
                     </Grid>
                   </DataTemplate>

@@ -7,17 +7,17 @@
   <DockPanel Margin="24,24,0,0">
     <!-- Header: title, count, search, unreleased filter -->
     <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,24,16">
-      <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+      <StackPanel Orientation="Horizontal" Spacing="16">
         <TextBlock Classes="page" Text="Characters" />
         <TextBlock Classes="secondary" Text="{Binding CountText}" VerticalAlignment="Bottom" Margin="0,0,0,3" />
       </StackPanel>
-      <TextBox x:Name="SearchBox" Grid.Column="2" Width="280" PlaceholderText="Search heroes (Ctrl+F)" Text="{Binding Search}"
+      <TextBox x:Name="SearchBox" Grid.Column="2" Classes="pageactions" Width="280" PlaceholderText="Search heroes (Ctrl+F)" Text="{Binding Search}"
                AutomationProperties.Name="Search heroes">
         <TextBox.InnerLeftContent>
           <Path Classes="icon secondary" Data="{StaticResource IconSearch}" Margin="10,0,0,0" />
         </TextBox.InnerLeftContent>
       </TextBox>
-      <CheckBox Grid.Column="3" Content="Show unreleased" IsChecked="{Binding ShowUnreleased}" Margin="16,0,0,0"
+      <CheckBox Grid.Column="3" Classes="pageactions" Content="Show unreleased" IsChecked="{Binding ShowUnreleased}"
                 ToolTip.Tip="Heroes the game files list but has not released: in development, disabled or hidden" />
     </Grid>
 

@@ -10,7 +10,7 @@
         <TextBlock Classes="page" Text="Console" />
         <TextBlock Classes="muted" Text="{Binding Summary}" TextWrapping="Wrap" />
       </StackPanel>
-      <WrapPanel Grid.Column="1" ItemSpacing="16" LineSpacing="4" VerticalAlignment="Bottom">
+      <WrapPanel Grid.Column="1" Classes="pageactions" ItemSpacing="16" LineSpacing="4">
         <CheckBox Content="Warnings and errors only" IsChecked="{Binding WarningsOnly}" />
         <CheckBox Content="Follow new lines" IsChecked="{Binding Follow}" />
       </WrapPanel>

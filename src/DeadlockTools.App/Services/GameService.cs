@@ -128,7 +128,8 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
         var choice = provider.LoadAsync(allowDownload: true, ct).GetAwaiter().GetResult();
         foreach (var note in choice.Notes)
         {
-            logger.LogInformation("Overrides: {Note}", note);
+            // No "Overrides:" in front: every note names them itself, and the log line already says "game".
+            logger.LogInformation("{Note}", note);
         }
 
         return choice;

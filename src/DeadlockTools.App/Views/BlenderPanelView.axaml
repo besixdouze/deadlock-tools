@@ -11,18 +11,18 @@
                Text="Open Blender with the add-on installed and enabled. The app finds it within a few seconds; until then the main button exports files." />
     <StackPanel Spacing="4">
       <TextBlock Classes="section" Text="BLENDER" />
-      <SelectableTextBlock Classes="mono" Text="{Binding BlenderPath}" TextWrapping="Wrap"
-                           IsVisible="{Binding BlenderPath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <TextBlock Classes="mono" Text="{Binding BlenderPath, Converter={x:Static views:SoftBreaks.Instance}}" TextWrapping="Wrap"
+                 IsVisible="{Binding BlenderPath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <views:StatusText Tone="Warning" Text="{Binding BlenderProblem}" />
     </StackPanel>
     <views:StatusText Tone="Warning" Text="{Binding AddonNote}" />
-    <WrapPanel ItemSpacing="8" LineSpacing="8">
+    <views:BalancedWrapPanel ItemSpacing="8" LineSpacing="8">
       <Button Content="Install the add-on" Command="{Binding InstallCommand}"
               ToolTip.Tip="Builds the add-on and installs it into this Blender with Blender's own extension tool" />
       <Button Classes="quiet" Content="Choose blender.exe" Command="{Binding ChooseBlenderCommand}" />
       <Button Classes="quiet" Content="Check again" Command="{Binding CheckCommand}" />
       <ProgressBar IsIndeterminate="True" Width="120" IsVisible="{Binding Installing}" VerticalAlignment="Center" />
-    </WrapPanel>
+    </views:BalancedWrapPanel>
     <views:StatusText Tone="{Binding InstallTone}" Text="{Binding InstallMessage}" />
   </StackPanel>
 </UserControl>

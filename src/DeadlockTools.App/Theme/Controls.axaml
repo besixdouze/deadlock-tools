@@ -18,8 +18,8 @@
               <TextBlock Text="{TemplateBinding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
               <TextBlock Classes="secondary" Text="{TemplateBinding Description}" TextWrapping="Wrap"
                          IsVisible="{TemplateBinding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-              <SelectableTextBlock Classes="mono muted" Text="{TemplateBinding Path}" TextWrapping="Wrap"
-                                   IsVisible="{TemplateBinding Path, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <TextBlock Classes="mono muted" Text="{TemplateBinding Path, Converter={x:Static views:SoftBreaks.Instance}}" TextWrapping="Wrap"
+                         IsVisible="{TemplateBinding Path, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             </StackPanel>
             <ContentPresenter x:Name="PART_Control" Content="{TemplateBinding Content}" VerticalAlignment="Center" />
           </Grid>

@@ -11,7 +11,7 @@
           <TextBlock Classes="page" Text="Export options" />
           <TextBlock Classes="muted" Text="Used by every export from now on. Changes are saved as you make them." TextWrapping="Wrap" />
         </StackPanel>
-        <Button Grid.Column="1" Classes="quiet" Content="Reset" Command="{Binding ResetOptionsCommand}" VerticalAlignment="Center"
+        <Button Grid.Column="1" Classes="pageactions" Content="Reset" Command="{Binding ResetOptionsCommand}"
                 ToolTip.Tip="Puts every option on this page back to its default. The export folder stays." />
       </Grid>
       <views:StatusText Tone="Error" Text="{Binding Message}" />

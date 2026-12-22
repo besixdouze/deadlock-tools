@@ -92,6 +92,20 @@
   </Style>
 
   <!-- Surfaces -->
+  <!-- What sits right of a page's title (buttons, a search box, filters): on the title's line on every page, also
+       when a line of text follows the title -->
+  <Style Selector=":is(Control).pageactions">
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="16,2,0,0" />
+  </Style>
+  <!-- A row in a list of cards: an export, with its buttons on the right -->
+  <Style Selector="Border.rowcard">
+    <Setter Property="Background" Value="{StaticResource PanelBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="{StaticResource BorderThickness}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius}" />
+    <Setter Property="Padding" Value="{StaticResource SettingRowPadding}" />
+  </Style>
   <Style Selector="Border.panel">
     <Setter Property="Background" Value="{StaticResource PanelBrush}" />
     <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
@@ -334,6 +348,19 @@
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="Margin" Value="{StaticResource FloatingToolbarMargin}" />
   </Style>
+  <!-- Seven buttons in one row at the default window size -->
+  <Style Selector="Border.vptoolbar Button, Border.vptoolbar ToggleButton">
+    <Setter Property="Padding" Value="{StaticResource PadControlToolbar}" />
+  </Style>
+  <!-- The mouse hint over the viewport leaves once it has been used (its fade: HeroView.axaml.cs) -->
+  <Style Selector="TextBlock.vphint.seen">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <!-- The hero's hand-lettered name; a narrow page gives part of its band to the hero -->
+  <Style Selector="Panel.nameband">
+    <Setter Property="Height" Value="{StaticResource HeroNameBandHeight}" />
+    <Setter Property="Margin" Value="24,8,24,0" />
+  </Style>
   <Style Selector="Border.vptimeline">
     <Setter Property="Margin" Value="{StaticResource FloatingBarMargin}" />
   </Style>
@@ -355,8 +382,8 @@
     <Style Selector="Border.vptoolbar Button, Border.vptoolbar ToggleButton">
       <Setter Property="Padding" Value="{StaticResource PadControlTight}" />
     </Style>
-    <Style Selector="Border.vptoolbar Border.vdivider">
-      <Setter Property="IsVisible" Value="False" />
+    <Style Selector="Panel.nameband">
+      <Setter Property="Height" Value="{StaticResource HeroNameBandNarrowHeight}" />
     </Style>
     <Style Selector="TextBlock.vphint">
       <Setter Property="Opacity" Value="0" />

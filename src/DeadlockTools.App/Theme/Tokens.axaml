@@ -84,6 +84,8 @@
   <sys:Double x:Key="Space3">24</sys:Double>
   <Thickness x:Key="PadControl">12,6</Thickness>
   <Thickness x:Key="PadControlTight">5,4</Thickness>
+  <!-- The viewport toolbar's buttons: a little closer than elsewhere, so all seven share a row at 1440 wide -->
+  <Thickness x:Key="PadControlToolbar">9,6</Thickness>
   <Thickness x:Key="PadPanel">16</Thickness>
   <Thickness x:Key="PadPage">24</Thickness>
   <sys:Double x:Key="ControlHeight">32</sys:Double>
@@ -108,10 +110,12 @@
   <!-- Hero page: the hand-lettered name's band over the art; the viewport frame overlaps its foot by 24 px -->
   <sys:Double x:Key="HeroNameBandHeight">150</sys:Double>
   <sys:Double x:Key="HeroNameMaxHeight">128</sys:Double>
+  <!-- On a narrow page the name is limited by its width, so a lower band wastes nothing -->
+  <sys:Double x:Key="HeroNameBandNarrowHeight">104</sys:Double>
   <Thickness x:Key="ViewportFrameMargin">16,-24,16,16</Thickness>
   <!-- Minimal viewport: the timeline bar's gap from the edges, above the toolbar bar -->
   <Thickness x:Key="FloatingBarMargin">16,0,16,0</Thickness>
-  <Thickness x:Key="FloatingToolbarMargin">16,6,16,8</Thickness>
+  <Thickness x:Key="FloatingToolbarMargin">8,6,8,8</Thickness>
   <!-- Both on a narrow hero page -->
   <Thickness x:Key="FloatingNarrowMargin">6,0,6,6</Thickness>
 

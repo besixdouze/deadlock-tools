@@ -1,8 +1,10 @@
 using System.ComponentModel;
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using DeadlockTools.App.ViewModels;
 using DeadlockTools.App.Viewport;
 
@@ -10,11 +12,22 @@ namespace DeadlockTools.App.Views;
 
 public sealed partial class HeroView : UserControl
 {
+    /// <summary>True once the user has turned or zoomed a hero in this run of the app: the mouse hint has done its job.</summary>
+    private static bool viewportHintSeen;
+
     private HeroViewModel? model;
 
     public HeroView()
     {
         InitializeComponent();
+        ViewportHint.Classes.Set("seen", viewportHintSeen);
+        if (!DeadlockTools.App.Theme.Motion.Reduced)
+        {
+            ViewportHint.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = DeadlockTools.App.Theme.Motion.Slow }];
+        }
+
+        ViewportHost.AddHandler(PointerPressedEvent, (_, _) => HideViewportHint(), RoutingStrategies.Tunnel, handledEventsToo: true);
+        ViewportHost.AddHandler(PointerWheelChangedEvent, (_, _) => HideViewportHint(), RoutingStrategies.Tunnel, handledEventsToo: true);
         ClipList.SelectionChanged += OnClipSelected;
         ClipList.ContainerPrepared += (_, e) =>
         {
@@ -23,6 +36,12 @@ public sealed partial class HeroView : UserControl
             e.Container.Focusable = !heading;
             e.Container.IsHitTestVisible = !heading;
         };
+    }
+
+    private void HideViewportHint()
+    {
+        viewportHintSeen = true;
+        ViewportHint.Classes.Set("seen", true);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
