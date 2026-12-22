@@ -29,7 +29,11 @@ public static class DialogService
     }
 
     /// <returns>The chosen .exe's path, or null when cancelled.</returns>
-    public static async Task<string?> PickExeAsync(string title, string? start)
+    public static Task<string?> PickExeAsync(string title, string? start) => PickFileAsync(title, start, "Programs", "*.exe");
+
+    /// <param name="start">A file whose folder the picker opens in, when it exists.</param>
+    /// <returns>The chosen file's path, or null when cancelled.</returns>
+    public static async Task<string?> PickFileAsync(string title, string? start, string typeName, string pattern)
     {
         if (owner is null)
         {
@@ -43,7 +47,7 @@ public static class DialogService
             Title = title,
             AllowMultiple = false,
             SuggestedStartLocation = startFolder,
-            FileTypeFilter = [new FilePickerFileType("Programs") { Patterns = ["*.exe"] }],
+            FileTypeFilter = [new FilePickerFileType(typeName) { Patterns = [pattern] }],
         });
         return files.Count == 0 ? null : files[0].TryGetLocalPath();
     }

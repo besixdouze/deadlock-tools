@@ -45,6 +45,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
         studioViewport = services.Settings.ViewportStyle == ViewportStyle.Studio;
         loop = services.Settings.LoopClips;
         services.Blender.StateChanged += OnBlenderChanged;
+        services.Unreal.StateChanged += OnUnrealChanged;
         services.SettingsChanged += OnSettingsChanged;
     }
 
@@ -108,7 +109,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     private string selectionText = "";
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ExportCommand), nameof(ExportFilesCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ExportCommand), nameof(ExportFilesCommand), nameof(SendToUnrealCommand))]
     private int selectedCount;
 
     [ObservableProperty]
@@ -267,14 +268,31 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     private bool weaponInRestPose;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MainActionText))]
+    [NotifyPropertyChangedFor(nameof(MainActionText), nameof(MainDestination), nameof(MainSends), nameof(UnrealIsSecond))]
     [NotifyCanExecuteChangedFor(nameof(ExportCommand))]
     private bool blenderConnected;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MainActionText), nameof(MainDestination), nameof(MainSends), nameof(UnrealIsSecond))]
+    private bool unrealConnected;
+
+    [ObservableProperty]
     private string exportNote = "";
 
-    public string MainActionText => BlenderConnected ? "Send to Blender" : "Export files";
+    /// <summary>Where the main button sends: Blender when it listens, else Unreal Engine when it does, else nowhere.</summary>
+    public ExportDestination MainDestination => BlenderConnected ? ExportDestination.Blender : UnrealConnected ? ExportDestination.Unreal : ExportDestination.Files;
+
+    public string MainActionText => MainDestination switch
+    {
+        ExportDestination.Blender => "Send to Blender",
+        ExportDestination.Unreal => "Send to Unreal Engine",
+        _ => "Export files",
+    };
+
+    public bool MainSends => MainDestination != ExportDestination.Files;
+
+    /// <summary>Both are open: Blender has the main button and Unreal Engine one of its own.</summary>
+    public bool UnrealIsSecond => BlenderConnected && UnrealConnected;
 
     public string ExportFolder => services.Settings.ExportFolder;
 
@@ -286,6 +304,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     {
         var ct = closing.Token;
         BlenderConnected = services.Blender.State.Connected;
+        UnrealConnected = services.Unreal.State.Connected;
         await LoadNameAsync(ct);
         try
         {
@@ -578,20 +597,23 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
 
     private bool CanExport() => Detail is not null && SelectedCount > 0;
 
-    /// <summary>The main action: send when the add-on is listening, else export files.</summary>
+    /// <summary>The main action: send when the add-on or the plugin is listening, else export files.</summary>
     [RelayCommand(CanExecute = nameof(CanExport))]
-    private void Export() => Enqueue(send: BlenderConnected);
+    private void Export() => Enqueue(MainDestination);
 
     [RelayCommand(CanExecute = nameof(CanExport))]
-    private void ExportFiles() => Enqueue(send: false);
+    private void ExportFiles() => Enqueue(ExportDestination.Files);
 
-    private void Enqueue(bool send)
+    [RelayCommand(CanExecute = nameof(CanExport))]
+    private void SendToUnreal() => Enqueue(ExportDestination.Unreal);
+
+    private void Enqueue(ExportDestination destination)
     {
         var clips = rows.Where(static r => r.IsSelected).Select(static r => r.Clip.Path).ToList();
         var settings = services.Settings;
         var request = new ExportRequest(Hero.Id, clips, settings.ExportFolder, IncludeHidden, settings.KeepEveryFrame, Overwrite: true,
             settings.ExportStartPose, WeaponInRestPose ? RestPoseWeapon.Shown : RestPoseWeapon.Hidden);
-        var job = new ExportJob(Hero, request, send, settings.ImportOptions);
+        var job = new ExportJob(Hero, request, destination, settings.ImportOptions);
         services.Exports.Enqueue(job);
         main.ExportBar.Expanded = true;
     }
@@ -606,6 +628,8 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     }
 
     private void OnBlenderChanged(object? sender, BlenderState state) => MainViewModel.Post(() => BlenderConnected = state.Connected);
+
+    private void OnUnrealChanged(object? sender, UnrealState state) => MainViewModel.Post(() => UnrealConnected = state.Connected);
 
     private void OnSettingsChanged(object? sender, Core.Settings.AppSettings settings) => MainViewModel.Post(() =>
     {
@@ -683,6 +707,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
             art?.Dispose();
         }, Theme.Motion.Slow * 2, DispatcherPriority.Background);
         services.Blender.StateChanged -= OnBlenderChanged;
+        services.Unreal.StateChanged -= OnUnrealChanged;
         services.SettingsChanged -= OnSettingsChanged;
         if (Viewport is { } view)
         {

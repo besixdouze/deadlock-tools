@@ -3,6 +3,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DeadlockTools.App.Services;
 using DeadlockTools.Core.Blender;
+using DeadlockTools.Core.Diagnostics;
+using DeadlockTools.Core.Unreal;
 
 namespace DeadlockTools.App.ViewModels;
 
@@ -16,7 +18,9 @@ public sealed partial class ExportsViewModel : ObservableObject
         this.services = services;
         services.Exports.JobFinished += (_, _) => Refresh();
         services.Blender.StateChanged += (_, state) => MainViewModel.Post(() => BlenderConnected = state.Connected);
+        services.Unreal.StateChanged += (_, state) => MainViewModel.Post(() => UnrealConnected = state.Connected);
         blenderConnected = services.Blender.State.Connected;
+        unrealConnected = services.Unreal.State.Connected;
     }
 
     public ExportQueue Queue => services.Exports;
@@ -35,6 +39,9 @@ public sealed partial class ExportsViewModel : ObservableObject
 
     [ObservableProperty]
     private bool blenderConnected;
+
+    [ObservableProperty]
+    private bool unrealConnected;
 
     public bool IsEmpty => Count == 0;
 
@@ -75,6 +82,23 @@ public sealed partial class ExportsViewModel : ObservableObject
                 : $"Not imported: {answer.Error ?? answer.Status}";
         }
         catch (Exception e) when (e is BlenderLinkException or HttpRequestException or IOException)
+        {
+            package.Status = e.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task SendToUnreal(ExportedPackageViewModel package)
+    {
+        package.Status = "Sending to Unreal Engine";
+        try
+        {
+            var progress = new Progress<string>(step => package.Status = step);
+            var answer = await services.Unreal.SendAsync(package.Package.ManifestPath, progress, CancellationToken.None);
+            package.Status = answer.Imported ? $"{answer.Describe()}."
+                : $"{FailureKinds.Describe(FailureKind.UnrealImport)}: {answer.Error ?? answer.Status}";
+        }
+        catch (Exception e) when (e is UnrealLinkException or HttpRequestException or IOException)
         {
             package.Status = e.Message;
         }

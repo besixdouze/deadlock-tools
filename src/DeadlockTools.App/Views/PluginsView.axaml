@@ -26,20 +26,17 @@
           </StackPanel>
         </Border>
 
-        <!-- Planned, and labelled so: the button is there for the plugin to come and stays off until it exists. -->
         <Border Classes="panel">
           <StackPanel Spacing="16">
             <Grid ColumnDefinitions="Auto,*,Auto">
               <Path Classes="icon" Data="{StaticResource IconEngine}" />
               <TextBlock Grid.Column="1" Classes="title" Text="Unreal Engine" Margin="12,0" />
-              <Border Grid.Column="2" Classes="badge"><TextBlock Text="Not available yet" /></Border>
+              <Panel Grid.Column="2">
+                <Border Classes="badge good" IsVisible="{Binding Unreal.Connected}"><TextBlock Text="Connected" /></Border>
+                <Border Classes="badge" IsVisible="{Binding !Unreal.Connected}"><TextBlock Text="Not connected" /></Border>
+              </Panel>
             </Grid>
-            <StackPanel Spacing="12">
-              <TextBlock TextWrapping="Wrap" Text="A plugin that sends heroes into an Unreal Engine project is planned. It is not built yet." />
-              <TextBlock Classes="secondary" TextWrapping="Wrap"
-                         Text="Until then, every export is a glTF 2.0 file, a format Unreal Engine can open by itself. That has not been tested with these heroes yet." />
-              <Button Content="Install the plugin" IsEnabled="False" ToolTip.Tip="Not available yet" ToolTip.ShowOnDisabled="True" />
-            </StackPanel>
+            <views:UnrealPanelView DataContext="{Binding Unreal}" />
           </StackPanel>
         </Border>
       </views:ColumnsPanel>

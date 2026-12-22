@@ -10,6 +10,9 @@ import json
 import os
 from dataclasses import dataclass, field
 
+# The word for this program in messages; the only line that differs from the Unreal plugin's reader.
+PROGRAM = "add-on"
+
 SUPPORTED_SCHEMA = 1
 MANIFEST_NAME = "manifest.json"
 MAX_MANIFEST_BYTES = 8 * 1024 * 1024
@@ -127,8 +130,8 @@ def parse(data, manifest_path):
         raise ManifestError("manifest.json must hold a JSON object.")
     schema = data.get("schema")
     if schema != SUPPORTED_SCHEMA:
-        hint = "update the add-on" if isinstance(schema, int) and schema > SUPPORTED_SCHEMA else "export the hero again"
-        raise ManifestError(f"manifest.json has schema {schema!r}; this add-on reads schema {SUPPORTED_SCHEMA}, so {hint}.")
+        hint = f"update the {PROGRAM}" if isinstance(schema, int) and schema > SUPPORTED_SCHEMA else "export the hero again"
+        raise ManifestError(f"manifest.json has schema {schema!r}; this {PROGRAM} reads schema {SUPPORTED_SCHEMA}, so {hint}.")
 
     folder = os.path.dirname(os.path.abspath(manifest_path))
     app_version = check.string(data, "app_version")

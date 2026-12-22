@@ -25,6 +25,9 @@ public sealed record AppSettings
     /// <summary>blender.exe for installing the add-on; null means the newest one in Program Files.</summary>
     public string? BlenderPath { get; init; }
 
+    /// <summary>The .uproject the Unreal plugin is installed into; null until the user chooses one.</summary>
+    public string? UnrealProject { get; init; }
+
     public long ImageCacheBytes { get; init; } = ImageCache.DefaultMaxBytes;
 
     /// <summary>Show heroes the game has not released on the Characters screen.</summary>

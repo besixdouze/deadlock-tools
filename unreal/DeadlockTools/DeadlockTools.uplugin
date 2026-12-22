@@ -1,0 +1,24 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.1.0",
+  "FriendlyName": "Deadlock Tools",
+  "Description": "Receives hero packages from the Deadlock Tools app and imports them: skeletal mesh, skeleton, materials, textures and one animation sequence per clip. Unofficial, not affiliated with Valve.",
+  "Category": "Importers",
+  "CreatedBy": "Deadlock Tools contributors",
+  "CreatedByURL": "https://github.com/besixdouze/deadlock-tools",
+  "DocsURL": "https://github.com/besixdouze/deadlock-tools",
+  "MarketplaceURL": "",
+  "SupportURL": "https://github.com/besixdouze/deadlock-tools/issues",
+  "EnabledByDefault": true,
+  "CanContainContent": true,
+  "IsBetaVersion": true,
+  "Installed": false,
+  "EditorOnly": true,
+  "Plugins": [
+    { "Name": "PythonScriptPlugin", "Enabled": true },
+    { "Name": "Interchange", "Enabled": true },
+    { "Name": "InterchangeEditor", "Enabled": true },
+    { "Name": "InterchangeAssets", "Enabled": true }
+  ]
+}

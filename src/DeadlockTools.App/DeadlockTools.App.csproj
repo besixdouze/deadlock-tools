@@ -28,6 +28,9 @@
     <!-- The Blender add-on's source, which the app installs with Blender's extension tool. -->
     <None Include="..\..\blender\deadlock_tools_blender\**\*" Exclude="..\..\blender\deadlock_tools_blender\**\__pycache__\**"
           LinkBase="blender\deadlock_tools_blender" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The Unreal Engine plugin, which unreal install copies into a project (MIT, Python and data only). -->
+    <None Include="..\..\unreal\DeadlockTools\**\*" Exclude="..\..\unreal\DeadlockTools\**\__pycache__\**"
+          LinkBase="unreal\DeadlockTools" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DeadlockTools.Core\DeadlockTools.Core.csproj" />

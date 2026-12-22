@@ -44,6 +44,10 @@
                         IsEnabled="{Binding $parent[views:ExportsView].((vm:ExportsViewModel)DataContext).BlenderConnected}"
                         ToolTip.Tip="Imports this package into the open Blender; needs the add-on to be connected"
                         ToolTip.ShowOnDisabled="True" />
+                <Button Content="Send to Unreal" Command="{Binding $parent[views:ExportsView].((vm:ExportsViewModel)DataContext).SendToUnrealCommand}" CommandParameter="{Binding}"
+                        IsEnabled="{Binding $parent[views:ExportsView].((vm:ExportsViewModel)DataContext).UnrealConnected}"
+                        ToolTip.Tip="Imports this package into the open Unreal Engine project; needs the plugin to be connected"
+                        ToolTip.ShowOnDisabled="True" />
               </StackPanel>
             </Grid>
             </Border>

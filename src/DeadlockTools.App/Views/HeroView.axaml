@@ -210,14 +210,17 @@
                         ToolTip.Tip="Blender opens the hero in the A pose. The game binds many weapons at the feet there, so by default the weapon stays hidden until a clip plays." />
               <TextBlock Classes="secondary" Text="{Binding ExportNote, Converter={x:Static views:SoftBreaks.Instance}}" TextWrapping="Wrap" />
               <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ExportCommand}"
-                      ToolTip.Tip="Writes glTF, textures and manifest.json; sends them to Blender when the add-on is connected">
+                      ToolTip.Tip="Writes glTF, textures and manifest.json; sends them to Blender or Unreal Engine when its add-on or plugin is connected">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Path Classes="icon" Data="{StaticResource IconSend}" IsVisible="{Binding BlenderConnected}" Stroke="{StaticResource TextOnAccentBrush}" />
-                  <Path Classes="icon" Data="{StaticResource IconExports}" IsVisible="{Binding !BlenderConnected}" Stroke="{StaticResource TextOnAccentBrush}" />
+                  <Path Classes="icon" Data="{StaticResource IconSend}" IsVisible="{Binding MainSends}" Stroke="{StaticResource TextOnAccentBrush}" />
+                  <Path Classes="icon" Data="{StaticResource IconExports}" IsVisible="{Binding !MainSends}" Stroke="{StaticResource TextOnAccentBrush}" />
                   <TextBlock Text="{Binding MainActionText}" VerticalAlignment="Center" FontWeight="SemiBold" />
                 </StackPanel>
               </Button>
-              <Button Classes="link" Content="Export files only" Command="{Binding ExportFilesCommand}" IsVisible="{Binding BlenderConnected}"
+              <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Send to Unreal Engine"
+                      Command="{Binding SendToUnrealCommand}" IsVisible="{Binding UnrealIsSecond}"
+                      ToolTip.Tip="Writes the same files and imports them into the open Unreal Engine project" />
+              <Button Classes="link" Content="Export files only" Command="{Binding ExportFilesCommand}" IsVisible="{Binding MainSends}"
                       HorizontalAlignment="Center" />
             </StackPanel>
           </Border>

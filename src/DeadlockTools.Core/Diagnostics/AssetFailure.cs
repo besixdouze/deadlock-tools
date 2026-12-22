@@ -21,6 +21,9 @@ public enum FailureKind
     /// <summary>The package was written, Blender could not import it.</summary>
     BlenderImport,
 
+    /// <summary>The package was written, Unreal Engine could not import it.</summary>
+    UnrealImport,
+
     /// <summary>The game folder itself is missing or not a Deadlock install.</summary>
     GameNotFound,
 }
@@ -51,6 +54,7 @@ public static class FailureKinds
         FailureKind.BrokenRelationship => "Broken resource relationship",
         FailureKind.ExportConversion => "Export conversion failure",
         FailureKind.BlenderImport => "Blender import failure",
+        FailureKind.UnrealImport => "Unreal Engine import failure",
         FailureKind.GameNotFound => "Game not found",
         _ => kind.ToString(),
     };
@@ -64,6 +68,7 @@ public static class FailureKinds
         FailureKind.BrokenRelationship => "Usually an overrides.json edit, or a code fix in DeadlockTools.Source2.",
         FailureKind.ExportConversion => "A code fix in DeadlockTools.Source2, or a VRF exporter issue.",
         FailureKind.BlenderImport => "Check the add-on log in Blender's console and the package report.md.",
+        FailureKind.UnrealImport => "Check the editor's Output Log (LogInterchange, LogPython) and the package report.md.",
         FailureKind.GameNotFound => "Pick the Deadlock folder by hand.",
         _ => "",
     };

@@ -3,7 +3,7 @@ namespace DeadlockTools.Cli;
 /// <summary>Command line: a command, positional values, <c>--flags</c> and <c>--option value</c> pairs.</summary>
 internal sealed class CliArgs
 {
-    private static readonly HashSet<string> OptionsWithValue = ["--game", "--out", "--clips", "--db", "--baseline", "--report-file", "--blender", "--fps", "--bones", "--connection"];
+    private static readonly HashSet<string> OptionsWithValue = ["--game", "--out", "--clips", "--db", "--baseline", "--report-file", "--blender", "--fps", "--bones", "--connection", "--to", "--destination"];
 
     private readonly Dictionary<string, string> values = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> flags = new(StringComparer.OrdinalIgnoreCase);
@@ -30,13 +30,13 @@ internal sealed class CliArgs
           changes                     Print what the last index scan found, without scanning.
           export <hero> --out <folder> [--clips a,b,c] [--include-hidden] [--keep-every-frame] [--overwrite]
                  [--start-clip] [--rest-weapon] [--send [the options of send]]
-                                      Write a glTF package for Blender. Without --clips, every graph clip.
+                                      Write a glTF package. Without --clips, every graph clip.
                                       Blender shows the hero in the A pose with the weapon hidden until a clip
                                       plays (--rest-weapon: keep the weapon where the game binds it;
                                       --start-clip: play the start clip instead of the A pose).
-                                      --send: then send it to the open Blender, as send does.
-          send <package folder | manifest.json> [--fps ask|keep|switch] [--bones game|balanced|connected]
-               [--at-cursor] [--keep-timeline]
+                                      --send: then send it to the open Blender or Unreal Engine, as send does.
+          send <package folder | manifest.json> [--to blender|unreal] [--fps ask|keep|switch]
+               [--bones game|balanced|connected] [--at-cursor] [--keep-timeline] [--destination /Game/<folder>]
                                       Send a package to the open Blender (the add-on's listener). It arrives
                                       in its own collection, in the pose the package asks for. --fps: what to do when
                                       the scene already has animation at another frame rate (default: ask).
@@ -44,10 +44,18 @@ internal sealed class CliArgs
                                       next bone, which is easier to pose; the motion stays the same.
                                       --at-cursor: place the hero at the 3D cursor. --keep-timeline: playing a
                                       clip leaves the scene's first and last frame alone.
+                                      --to unreal: send it to the open Unreal Engine project instead (the
+                                      plugin's listener). The hero becomes a skeletal mesh, a skeleton, materials,
+                                      textures and one animation sequence per clip in /Game/DeadlockTools/<hero>
+                                      (--destination: another content folder). Sending a hero again updates it.
           blender status              Show whether a Blender with the add-on is listening.
           blender install [--blender <blender.exe>]
                                       Build the add-on and install it into Blender's user extensions (default:
                                       DEADLOCK_TOOLS_BLENDER, else the newest Blender in Program Files).
+          unreal status               Show whether an Unreal Engine project with the plugin is listening.
+          unreal install <project.uproject>
+                                      Copy the plugin into the project's Plugins folder. It starts with the
+                                      editor; nothing is compiled and the project file is not changed.
           doctor [<hero> ...] [--update-baseline] [--blender <blender.exe>] [--keep | --out <folder>]
                                       Check every released hero: load, count bones and clips, find the weapon,
                                       check textures, test-export one clip and check the package (with
@@ -60,7 +68,8 @@ internal sealed class CliArgs
           --game <folder>             Use this Deadlock folder instead of asking Steam.
                                       DEADLOCK_TOOLS_GAME_DIR does the same.
           --db <file>                 Index database (default: %LOCALAPPDATA%\{Core.Branding.DataFolderName}\index.db).
-          --connection <file>         The add-on's connection file (default: %LOCALAPPDATA%\{Core.Branding.DataFolderName}\blender.json).
+          --connection <file>         The add-on's or plugin's connection file (default: blender.json or
+                                      unreal.json in %LOCALAPPDATA%\{Core.Branding.DataFolderName}).
           --offline                   Do not look for newer overrides.json online.
           --verbose, -v               More output, and the full error report on failure.
           --report                    Print the full error report on failure.

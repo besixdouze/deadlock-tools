@@ -5,6 +5,7 @@ using DeadlockTools.Core.Blender;
 using DeadlockTools.Core.Diagnostics;
 using DeadlockTools.Core.Export;
 using DeadlockTools.Core.Heroes;
+using DeadlockTools.Core.Unreal;
 using DeadlockTools.Source2;
 using DeadlockTools.Source2.Vpk;
 using DeadlockTools.Source2.Export;
@@ -12,6 +13,15 @@ using DeadlockTools.Source2.Heroes;
 using Microsoft.Extensions.Logging;
 
 namespace DeadlockTools.App.Services;
+
+/// <summary>Where a package goes once it is written.</summary>
+public enum ExportDestination
+{
+    /// <summary>Nowhere: the files in the export folder are the result.</summary>
+    Files,
+    Blender,
+    Unreal,
+}
 
 public enum ExportJobState
 {
@@ -25,18 +35,18 @@ public enum ExportJobState
     Cancelled,
 }
 
-/// <summary>One export, and optionally its send to Blender. Changes arrive on the interface thread.</summary>
+/// <summary>One export, and optionally its send to Blender or Unreal Engine. Changes arrive on the interface thread.</summary>
 public sealed partial class ExportJob : ObservableObject
 {
     private CancellationTokenSource? cancel;
 
     /// <param name="request">What to write; its clips are the paths the hero screen selected.</param>
-    /// <param name="import">How Blender takes it, when <paramref name="send"/> is on.</param>
-    public ExportJob(HeroSummary hero, ExportRequest request, bool send, BlenderImportOptions import)
+    /// <param name="import">How Blender takes it, when that is the <paramref name="destination"/>.</param>
+    public ExportJob(HeroSummary hero, ExportRequest request, ExportDestination destination, BlenderImportOptions import)
     {
         Hero = hero;
         Request = request;
-        Send = send;
+        Destination = destination;
         Import = import;
     }
 
@@ -46,7 +56,12 @@ public sealed partial class ExportJob : ObservableObject
 
     public IReadOnlyList<string> Clips => Request.Clips;
 
-    public bool Send { get; }
+    public ExportDestination Destination { get; }
+
+    public bool Send => Destination != ExportDestination.Files;
+
+    /// <summary>The destination as the interface writes it.</summary>
+    public string DestinationName => Destination == ExportDestination.Unreal ? "Unreal Engine" : "Blender";
 
     /// <summary>The options of the latest send: sending again takes the ones chosen by then.</summary>
     public BlenderImportOptions Import { get; internal set; }
@@ -122,8 +137,8 @@ public sealed partial class ExportJob : ObservableObject
     {
         ExportJobState.Queued => "Queued",
         ExportJobState.Exporting => "Exporting",
-        ExportJobState.Sending => "Sending to Blender",
-        ExportJobState.Done => Send ? "In Blender" : "Exported",
+        ExportJobState.Sending => $"Sending to {DestinationName}",
+        ExportJobState.Done => Send ? $"In {DestinationName}" : "Exported",
         ExportJobState.WaitingForBlender => "Blender is asking",
         ExportJobState.Failed => "Failed",
         ExportJobState.Cancelled => "Cancelled",
@@ -163,7 +178,7 @@ public sealed partial class ExportJob : ObservableObject
 /// Runs exports one at a time on a worker thread, each with its own read-only game session so browsing never
 /// waits for an export. The session closes when the queue is empty, which frees what the export decoded.
 /// </summary>
-public sealed class ExportQueue(GameService game, BlenderService blender, ILoggerFactory loggers) : IDisposable
+public sealed class ExportQueue(GameService game, BlenderService blender, UnrealService unreal, ILoggerFactory loggers) : IDisposable
 {
     private readonly ILogger logger = loggers.CreateLogger("export");
     private readonly Lock gate = new();
@@ -190,7 +205,7 @@ public sealed class ExportQueue(GameService game, BlenderService blender, ILogge
         Schedule(job);
     }
 
-    /// <summary>Sends a finished package to Blender again, with the options chosen now.</summary>
+    /// <summary>Sends a finished package to its destination again; Blender takes it with the options chosen now.</summary>
     public async Task SendAgainAsync(ExportJob job, BlenderImportOptions import)
     {
         if (job.Result is null)
@@ -320,13 +335,39 @@ public sealed class ExportQueue(GameService game, BlenderService blender, ILogge
         await OnUi(() =>
         {
             job.State = ExportJobState.Sending;
-            job.Step = "Sending to Blender";
+            job.Step = $"Sending to {job.DestinationName}";
             job.Fraction = null;
         });
 
         try
         {
             var progress = new Progress<string>(step => Post(() => job.Step = step));
+            if (job.Destination == ExportDestination.Unreal)
+            {
+                var imported = await unreal.SendAsync(result.ManifestPath, progress, ct).ConfigureAwait(false);
+                await OnUi(() =>
+                {
+                    foreach (var warning in imported.Warnings.Where(w => !job.Warnings.Contains(w)))
+                    {
+                        job.Warnings.Add(warning);
+                    }
+
+                    if (imported.Imported)
+                    {
+                        job.State = ExportJobState.Done;
+                        job.Step = imported.Describe();
+                        job.Message = $"In the Content Browser: {imported.Folder}.";
+                    }
+                    else
+                    {
+                        job.State = ExportJobState.Failed;
+                        job.Step = "Unreal Engine did not import the package";
+                        job.Message = $"{FailureKinds.Describe(FailureKind.UnrealImport)}: {imported.Error ?? imported.Status}";
+                    }
+                });
+                return;
+            }
+
             var answer = await blender.SendAsync(result.ManifestPath, job.Import, progress, ct).ConfigureAwait(false);
             await OnUi(() =>
             {
@@ -363,7 +404,7 @@ public sealed class ExportQueue(GameService game, BlenderService blender, ILogge
                 job.Step = "Send cancelled; the package is on disk";
             });
         }
-        catch (Exception e) when (e is BlenderLinkException or HttpRequestException or IOException)
+        catch (Exception e) when (e is BlenderLinkException or UnrealLinkException or HttpRequestException or IOException)
         {
             logger.LogWarning(e, "Send of {Hero} failed", job.Hero.Id);
             await OnUi(() =>

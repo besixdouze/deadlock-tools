@@ -42,7 +42,7 @@ if (options.Command is "--version" or "version")
     return ExitCodes.Ok;
 }
 
-// Commands that talk to Blender, not the game: they work without a Deadlock install.
+// Commands that talk to Blender or Unreal Engine, not the game: they work without a Deadlock install.
 try
 {
     switch (options.Command)
@@ -51,6 +51,8 @@ try
             return BlenderCommand.Send(options);
         case "blender":
             return BlenderCommand.Blender(options);
+        case "unreal":
+            return UnrealCommand.Unreal(options);
     }
 }
 catch (UsageException e)
@@ -157,8 +159,8 @@ try
 
             if (options.Has("--send"))
             {
-                // The export stands even if Blender is not there; the exit code reports the worse of the two.
-                return Math.Max(code, BlenderCommand.SendManifest(exported.ManifestPath, options, exported.Warnings));
+                // The export stands even if nobody is listening; the exit code reports the worse of the two.
+                return Math.Max(code, BlenderCommand.SendTo(exported.ManifestPath, options, exported.Warnings));
             }
 
             return code;
