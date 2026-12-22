@@ -7,7 +7,8 @@ namespace DeadlockTools.App.Services;
 /// <param name="Connected">The add-on answered a status request.</param>
 /// <param name="Summary">One line for the interface, e.g. "Blender 5.2.2, add-on 0.1.0".</param>
 /// <param name="Problem">Why not, in the words of <see cref="BlenderLinkException"/>.</param>
-public sealed record BlenderState(bool Connected, string Summary, string? Problem, BlenderConnection? Connection)
+/// <param name="AddonVersion">The add-on that answered; null while not connected.</param>
+public sealed record BlenderState(bool Connected, string Summary, string? Problem, BlenderConnection? Connection, string? AddonVersion = null)
 {
     public static BlenderState Unknown { get; } = new(false, "Not checked yet", null, null);
 }
@@ -41,11 +42,11 @@ public sealed class BlenderService : IDisposable
     public Task<BlenderState> RefreshAsync(CancellationToken ct) => CheckAsync(ct);
 
     /// <summary>Sends a package and waits for Blender's answer.</summary>
-    public async Task<BlenderImportResult> SendAsync(string manifestPath, FrameRateChoice frameRate, IProgress<string>? progress, CancellationToken ct)
+    public async Task<BlenderImportResult> SendAsync(string manifestPath, BlenderImportOptions options, IProgress<string>? progress, CancellationToken ct)
     {
         var link = new BlenderLink(http, BlenderConnection.Read(connectionPath));
         logger.LogInformation("Sending {Manifest} to Blender on port {Port}", manifestPath, link.Connection.Port);
-        var result = await link.ImportAsync(manifestPath, frameRate, progress, ct).ConfigureAwait(false);
+        var result = await link.ImportAsync(manifestPath, options, progress, ct).ConfigureAwait(false);
         logger.LogInformation("Blender answered {Status}: {Error}", result.Status, result.Error ?? "");
         return result;
     }
@@ -81,7 +82,8 @@ public sealed class BlenderService : IDisposable
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 timeout.CancelAfter(TimeSpan.FromSeconds(2));
                 var status = await new BlenderLink(http, connection).StatusAsync(timeout.Token).ConfigureAwait(false);
-                next = new BlenderState(true, $"Blender {status.BlenderVersion ?? connection.BlenderVersion}, add-on {status.AddonVersion ?? connection.AddonVersion}", null, connection);
+                var addon = status.AddonVersion ?? connection.AddonVersion;
+                next = new BlenderState(true, $"Blender {status.BlenderVersion ?? connection.BlenderVersion}, add-on {addon}", null, connection, addon);
             }
         }
         catch (BlenderLinkException e)

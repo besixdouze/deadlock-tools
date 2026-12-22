@@ -117,7 +117,7 @@ public class BlenderLinkTests
         }));
 
         var manifest = Path.Combine(folder, "manifest.json");
-        var result = await new BlenderLink(http, Connection()).ImportAsync(manifest, FrameRateChoice.Keep, null, CancellationToken.None);
+        var result = await new BlenderLink(http, Connection()).ImportAsync(manifest, new BlenderImportOptions(FrameRateChoice.Keep, BoneDirection.Connected, AtCursor: true, FitTimeline: false), null, CancellationToken.None);
 
         Assert.That(result.Imported, Is.True);
         Assert.That((result.Collection, result.Actions, result.StartAction, result.Fps), Is.EqualTo(("Haze.001", 197, "Haze | weapon_stand_idle", 30.0)));
@@ -134,6 +134,24 @@ public class BlenderLinkTests
         var body = JsonNode.Parse(requests[0].Body!)!;
         Assert.That(body["manifest"]!.GetValue<string>(), Is.EqualTo(manifest));
         Assert.That(body["frame_rate"]!.GetValue<string>(), Is.EqualTo("keep"));
+        Assert.That(body["bones"]!.GetValue<string>(), Is.EqualTo("connected"));
+        Assert.That((body["at_cursor"]!.GetValue<bool>(), body["fit_timeline"]!.GetValue<bool>()), Is.EqualTo((true, false)));
+    }
+
+    [Test]
+    public void OnlyChosenOptionsAskForANewerAddon()
+    {
+        var chosen = new BlenderImportOptions(Bones: BoneDirection.Balanced);
+        Assert.Multiple(() =>
+        {
+            Assert.That(chosen.NeedsNewerAddon("0.1.0"), Is.True);
+            Assert.That(chosen.NeedsNewerAddon(null), Is.True);
+            Assert.That(chosen.NeedsNewerAddon(BlenderImportOptions.NeedsAddon.ToString()), Is.False);
+            Assert.That(new BlenderImportOptions(FrameRateChoice.Switch).NeedsNewerAddon("0.1.0"), Is.False, "0.1.0 knows the frame rate rule");
+        });
+        var toml = File.ReadAllText(Path.Combine(ArchitectureTests.RepoRoot(), "blender", AddonInstaller.AddonFolderName, "blender_manifest.toml"));
+        var shipped = Regex.Match(toml, "(?m)^version = \"(.+)\"").Groups[1].Value;
+        Assert.That(chosen.NeedsNewerAddon(shipped), Is.False, "the add-on in this repository knows every option");
     }
 
     [Test]
@@ -143,7 +161,7 @@ public class BlenderLinkTests
         {
             Content = new StringContent("""{"status": "failed", "error": "Only a manifest.json can be imported, not x.gltf."}""", Encoding.UTF8, "application/json"),
         }));
-        var result = await new BlenderLink(http, Connection()).ImportAsync(Path.Combine(folder, "x.gltf"), FrameRateChoice.Ask, null, CancellationToken.None);
+        var result = await new BlenderLink(http, Connection()).ImportAsync(Path.Combine(folder, "x.gltf"), new BlenderImportOptions(), null, CancellationToken.None);
         Assert.That((result.Status, result.Error), Is.EqualTo(("failed", "Only a manifest.json can be imported, not x.gltf.")));
     }
 
@@ -241,7 +259,7 @@ public class BlenderAddonTests
             var status = await link.StatusAsync(CancellationToken.None);
             Assert.That(status.Protocol, Is.EqualTo(1));
 
-            var result = await link.ImportAsync(Path.Combine(folder, "Testy_1", "manifest.json"), FrameRateChoice.Ask, null, CancellationToken.None);
+            var result = await link.ImportAsync(Path.Combine(folder, "Testy_1", "manifest.json"), new BlenderImportOptions(), null, CancellationToken.None);
             Assert.That(result.Status, Is.EqualTo("imported"), result.Error);
             Assert.That((result.Hero, result.Collection, result.Actions, result.StartAction), Is.EqualTo(("Testy", "Testy", 4, "Testy | weapon_stand_idle")));
             Assert.That(result.FrameRange, Is.EqualTo(new[] { 1, 31 }));

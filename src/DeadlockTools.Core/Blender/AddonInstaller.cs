@@ -69,6 +69,19 @@ public static class AddonInstaller
         return null;
     }
 
+    /// <summary>The version of the add-on that comes with this app, or null when its files are missing.</summary>
+    public static Version? ShippedVersion()
+    {
+        if (FindAddonSource() is not { } source)
+        {
+            return null;
+        }
+
+        const string prefix = "version = \"";
+        var line = File.ReadLines(Path.Combine(source, "blender_manifest.toml")).FirstOrDefault(static l => l.StartsWith(prefix, StringComparison.Ordinal));
+        return Version.TryParse(line?[prefix.Length..].TrimEnd().TrimEnd('"'), out var version) ? version : null;
+    }
+
     /// <summary>Builds the add-on from <paramref name="source"/> and installs and enables it in the user's Blender.</summary>
     public static async Task<AddonInstallResult> InstallAsync(string blender, string source, IProgress<string>? progress, CancellationToken ct)
     {

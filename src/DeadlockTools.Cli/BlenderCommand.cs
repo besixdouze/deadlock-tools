@@ -29,13 +29,18 @@ internal static class BlenderCommand
     /// </summary>
     public static int SendManifest(string manifest, CliArgs options, IReadOnlyCollection<string>? shown = null)
     {
-        var frameRate = ParseFrameRate(options.Value("--fps"));
+        var import = new BlenderImportOptions(ParseFrameRate(options.Value("--fps")), ParseBones(options.Value("--bones")),
+            options.Has("--at-cursor"), FitTimeline: !options.Has("--keep-timeline"));
         try
         {
             using var http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
             var link = new BlenderLink(http, BlenderConnection.Read(options.Value("--connection") ?? BlenderConnection.DefaultPath));
             var where = $"Blender {link.Connection.BlenderVersion} (add-on {link.Connection.AddonVersion}) on 127.0.0.1:{link.Connection.Port}";
             Console.Error.WriteLine($"  Sending {Path.GetFullPath(manifest)} to {where}");
+            if (import.NeedsNewerAddon(link.Connection.AddonVersion))
+            {
+                Console.Error.WriteLine($"  Add-on {link.Connection.AddonVersion} does not know --bones, --at-cursor or --keep-timeline and leaves them out. Update it: {Branding.ExeName} blender install");
+            }
 
             var last = "";
             var progress = new Commands.SyncProgress<string>(step =>
@@ -46,7 +51,7 @@ internal static class BlenderCommand
                     last = step;
                 }
             });
-            var result = link.ImportAsync(manifest, frameRate, progress, CancellationToken.None).GetAwaiter().GetResult();
+            var result = link.ImportAsync(manifest, import, progress, CancellationToken.None).GetAwaiter().GetResult();
             return Print(result, where, shown ?? []);
         }
         catch (BlenderLinkException e)
@@ -146,5 +151,13 @@ internal static class BlenderCommand
         "keep" => FrameRateChoice.Keep,
         "switch" => FrameRateChoice.Switch,
         _ => throw new UsageException("--fps takes ask, keep or switch."),
+    };
+
+    private static BoneDirection ParseBones(string? value) => value?.ToLowerInvariant() switch
+    {
+        null or "game" => BoneDirection.Game,
+        "balanced" => BoneDirection.Balanced,
+        "connected" => BoneDirection.Connected,
+        _ => throw new UsageException("--bones takes game, balanced or connected."),
     };
 }

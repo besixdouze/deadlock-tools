@@ -81,7 +81,7 @@ public sealed partial class ExportBarViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private Task SendAgain(ExportJob job) => services.Exports.SendAgainAsync(job);
+    private Task SendAgain(ExportJob job) => services.Exports.SendAgainAsync(job, services.Settings.ImportOptions);
 
     [RelayCommand]
     private static Task CopyReport(ExportJob job) => ClipboardService.SetTextAsync(job.Report ?? job.Message ?? job.Step);

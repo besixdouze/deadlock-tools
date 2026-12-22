@@ -63,10 +63,10 @@ def process_one(source):
         return None
     try:
         with _window_override():
-            result = importer.import_package(job.package, bpy.context, job.frame_rate)
+            result = importer.import_package(job.package, bpy.context, job.frame_rate, **job.options)
         job.finish(result)
     except importer.NeedsAnswer as e:
-        ask_frame_rate(job.package.manifest_path, str(e))
+        ask_frame_rate(job.package.manifest_path, str(e), **job.options)
         job.finish({"status": "needs_answer", "error": str(e), "scene_fps": e.scene_fps, "clip_fps": e.clip_fps})
     except importer.ImportFailed as e:
         job.finish({"status": "failed", "error": str(e)})
@@ -76,11 +76,15 @@ def process_one(source):
     return job
 
 
-def ask_frame_rate(manifest_path, message):
-    """Keep the question in the panel and, with a window open, ask in a dialog straight away."""
-    scene = bpy.context.scene
-    scene.deadlock_tools.pending_manifest = manifest_path
-    scene.deadlock_tools.pending_message = message
+def ask_frame_rate(manifest_path, message, bones="game", at_cursor=False, fit_timeline=True):
+    """Keep the question in the panel and, with a window open, ask in a dialog straight away. The other choices wait
+    with it, so the answer imports the package as it was asked for."""
+    pending = bpy.context.scene.deadlock_tools
+    pending.pending_manifest = manifest_path
+    pending.pending_message = message
+    pending.pending_bones = bones
+    pending.pending_at_cursor = at_cursor
+    pending.pending_fit_timeline = fit_timeline
     if bpy.app.background:
         return
     try:

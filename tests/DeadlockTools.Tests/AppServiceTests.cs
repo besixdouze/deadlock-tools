@@ -1,5 +1,7 @@
 using DeadlockTools.Core.Blender;
 using DeadlockTools.Core.Cache;
+using DeadlockTools.Core.Clips;
+using DeadlockTools.Core.Export;
 using DeadlockTools.Core.Settings;
 using NUnit.Framework;
 
@@ -98,6 +100,40 @@ public class AppSettingsTests
             Assert.That(loaded.RecentHeroes, Is.EqualTo(new[] { "hero_atlas", "hero_haze" }));
             Assert.That(loaded with { RecentHeroes = settings.RecentHeroes }, Is.EqualTo(settings), "the list is compared above; records compare lists by reference");
             Assert.That(problem, Is.Null);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Test]
+    public void ExportOptionsRoundTripAndNoClipsStaysNoClips()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"dt-settings-{Guid.NewGuid():N}.json");
+        try
+        {
+            var settings = new AppSettings
+            {
+                ClipsOnOpen = null,
+                KeepEveryFrame = true,
+                ExportStartPose = StartPose.Clip,
+                BoneDirection = BoneDirection.Connected,
+                PlaceAtCursor = true,
+                FitTimeline = false,
+                LoopClips = false,
+            };
+            settings.Save(path);
+            var loaded = AppSettings.Load(path, out var problem);
+            Assert.That(problem, Is.Null);
+            Assert.That(loaded with { RecentHeroes = settings.RecentHeroes }, Is.EqualTo(settings));
+            Assert.That(loaded.ImportOptions, Is.EqualTo(new BlenderImportOptions(FrameRateChoice.Ask, BoneDirection.Connected, AtCursor: true, FitTimeline: false)));
+
+            File.WriteAllText(path, "{ \"ClipsOnOpen\": \"Everything\" }");
+            Assert.That(AppSettings.Load(path, out _).ClipsOnOpen, Is.EqualTo(ClipPreset.Everything), "stored by name");
+            File.WriteAllText(path, "{}");
+            var older = AppSettings.Load(path, out _);
+            Assert.That((older.ClipsOnOpen, older.LoopClips, older.FitTimeline), Is.EqualTo(((ClipPreset?)ClipPreset.Essentials, true, true)), "a file from before these settings");
         }
         finally
         {

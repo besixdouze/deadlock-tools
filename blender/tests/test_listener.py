@@ -114,6 +114,20 @@ class ListenerTests(unittest.TestCase):
         self.assertIsNone(jobs.process_one(self.listener))
         self.assertEqual(self.call("GET", "/v1/jobs/999")[0], 404)
 
+    def test_the_import_options_reach_the_importer(self):
+        for wrong in ({"bones": "sideways"}, {"at_cursor": "yes"}, {"fit_timeline": 1}):
+            self.assertEqual(self.call("POST", "/v1/import", {"manifest": self.manifest, "wait": 0, **wrong})[0], 400, wrong)
+        self.assertEqual(self.listener.queued(), 0)
+
+        bpy.context.scene.cursor.location = (0, 4, 0)
+        self.call("POST", "/v1/import", {"manifest": self.manifest, "wait": 0, "bones": "connected", "at_cursor": True,
+                                         "fit_timeline": False})
+        job = jobs.process_one(self.listener)
+        self.assertEqual(job.state["status"], "imported", job.state)
+        rig = bpy.data.objects[job.state["rig"]]
+        self.assertAlmostEqual(rig.matrix_world.translation.y, 4, places=4)
+        self.assertFalse(rig.deadlock_tools.fit_timeline)
+
     def test_a_frame_rate_question_comes_back_to_the_app(self):
         empty = bpy.data.objects.new("animated", None)
         bpy.context.scene.collection.objects.link(empty)

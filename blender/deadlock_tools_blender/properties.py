@@ -51,6 +51,8 @@ class DEADLOCK_TOOLS_PG_hero(PropertyGroup):
     collection: PointerProperty(type=bpy.types.Collection)
     clips: CollectionProperty(type=DEADLOCK_TOOLS_PG_clip)
     clip_index: IntProperty(name="Clip", default=0, min=0)
+    fit_timeline: BoolProperty(name="Fit the timeline", default=True,
+                               description="Playing a clip sets the scene's start and end frame to it")
     clip_filter: StringProperty(name="Search", description="Show clips whose name or path contains these words",
                                 options={"TEXTEDIT_UPDATE"})
     weapon_parts: CollectionProperty(type=DEADLOCK_TOOLS_PG_weapon_part)
@@ -95,6 +97,9 @@ class DEADLOCK_TOOLS_PG_scene(PropertyGroup):
     # A package waiting for the frame-rate answer.
     pending_manifest: StringProperty()
     pending_message: StringProperty()
+    pending_bones: StringProperty(default="game")
+    pending_at_cursor: BoolProperty()
+    pending_fit_timeline: BoolProperty(default=True)
 
 
 CLASSES = (

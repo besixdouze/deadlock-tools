@@ -30,32 +30,26 @@ public sealed partial class ExportJob : ObservableObject
 {
     private CancellationTokenSource? cancel;
 
-    public ExportJob(HeroSummary hero, IReadOnlyList<string> clips, string outputFolder, bool includeHidden, bool weaponInRestPose, bool send, FrameRateChoice frameRate)
+    /// <param name="request">What to write; its clips are the paths the hero screen selected.</param>
+    /// <param name="import">How Blender takes it, when <paramref name="send"/> is on.</param>
+    public ExportJob(HeroSummary hero, ExportRequest request, bool send, BlenderImportOptions import)
     {
         Hero = hero;
-        Clips = clips;
-        OutputFolder = outputFolder;
-        IncludeHidden = includeHidden;
-        WeaponInRestPose = weaponInRestPose;
+        Request = request;
         Send = send;
-        FrameRate = frameRate;
+        Import = import;
     }
 
     public HeroSummary Hero { get; }
 
-    /// <summary>Clip paths, as the hero screen selected them.</summary>
-    public IReadOnlyList<string> Clips { get; }
+    public ExportRequest Request { get; }
 
-    public string OutputFolder { get; }
-
-    public bool IncludeHidden { get; }
-
-    /// <summary>Keep the weapon visible in the rest (A) pose; by default Blender hides it until a clip plays.</summary>
-    public bool WeaponInRestPose { get; }
+    public IReadOnlyList<string> Clips => Request.Clips;
 
     public bool Send { get; }
 
-    public FrameRateChoice FrameRate { get; }
+    /// <summary>The options of the latest send: sending again takes the ones chosen by then.</summary>
+    public BlenderImportOptions Import { get; internal set; }
 
     public DateTime Created { get; } = DateTime.Now;
 
@@ -196,14 +190,15 @@ public sealed class ExportQueue(GameService game, BlenderService blender, ILogge
         Schedule(job);
     }
 
-    /// <summary>Sends a finished package to Blender again.</summary>
-    public async Task SendAgainAsync(ExportJob job)
+    /// <summary>Sends a finished package to Blender again, with the options chosen now.</summary>
+    public async Task SendAgainAsync(ExportJob job, BlenderImportOptions import)
     {
         if (job.Result is null)
         {
             return;
         }
 
+        job.Import = import;
         var ct = job.Begin();
         await SendAsync(job, job.Result, ct);
     }
@@ -256,16 +251,14 @@ public sealed class ExportQueue(GameService game, BlenderService blender, ILogge
                     session ??= GameSession.Open(install, loggers.CreateLogger("vrf"));
                     var overrides = game.State.Overrides?.File;
                     var exporter = new GltfPackageExporter(session, new HeroCatalog(session, overrides), overrides);
-                    var request = new ExportRequest(job.Hero.Id, job.Clips, job.OutputFolder, IncludeHiddenMeshes: job.IncludeHidden, Overwrite: true,
-                        RestPoseWeapon: job.WeaponInRestPose ? RestPoseWeapon.Shown : RestPoseWeapon.Hidden);
                     var progress = new Progress<JobProgress>(p => Post(() =>
                     {
                         job.Step = p.ToString();
                         job.Fraction = p.Current is { } c && p.Total is { } t && t > 0 ? (double)c / t : null;
                     }));
 
-                    logger.LogInformation("Exporting {Hero} with {Clips} clips to {Folder}", job.Hero.Id, job.Clips.Count, job.OutputFolder);
-                    result = await exporter.ExportAsync(request, progress, ct).ConfigureAwait(false);
+                    logger.LogInformation("Exporting {Hero} with {Clips} clips to {Folder}", job.Hero.Id, job.Clips.Count, job.Request.OutputFolder);
+                    result = await exporter.ExportAsync(job.Request, progress, ct).ConfigureAwait(false);
                     logger.LogInformation("Exported {Folder} in {Seconds:0.0} s with {Warnings} warnings", result.PackageFolder, result.Elapsed.TotalSeconds, result.Warnings.Count);
                 }
                 catch (OperationCanceledException)
@@ -334,7 +327,7 @@ public sealed class ExportQueue(GameService game, BlenderService blender, ILogge
         try
         {
             var progress = new Progress<string>(step => Post(() => job.Step = step));
-            var answer = await blender.SendAsync(result.ManifestPath, job.FrameRate, progress, ct).ConfigureAwait(false);
+            var answer = await blender.SendAsync(result.ManifestPath, job.Import, progress, ct).ConfigureAwait(false);
             await OnUi(() =>
             {
                 foreach (var warning in answer.Warnings.Where(w => !job.Warnings.Contains(w)))
@@ -346,7 +339,7 @@ public sealed class ExportQueue(GameService game, BlenderService blender, ILogge
                 {
                     job.State = ExportJobState.WaitingForBlender;
                     job.Step = "Blender is asking about the frame rate";
-                    job.Message = $"{answer.Error} Answer in Blender, or choose a frame rate rule in Settings and send again.";
+                    job.Message = $"{answer.Error} Answer in Blender, or choose a frame rate rule in Export options and send again.";
                 }
                 else if (!answer.Imported)
                 {

@@ -69,7 +69,7 @@ public sealed partial class ExportsViewModel : ObservableObject
         try
         {
             var progress = new Progress<string>(step => package.Status = step);
-            var answer = await services.Blender.SendAsync(package.Package.ManifestPath, services.Settings.SendFrameRate, progress, CancellationToken.None);
+            var answer = await services.Blender.SendAsync(package.Package.ManifestPath, services.Settings.ImportOptions, progress, CancellationToken.None);
             package.Status = answer.Imported ? $"In Blender as \"{answer.Collection}\""
                 : answer.NeedsAnswer ? $"Blender is asking: {answer.Error}"
                 : $"Not imported: {answer.Error ?? answer.Status}";

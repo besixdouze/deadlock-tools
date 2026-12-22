@@ -2,6 +2,8 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using DeadlockTools.Core.Blender;
 using DeadlockTools.Core.Cache;
+using DeadlockTools.Core.Clips;
+using DeadlockTools.Core.Export;
 using DeadlockTools.Core.Viewport;
 
 namespace DeadlockTools.Core.Settings;
@@ -28,9 +30,34 @@ public sealed record AppSettings
     /// <summary>Show heroes the game has not released on the Characters screen.</summary>
     public bool ShowUnreleased { get; init; }
 
+    /// <summary>The clips ticked for export when a hero opens; null ticks none.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<ClipPreset>))]
+    public ClipPreset? ClipsOnOpen { get; init; } = ClipPreset.Essentials;
+
+    /// <summary>Write every animation frame instead of leaving out the ones that follow from their neighbours.</summary>
+    public bool KeepEveryFrame { get; init; }
+
+    /// <summary>What Blender shows right after an import.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<StartPose>))]
+    public StartPose ExportStartPose { get; init; } = StartPose.Rest;
+
+    /// <summary>How Blender draws the bones.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<BoneDirection>))]
+    public BoneDirection BoneDirection { get; init; } = BoneDirection.Game;
+
+    /// <summary>Blender puts the hero at its 3D cursor instead of the scene's origin.</summary>
+    public bool PlaceAtCursor { get; init; }
+
+    /// <summary>Blender sets the scene's frame range to a clip when it plays.</summary>
+    public bool FitTimeline { get; init; } = true;
+
     /// <summary>What Blender does when the scene's frame rate differs from the clips'.</summary>
     [JsonConverter(typeof(JsonStringEnumConverter<FrameRateChoice>))]
     public FrameRateChoice SendFrameRate { get; init; } = FrameRateChoice.Ask;
+
+    /// <summary>The settings Blender needs with every package.</summary>
+    [JsonIgnore]
+    public BlenderImportOptions ImportOptions => new(SendFrameRate, BoneDirection, PlaceAtCursor, FitTimeline);
 
     /// <summary>Export meshes the default body group hides.</summary>
     public bool IncludeHiddenMeshes { get; init; }
@@ -41,6 +68,18 @@ public sealed record AppSettings
     /// <summary>How the hero screen's viewport looks.</summary>
     [JsonConverter(typeof(JsonStringEnumConverter<ViewportStyle>))]
     public ViewportStyle ViewportStyle { get; init; } = ViewportStyle.Minimal;
+
+    /// <summary>Clips start over at their end in the preview.</summary>
+    public bool LoopClips { get; init; } = true;
+
+    /// <summary>Draw the preview in a child window of its own: for telling a driver problem from an app problem.</summary>
+    public bool NativeViewport { get; init; }
+
+    /// <summary>Write debug lines to the log and the Console as well.</summary>
+    public bool DetailedLog { get; init; }
+
+    /// <summary>Log how much memory the app holds after each hero closes.</summary>
+    public bool LogMemory { get; init; }
 
     /// <summary>Look for a new version of the app once at start (installed copies only).</summary>
     public bool CheckForUpdates { get; init; } = true;

@@ -10,12 +10,16 @@ import re
 import time
 
 import bpy
+from mathutils import Matrix
 
 from . import package as package_module
 
 WEAPON_GROUP = "DT weapon"
 WEAPON_MODIFIER = "DT hide weapon"
 FRAME_RATE_CHOICES = ("ask", "keep", "switch")
+# The app's words for the glTF importer's bone directions. It turns the clips' keys with the bones, so the motion is
+# the same in all three.
+BONE_DIRECTIONS = {"game": "BLENDER", "balanced": "TEMPERANCE", "connected": "FORTUNE"}
 
 
 class NeedsAnswer(Exception):
@@ -99,10 +103,15 @@ def _ensure_object_mode(context):
         raise ImportFailed(f"Switch to Object Mode first ({e}).") from None
 
 
-def import_package(pkg, context=None, frame_rate="ask"):
-    """Import a checked package (package.load). Returns a summary dict. Raises NeedsAnswer or ImportFailed."""
+def import_package(pkg, context=None, frame_rate="ask", bones="game", at_cursor=False, fit_timeline=True):
+    """Import a checked package (package.load). Returns a summary dict. Raises NeedsAnswer or ImportFailed.
+
+    bones: the direction bones are drawn in, a key of BONE_DIRECTIONS. at_cursor: stand the hero on the 3D cursor
+    instead of the origin. fit_timeline: playing a clip sets the scene's frame range to it."""
     if frame_rate not in FRAME_RATE_CHOICES:
         raise ValueError(f"frame_rate must be one of {FRAME_RATE_CHOICES}")
+    if bones not in BONE_DIRECTIONS:
+        raise ValueError(f"bones must be one of {tuple(BONE_DIRECTIONS)}")
     context = context or bpy.context
     started = time.monotonic()
     scene = context.scene
@@ -117,7 +126,7 @@ def import_package(pkg, context=None, frame_rate="ask"):
     scene.collection.children.link(collection)
     try:
         result = bpy.ops.import_scene.gltf(
-            filepath=pkg.gltf_path, disable_bone_shape=True, bone_heuristic="BLENDER",
+            filepath=pkg.gltf_path, disable_bone_shape=True, bone_heuristic=BONE_DIRECTIONS[bones],
             guess_original_bind_pose=True, import_pack_images=False, import_scene_as_collection=False,
             import_select_created_objects=False)
         if "FINISHED" not in result:
@@ -126,6 +135,8 @@ def import_package(pkg, context=None, frame_rate="ask"):
         actions = [a for a in bpy.data.actions if a not in old_actions]
         rig = _tidy(collection, objects, warnings)
         clips = _map_clips(pkg, objects, actions, warnings)
+        if at_cursor:
+            _move_to(scene.cursor.location, objects)
         _store(pkg, rig, collection, clips, objects, warnings + ([fps_warning] if fps_warning else []))
     except Exception as e:
         _undo(collection, old_objects, old_actions, old_collections)
@@ -134,6 +145,7 @@ def import_package(pkg, context=None, frame_rate="ask"):
         raise ImportFailed(f"Importing {pkg.hero_name} failed: {e}") from e
 
     hero = rig.deadlock_tools
+    hero.fit_timeline = fit_timeline
     hero.hide_weapon_in_rest_pose = pkg.rest_pose_weapon == "hidden"
     start = next((c for c in hero.clips if c.gltf_name == pkg.start_clip), None)
     if pkg.start_pose == "clip" and start is not None:
@@ -180,6 +192,14 @@ def _tidy(collection, objects, warnings):
     if len(rigs) > 1:
         warnings.append(f"{len(rigs)} armatures; {rigs[0].name} ({len(rigs[0].data.bones)} bones) is the hero's.")
     return rigs[0]
+
+
+def _move_to(location, objects):
+    """The hero's feet onto a point: its top objects move, everything else follows them."""
+    offset = Matrix.Translation(location)
+    for obj in objects:
+        if obj.parent is None:
+            obj.matrix_world = offset @ obj.matrix_world
 
 
 def _map_clips(pkg, objects, actions, warnings):
@@ -334,7 +354,8 @@ def apply_rest_pose_weapon(hero):
 
 
 def play(scene, rig, item):
-    """Assign the clip's action and its slot (without the slot nothing moves) and fit the scene's frame range."""
+    """Assign the clip's action and its slot (without the slot nothing moves), fit the scene's frame range unless the
+    hero is set not to, and go to the clip's first frame."""
     action = item.action
     if action is None:
         return False
@@ -352,7 +373,8 @@ def play(scene, rig, item):
     if slot is not None and anim.action_slot != slot:
         anim.action_slot = slot
     start, end = action.frame_range
-    scene.frame_start, scene.frame_end = int(start), max(int(start), int(round(end)))
+    if hero.fit_timeline:
+        scene.frame_start, scene.frame_end = int(start), max(int(start), int(round(end)))
     scene.frame_set(int(start))
     rig.deadlock_tools.clip_index = list(rig.deadlock_tools.clips).index(item)
     return True
@@ -373,5 +395,5 @@ def _undo(collection, old_objects, old_actions, old_collections):
         bpy.data.collections.remove(c)
 
 
-def load_and_import(manifest_path, context=None, frame_rate="ask"):
-    return import_package(package_module.load(manifest_path), context, frame_rate)
+def load_and_import(manifest_path, context=None, frame_rate="ask", **options):
+    return import_package(package_module.load(manifest_path), context, frame_rate, **options)

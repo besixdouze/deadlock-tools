@@ -125,6 +125,7 @@ class DEADLOCK_TOOLS_PT_clips(_HeroPanel, Panel):
         row.operator("deadlock_tools.play_clip", icon="PLAY")
         row.operator("deadlock_tools.stop_clip", icon="PAUSE")
         row.operator("deadlock_tools.rest_pose", icon="ARMATURE_DATA", depress=hero.in_rest_pose)
+        layout.prop(hero, "fit_timeline")
         if 0 <= hero.clip_index < len(hero.clips):
             item = hero.clips[hero.clip_index]
             col = layout.column(align=True)

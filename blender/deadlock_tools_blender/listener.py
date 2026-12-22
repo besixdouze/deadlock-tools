@@ -7,7 +7,9 @@ then queued, and Blender's main thread takes it from the queue (jobs.py).
 
 Protocol 1:
   GET  /v1/status          -> {"protocol", "addon_version", "blender_version", "queued"}
-  POST /v1/import          {"manifest": "<absolute path>", "frame_rate": "ask"|"keep"|"switch", "wait": seconds}
+  POST /v1/import          {"manifest": "<absolute path>", "frame_rate": "ask"|"keep"|"switch", "wait": seconds,
+                            "bones": "game"|"balanced"|"connected", "at_cursor": bool, "fit_timeline": bool}
+                           all but the manifest are optional; the last three since add-on 0.1.1
                            -> 200 with the job result, or 202 {"status": "queued", "job": id} if not done in time
   GET  /v1/jobs/<id>       -> the job: {"status": "queued"|"running"|"imported"|"needs_answer"|"failed", ...}
 """
@@ -31,13 +33,16 @@ MAX_QUEUE = 4
 MAX_WAIT_SECONDS = 600
 KEPT_JOBS = 32
 FRAME_RATES = ("ask", "keep", "switch")
+BONES = ("game", "balanced", "connected")
 
 
 class Job:
-    def __init__(self, job_id, pkg, frame_rate):
+    def __init__(self, job_id, pkg, frame_rate, options=None):
+        """options: import_package's bones, at_cursor and fit_timeline."""
         self.id = job_id
         self.package = pkg
         self.frame_rate = frame_rate
+        self.options = options or {}
         self.state = {"status": "queued", "job": job_id, "manifest": pkg.manifest_path}
         self.done = threading.Event()
 
@@ -109,8 +114,8 @@ class Listener:
 
     # -------------------------------------------------------------------- called from the server thread
 
-    def submit(self, pkg, frame_rate):
-        job = Job(next(self._ids), pkg, frame_rate)
+    def submit(self, pkg, frame_rate, options=None):
+        job = Job(next(self._ids), pkg, frame_rate, options)
         self._queue.put_nowait(job)  # raises queue.Full
         with self._lock:
             self._jobs[job.id] = job
@@ -192,6 +197,14 @@ class _Handler(BaseHTTPRequestHandler):
         if frame_rate not in FRAME_RATES:
             self._reply(400, {"error": f"frame_rate must be one of {', '.join(FRAME_RATES)}."})
             return
+        options = {"bones": request.get("bones", "game"), "at_cursor": request.get("at_cursor", False),
+                   "fit_timeline": request.get("fit_timeline", True)}
+        if options["bones"] not in BONES:
+            self._reply(400, {"error": f"bones must be one of {', '.join(BONES)}."})
+            return
+        if not isinstance(options["at_cursor"], bool) or not isinstance(options["fit_timeline"], bool):
+            self._reply(400, {"error": "at_cursor and fit_timeline must be true or false."})
+            return
         wait = request.get("wait", 60)
         if not isinstance(wait, (int, float)) or isinstance(wait, bool) or wait < 0:
             self._reply(400, {"error": "wait must be a number of seconds."})
@@ -202,7 +215,7 @@ class _Handler(BaseHTTPRequestHandler):
             self._reply(400, {"status": "failed", "error": str(e)})
             return
         try:
-            job = self.listener.submit(pkg, frame_rate)
+            job = self.listener.submit(pkg, frame_rate, options)
         except queue.Full:
             self._reply(503, {"error": "Blender is busy with other imports; try again in a moment."})
             return

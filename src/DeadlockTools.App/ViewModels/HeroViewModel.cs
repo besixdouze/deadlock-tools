@@ -9,6 +9,7 @@ using DeadlockTools.App.Services;
 using DeadlockTools.Core;
 using DeadlockTools.Core.Clips;
 using DeadlockTools.Core.Diagnostics;
+using DeadlockTools.Core.Export;
 using DeadlockTools.Core.Heroes;
 using DeadlockTools.Core.Viewport;
 using DeadlockTools.Core.Weapons;
@@ -42,6 +43,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
         includeHidden = services.Settings.IncludeHiddenMeshes;
         weaponInRestPose = services.Settings.ShowWeaponInRestPose;
         studioViewport = services.Settings.ViewportStyle == ViewportStyle.Studio;
+        loop = services.Settings.LoopClips;
         services.Blender.StateChanged += OnBlenderChanged;
         services.SettingsChanged += OnSettingsChanged;
     }
@@ -153,7 +155,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     private bool playing;
 
     [ObservableProperty]
-    private bool loop = true;
+    private bool loop;
 
     [ObservableProperty]
     private float speed = 1f;
@@ -201,12 +203,11 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>The user's choice, kept for the next clip and the next hero. The viewport never changes it.</summary>
     partial void OnLoopChanged(bool value)
     {
-        if (!applyingPlayback)
-        {
-            Viewport?.SetLoop(value);
-        }
+        Viewport?.SetLoop(value);
+        services.UpdateSettings(s => s with { LoopClips = value });
     }
 
     partial void OnSpeedChanged(float value)
@@ -298,7 +299,15 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
             Detail = detail;
             FillFacts(detail);
             rows = [.. detail.Clips.Select(c => new ClipRowViewModel(c, this))];
-            ApplyPreset(ClipPreset.Essentials);
+            if (services.Settings.ClipsOnOpen is { } preset)
+            {
+                ApplyPreset(preset);
+            }
+            else
+            {
+                SelectNone();
+            }
+
             FillClipItems();
 
             LoadingText = "Starting the renderer";
@@ -366,10 +375,11 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
         ViewportStatus = $"Decoding {row.Name}";
         try
         {
+            // Before the clip starts, so a short one cannot begin a second round first.
+            Viewport.SetLoop(Loop);
             await Viewport.PlayAsync(row.Clip.Path, closing.Token);
             ViewportStatus = null;
             Viewport.SetSpeed(Speed);
-            Viewport.SetLoop(Loop);
         }
         catch (OperationCanceledException)
         {
@@ -390,7 +400,6 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
             FrameCount = state.FrameCount;
             Frame = state.Frame;
             Playing = state.Playing;
-            Loop = state.Loop;
             FrameText = state.FrameCount > 0 ? $"{state.Frame + 1} / {state.FrameCount}" : "No clip";
             RateText = state.FrameCount > 0 ? $"{state.Fps:0.##} fps" : "";
         }
@@ -579,7 +588,10 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     private void Enqueue(bool send)
     {
         var clips = rows.Where(static r => r.IsSelected).Select(static r => r.Clip.Path).ToList();
-        var job = new ExportJob(Hero, clips, services.Settings.ExportFolder, IncludeHidden, WeaponInRestPose, send, services.Settings.SendFrameRate);
+        var settings = services.Settings;
+        var request = new ExportRequest(Hero.Id, clips, settings.ExportFolder, IncludeHidden, settings.KeepEveryFrame, Overwrite: true,
+            settings.ExportStartPose, WeaponInRestPose ? RestPoseWeapon.Shown : RestPoseWeapon.Hidden);
+        var job = new ExportJob(Hero, request, send, settings.ImportOptions);
         services.Exports.Enqueue(job);
         main.ExportBar.Expanded = true;
     }

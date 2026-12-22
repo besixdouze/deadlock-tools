@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import bpy
-from bpy.props import EnumProperty, IntProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, IntProperty, StringProperty
 from bpy.types import Operator
 from bpy_extras.io_utils import ImportHelper
 
@@ -13,6 +13,12 @@ FRAME_RATE_ITEMS = (
     ("SWITCH", "Use the clips' rate", "Switch the scene to the clips' frame rate"),
 )
 
+BONE_ITEMS = (
+    ("GAME", "Game", "The game's own bone axes, unchanged"),
+    ("BALANCED", "Balanced", "Each bone along whichever of its own axes is closest to its child"),
+    ("CONNECTED", "Connected", "Each bone points exactly at its child"),
+)
+
 
 def _report_result(op, result):
     op.report({"INFO"}, f"{result['hero']}: {result['actions']} clips in collection {result['collection']}, "
@@ -21,15 +27,15 @@ def _report_result(op, result):
         op.report({"WARNING"}, warning)
 
 
-def _import(op, context, manifest_path, frame_rate):
+def _import(op, context, manifest_path, frame_rate, **options):
     try:
         pkg = package.load(manifest_path)
-        result = importer.import_package(pkg, context, frame_rate)
+        result = importer.import_package(pkg, context, frame_rate, **options)
     except package.ManifestError as e:
         op.report({"ERROR"}, str(e))
         return {"CANCELLED"}
     except importer.NeedsAnswer as e:
-        jobs.ask_frame_rate(manifest_path, str(e))
+        jobs.ask_frame_rate(manifest_path, str(e), **options)
         return {"CANCELLED"}
     except importer.ImportFailed as e:
         op.report({"ERROR"}, str(e))
@@ -47,12 +53,20 @@ class IMPORT_SCENE_OT_deadlock_tools_package(Operator, ImportHelper):
     filename_ext = ".json"
     filter_glob: StringProperty(default="manifest.json", options={"HIDDEN"})
     frame_rate: EnumProperty(name="Frame rate", items=FRAME_RATE_ITEMS, default="ASK")
+    bones: EnumProperty(name="Bone direction", items=BONE_ITEMS, default="GAME")
+    at_cursor: BoolProperty(name="At the 3D cursor", description="Stand the hero on the 3D cursor instead of the origin")
+    fit_timeline: BoolProperty(name="Fit the timeline", default=True,
+                               description="Playing a clip sets the scene's start and end frame to it")
 
     def execute(self, context):
-        return _import(self, context, self.filepath, self.frame_rate.lower())
+        return _import(self, context, self.filepath, self.frame_rate.lower(), bones=self.bones.lower(),
+                       at_cursor=self.at_cursor, fit_timeline=self.fit_timeline)
 
     def draw(self, context):
         self.layout.prop(self, "frame_rate")
+        self.layout.prop(self, "bones")
+        self.layout.prop(self, "at_cursor")
+        self.layout.prop(self, "fit_timeline")
         self.layout.label(text=branding.DISCLAIMER)
 
 
@@ -81,7 +95,8 @@ class DEADLOCK_TOOLS_OT_answer_frame_rate(Operator):
         pending = context.scene.deadlock_tools
         path = pending.pending_manifest
         pending.pending_manifest = pending.pending_message = ""
-        return _import(self, context, path, self.choice.lower())
+        return _import(self, context, path, self.choice.lower(), bones=pending.pending_bones or "game",
+                       at_cursor=pending.pending_at_cursor, fit_timeline=pending.pending_fit_timeline)
 
 
 class DEADLOCK_TOOLS_OT_dismiss_question(Operator):

@@ -20,6 +20,37 @@ public enum FrameRateChoice
 }
 
 /// <summary>
+/// Which way Blender draws the bones. The motion is the same in all three: Blender's glTF importer turns the keys with
+/// the bones. In the game's own directions a bone does not point at the next one, which is hard to pose by hand.
+/// </summary>
+public enum BoneDirection
+{
+    /// <summary>The game's own axes, unchanged. Best when the hero goes back to a game or another tool.</summary>
+    Game,
+
+    /// <summary>Each bone along whichever of its own axes is closest to its child.</summary>
+    Balanced,
+
+    /// <summary>Each bone points exactly at its child. The nicest to look at; its axes match the game's least.</summary>
+    Connected,
+}
+
+/// <summary>What the user chose for an import, sent along with the package. An older add-on ignores what it does not know.</summary>
+public sealed record BlenderImportOptions(
+    FrameRateChoice FrameRate = FrameRateChoice.Ask,
+    BoneDirection Bones = BoneDirection.Game,
+    bool AtCursor = false,
+    bool FitTimeline = true)
+{
+    /// <summary>The first add-on version that knows every option here.</summary>
+    public static readonly Version NeedsAddon = new(0, 1, 1);
+
+    /// <summary>True when an option was chosen that an add-on of this version would leave out.</summary>
+    public bool NeedsNewerAddon(string? addonVersion) =>
+        (Bones != BoneDirection.Game || AtCursor || !FitTimeline) && (!Version.TryParse(addonVersion, out var version) || version < NeedsAddon);
+}
+
+/// <summary>
 /// The connection file the Blender add-on's listener writes (%LOCALAPPDATA%\DeadlockTools\blender.json): the port on
 /// 127.0.0.1 and the token every request must carry. Protocol 1 is described in the add-on's listener.py.
 /// </summary>
@@ -144,12 +175,15 @@ public sealed class BlenderLink
     }
 
     /// <summary>Sends a package's manifest.json and waits until Blender has imported it, or answered why not.</summary>
-    public async Task<BlenderImportResult> ImportAsync(string manifestPath, FrameRateChoice frameRate, IProgress<string>? progress, CancellationToken ct)
+    public async Task<BlenderImportResult> ImportAsync(string manifestPath, BlenderImportOptions options, IProgress<string>? progress, CancellationToken ct)
     {
         var body = new Dictionary<string, object>
         {
             ["manifest"] = Path.GetFullPath(manifestPath),
-            ["frame_rate"] = frameRate.ToString().ToLowerInvariant(),
+            ["frame_rate"] = options.FrameRate.ToString().ToLowerInvariant(),
+            ["bones"] = options.Bones.ToString().ToLowerInvariant(),
+            ["at_cursor"] = options.AtCursor,
+            ["fit_timeline"] = options.FitTimeline,
             ["wait"] = ServerWait.TotalSeconds,
         };
 

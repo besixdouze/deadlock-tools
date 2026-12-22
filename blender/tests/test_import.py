@@ -57,8 +57,8 @@ class ImportTests(unittest.TestCase):
         synthetic.reset()
         self.scene = bpy.context.scene
 
-    def load(self, frame_rate="ask"):
-        return importer.import_package(package.load(self.manifest), bpy.context, frame_rate)
+    def load(self, frame_rate="ask", **options):
+        return importer.import_package(package.load(self.manifest), bpy.context, frame_rate, **options)
 
     def objects(self, rig, name):
         return next(o for o in rig.deadlock_tools.collection.objects if o.data is not None and o.data.name.split(".")[0] == name)
@@ -295,6 +295,71 @@ class ImportTests(unittest.TestCase):
         result = self.load("ask")
         self.assertEqual(result["fps"], 30)
         self.assertFalse(any("fps" in w for w in result["warnings"]))
+
+    def test_bone_directions_change_the_bones_and_not_the_motion(self):
+        """Every mesh vertex must be where the game's own directions put it, in the rest pose and in each clip."""
+        def poses(bones):
+            synthetic.reset()
+            self.load(bones=bones)
+            scene, rig = bpy.context.scene, heroes()[0]
+            hero = rig.deadlock_tools
+            found = {}
+            importer.show_rest_pose(rig)
+            hero.weapon_visible = True
+            for clip in [None, *hero.clips]:
+                if clip is not None:
+                    importer.play(scene, rig, clip)
+                    scene.frame_set((scene.frame_start + scene.frame_end) // 2)
+                bpy.context.view_layer.update()
+                for name in ("body", "gun"):
+                    found[clip.gltf_name if clip else "rest", name] = evaluated_points(self.objects(rig, name))
+            return found, {b.name: (b.tail_local - b.head_local).normalized() for b in rig.data.bones}
+
+        game, game_bones = poses("game")
+        for bones in ("balanced", "connected"):
+            moved, directions = poses(bones)
+            self.assertEqual(moved.keys(), game.keys())
+            for key, points in moved.items():
+                worst = max((a - b).length for a, b in zip(points, game[key], strict=True))
+                self.assertLess(worst, 1e-3, f"{bones}: {key} moved")
+            self.assertTrue(any((directions[n] - d).length > 0.1 for n, d in game_bones.items()), f"{bones} turned no bone")
+
+    def test_the_hero_stands_on_the_3d_cursor_and_clips_move_it_from_there(self):
+        self.load()
+        rig = heroes()[0]
+        origin = {n: centroid(evaluated_points(self.objects(rig, n))) for n in ("body", "gun")}
+        synthetic.reset()
+        scene = bpy.context.scene
+        scene.cursor.location = (3, -2, 1)
+        self.load(at_cursor=True)
+        rig = heroes()[0]
+        for name, at in origin.items():
+            moved = centroid(evaluated_points(self.objects(rig, name))) - at
+            self.assertLess((moved - Vector((3, -2, 1))).length, 1e-4, name)
+
+    def test_the_timeline_can_stay_as_it_is(self):
+        self.scene.frame_start, self.scene.frame_end = 5, 400
+        self.load(fit_timeline=False)
+        rig = heroes()[0]
+        self.assertEqual((self.scene.frame_start, self.scene.frame_end), (5, 400))
+        self.assertEqual(bpy.ops.deadlock_tools.play_clip(), {"FINISHED"})
+        self.assertEqual((self.scene.frame_start, self.scene.frame_end), (5, 400), "playing from the panel keeps it too")
+        rig.deadlock_tools.fit_timeline = True
+        self.assertEqual(bpy.ops.deadlock_tools.play_clip(), {"FINISHED"})
+        self.assertEqual((self.scene.frame_start, self.scene.frame_end), (1, 31))
+
+    def test_the_other_choices_wait_with_the_frame_rate_question(self):
+        empty = bpy.data.objects.new("animated", None)
+        self.scene.collection.objects.link(empty)
+        empty.keyframe_insert("location", frame=1)
+        self.scene.render.fps = 24
+        self.scene.cursor.location = (2, 0, 0)
+        self.assertEqual(bpy.ops.import_scene.deadlock_tools_package(filepath=self.manifest, at_cursor=True, fit_timeline=False),
+                         {"CANCELLED"})
+        self.assertEqual(bpy.ops.deadlock_tools.answer_frame_rate(choice="KEEP"), {"FINISHED"})
+        rig = heroes()[0]
+        self.assertAlmostEqual(rig.matrix_world.translation.x, 2, places=4)
+        self.assertFalse(rig.deadlock_tools.fit_timeline)
 
     def test_a_failed_import_leaves_nothing_behind(self):
         data = synthetic.manifest()
