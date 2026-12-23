@@ -15,7 +15,7 @@
         <Border Classes="panel">
           <StackPanel Spacing="16">
             <Grid ColumnDefinitions="Auto,*,Auto">
-              <Path Classes="icon" Data="{StaticResource IconRig}" />
+              <Path Classes="logo" Data="{StaticResource LogoBlender}" />
               <TextBlock Grid.Column="1" Classes="title" Text="Blender" Margin="12,0" />
               <Panel Grid.Column="2">
                 <Border Classes="badge good" IsVisible="{Binding Blender.Connected}"><TextBlock Text="Connected" /></Border>
@@ -29,7 +29,7 @@
         <Border Classes="panel">
           <StackPanel Spacing="16">
             <Grid ColumnDefinitions="Auto,*,Auto">
-              <Path Classes="icon" Data="{StaticResource IconEngine}" />
+              <Path Classes="logo" Data="{StaticResource LogoUnreal}" />
               <TextBlock Grid.Column="1" Classes="title" Text="Unreal Engine" Margin="12,0" />
               <Panel Grid.Column="2">
                 <Border Classes="badge good" IsVisible="{Binding Unreal.Connected}"><TextBlock Text="Connected" /></Border>

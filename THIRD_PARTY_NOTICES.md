@@ -44,6 +44,27 @@ https://github.com/ValveResourceFormat/ValveResourceFormat
   file is the one ValveResourceFormat ships in `GUI/Utils` for its viewer's default lighting; it is not a game file.
 
 - The interface icons (`src/DeadlockTools.App/Theme/Icons.axaml`) were drawn for this project. No icon set is used.
+  The two logos in that file are the exception; see the next section.
+
+## Logos of other programs
+
+The app shows two marks, in one colour, where it sends a hero to that program (the Plugins page and the send
+buttons). They say which program a button talks to and nothing more: Deadlock Tools is not made, endorsed or
+sponsored by the Blender Foundation or by Epic Games. Both marks belong to their owners, are trademarks, and are
+**not** covered by this project's MIT licence. Each owner has its own rules for its logo; read them before changing
+how the marks are shown, and remove a mark if its owner asks.
+
+- **Blender**: `LogoBlender` is the path of `release/freedesktop/icons/symbolic/apps/blender-symbolic.svg` from
+  Blender's source (https://projects.blender.org/blender/blender, mirrored at https://github.com/blender/blender),
+  the one-colour icon Blender ships for desktops. The Blender logo is a trademark of the Blender Foundation; its
+  rules are at https://www.blender.org/about/logo/.
+- **Unreal Engine**: `LogoUnreal` is the path of `Engine/Content/Slate/Starship/Common/unreal-circle-thick.svg` from
+  an Unreal Engine 5.8 install, the one-colour mark the editor shows. Unreal, Unreal Engine and the Unreal Engine
+  logo are trademarks or registered trademarks of Epic Games, Inc. in the United States and elsewhere; its rules
+  are at https://www.unrealengine.com/branding.
+
+Both shapes are unchanged: the path data was only rewritten with absolute coordinates, and the Unreal mark's
+circle, a stroke in the file, is the same ring as a filled shape.
 
 ## Game content read at run time, never shipped
 

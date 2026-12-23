@@ -90,6 +90,19 @@
   <Style Selector="Path.icon.filled">
     <Setter Property="Fill" Value="{Binding $self.Stroke}" />
   </Style>
+  <!-- Another program's mark (Icons.axaml, LogoBlender and LogoUnreal): a filled shape in the colour of its label,
+       scaled whole into its box. A little larger than a line icon, so the mark stays readable. -->
+  <Style Selector="Path.logo">
+    <Setter Property="Width" Value="20" />
+    <Setter Property="Height" Value="20" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{Binding $self.(TextElement.Foreground), FallbackValue={StaticResource TextBrush}}" />
+  </Style>
+  <Style Selector="Path.logo.small">
+    <Setter Property="Width" Value="16" />
+    <Setter Property="Height" Value="16" />
+  </Style>
+
   <!-- Surfaces -->
   <!-- What sits right of a page's title (buttons, a search box, filters): on the title's line on every page, also
        when a line of text follows the title -->

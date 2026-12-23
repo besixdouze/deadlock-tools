@@ -212,14 +212,20 @@
               <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ExportCommand}"
                       ToolTip.Tip="Writes glTF, textures and manifest.json; sends them to Blender or Unreal Engine when its add-on or plugin is connected">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Path Classes="icon" Data="{StaticResource IconSend}" IsVisible="{Binding MainSends}" Stroke="{StaticResource TextOnAccentBrush}" />
+                  <Path Classes="logo small" Data="{StaticResource LogoBlender}" IsVisible="{Binding MainIsBlender}" Fill="{StaticResource TextOnAccentBrush}" />
+                  <Path Classes="logo small" Data="{StaticResource LogoUnreal}" IsVisible="{Binding MainIsUnreal}" Fill="{StaticResource TextOnAccentBrush}" />
                   <Path Classes="icon" Data="{StaticResource IconExports}" IsVisible="{Binding !MainSends}" Stroke="{StaticResource TextOnAccentBrush}" />
                   <TextBlock Text="{Binding MainActionText}" VerticalAlignment="Center" FontWeight="SemiBold" />
                 </StackPanel>
               </Button>
-              <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Send to Unreal Engine"
+              <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" AutomationProperties.Name="Send to Unreal Engine"
                       Command="{Binding SendToUnrealCommand}" IsVisible="{Binding UnrealIsSecond}"
-                      ToolTip.Tip="Writes the same files and imports them into the open Unreal Engine project" />
+                      ToolTip.Tip="Writes the same files and imports them into the open Unreal Engine project">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Path Classes="logo small" Data="{StaticResource LogoUnreal}" />
+                  <TextBlock Text="Send to Unreal Engine" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
               <Button Classes="link" Content="Export files only" Command="{Binding ExportFilesCommand}" IsVisible="{Binding MainSends}"
                       HorizontalAlignment="Center" />
             </StackPanel>

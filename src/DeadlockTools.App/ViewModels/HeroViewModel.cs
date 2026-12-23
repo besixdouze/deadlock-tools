@@ -268,12 +268,12 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     private bool weaponInRestPose;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MainActionText), nameof(MainDestination), nameof(MainSends), nameof(UnrealIsSecond))]
+    [NotifyPropertyChangedFor(nameof(MainActionText), nameof(MainDestination), nameof(MainSends), nameof(MainIsBlender), nameof(MainIsUnreal), nameof(UnrealIsSecond))]
     [NotifyCanExecuteChangedFor(nameof(ExportCommand))]
     private bool blenderConnected;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MainActionText), nameof(MainDestination), nameof(MainSends), nameof(UnrealIsSecond))]
+    [NotifyPropertyChangedFor(nameof(MainActionText), nameof(MainDestination), nameof(MainSends), nameof(MainIsBlender), nameof(MainIsUnreal), nameof(UnrealIsSecond))]
     private bool unrealConnected;
 
     [ObservableProperty]
@@ -290,6 +290,11 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     };
 
     public bool MainSends => MainDestination != ExportDestination.Files;
+
+    /// <summary>The main button carries the mark of the program it sends to.</summary>
+    public bool MainIsBlender => MainDestination == ExportDestination.Blender;
+
+    public bool MainIsUnreal => MainDestination == ExportDestination.Unreal;
 
     /// <summary>Both are open: Blender has the main button and Unreal Engine one of its own.</summary>
     public bool UnrealIsSecond => BlenderConnected && UnrealConnected;

@@ -1,6 +1,7 @@
 <!--
   Line icons on a 16 x 16 grid, drawn for this app (plain strokes, no icon set). Use with the Icon style class:
   <Path Classes="icon" Data="{StaticResource IconHome}" />
+  The two logos at the end are the exception: other people's marks, filled, for the logo style class.
 -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -15,10 +16,6 @@
   <StreamGeometry x:Key="IconPlugins">M5.5,1.5 L5.5,5 M10.5,1.5 L10.5,5 M3.5,5 L12.5,5 L12.5,7.5 A4.5,4 0 0 1 3.5,7.5 Z M8,11.5 L8,14.5</StreamGeometry>
   <!-- A question mark in a circle. -->
   <StreamGeometry x:Key="IconHelp">M8,1.5 A6.5,6.5 0 1 1 7.99,1.5 Z M6,6.3 A2,2 0 1 1 8.6,8.1 C8.15,8.3 8,8.6 8,9.3 M8,11.3 L8,11.6</StreamGeometry>
-  <!-- Two joints and the bone between them, for a rigged model in Blender. -->
-  <StreamGeometry x:Key="IconRig">M4,9.5 A2.5,2.5 0 1 1 3.99,9.5 Z M12,1.5 A2.5,2.5 0 1 1 11.99,1.5 Z M4.6,9.6 L10,5.5 M6.4,11.4 L10.5,6</StreamGeometry>
-  <!-- A cube, for a game engine's project. -->
-  <StreamGeometry x:Key="IconEngine">M8,1.8 L13.5,4.9 L13.5,11.1 L8,14.2 L2.5,11.1 L2.5,4.9 Z M2.5,4.9 L8,8 L13.5,4.9 M8,8 L8,14.2</StreamGeometry>
   <!-- A terminal window with a prompt. -->
   <StreamGeometry x:Key="IconConsole">M1.5,2.5 L14.5,2.5 L14.5,13.5 L1.5,13.5 Z M4,6 L6.5,8 L4,10 M8,10.5 L11.5,10.5</StreamGeometry>
   <!-- An arrow down in a circle: a new version. -->
@@ -39,4 +36,16 @@
   <StreamGeometry x:Key="IconClose">M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5</StreamGeometry>
   <StreamGeometry x:Key="IconChevronUp">M3.5,10 L8,5.5 L12.5,10</StreamGeometry>
   <StreamGeometry x:Key="IconChevronDown">M3.5,6 L8,10.5 L12.5,6</StreamGeometry>
+
+  <!--
+    The marks of the programs the app sends heroes to, in one colour, to say "this goes to Blender" at a glance.
+    Use with the Logo style class: <Path Classes="logo" Data="{StaticResource LogoBlender}" />
+    They belong to their owners, are trademarks, and are not under this project's licence: THIRD_PARTY_NOTICES.md.
+    The shapes are the owners' own, only rewritten with absolute coordinates; do not redraw or restyle them.
+  -->
+  <!-- Blender: blender-symbolic.svg from Blender's source (release/freedesktop/icons/symbolic/apps), 16 x 16. -->
+  <StreamGeometry x:Key="LogoBlender">F1 M 4.9007 9.888 C 4.9042 10.0962 4.9711 10.5018 5.0709 10.8194 C 5.2809 11.4898 5.637 12.1104 6.1329 12.6577 A 5.4897 5.4897 0 0 0 7.9903 13.9912 A 5.9722 5.9722 0 0 0 10.4301 14.4988 A 5.9906 5.9906 0 0 0 12.8691 13.983 C 13.5919 13.6595 14.2174 13.2067 14.7258 12.6435 C 15.2207 12.0948 15.5764 11.4725 15.7867 10.8017 C 15.8926 10.4625 15.9587 10.1188 15.986 9.7737 C 16.0126 9.4338 16.0012 9.0929 15.9531 8.7528 A 4.7478 4.7478 0 0 0 15.2762 6.8999 A 5.1924 5.1924 0 0 0 14.0412 5.5381 L 14.0419 5.5374 L 9.0442 1.6994 L 9.0314 1.6892 C 8.7029 1.4378 8.1514 1.4385 7.791 1.6909 C 7.4261 1.9462 7.385 2.3678 7.7093 2.6343 L 7.7082 2.6354 L 9.7925 4.331 L 3.4383 4.3374 L 3.4295 4.3374 C 2.9045 4.3377 2.4001 4.6829 2.2995 5.1179 C 2.1976 5.5618 2.5544 5.9296 3.0999 5.9321 L 3.0999 5.9335 L 6.3202 5.9275 L 0.5727 10.3387 L 0.5508 10.3553 C 0.0092 10.7702 -0.1664 11.4608 0.1748 11.8976 C 0.5218 12.3423 1.2584 12.3426 1.8064 11.8998 L 4.9428 9.3334 C 4.9428 9.3334 4.8975 9.6803 4.9007 9.8881 Z M 12.9601 11.0477 C 12.314 11.7068 11.4099 12.0799 10.4301 12.0817 C 9.4502 12.0838 8.5454 11.7136 7.899 11.0558 A 3.0068 3.0068 0 0 1 7.208 9.9744 A 2.8128 2.8128 0 0 1 7.0491 8.7666 A 2.8571 2.8571 0 0 1 7.396 7.6288 A 3.1421 3.1421 0 0 1 8.1649 6.7145 C 8.7928 6.2022 9.5922 5.9254 10.4294 5.9243 C 11.2665 5.9233 12.0659 6.198 12.6939 6.7081 A 3.1272 3.1272 0 0 1 13.4627 7.6193 C 13.6549 7.9676 13.7742 8.352 13.8096 8.7563 A 2.815 2.815 0 0 1 13.6507 9.9641 A 3.0231 3.0231 0 0 1 12.9601 11.0477 M 8.3411 8.8087 C 8.3705 8.2756 8.6321 7.8051 9.0261 7.472 C 9.413 7.1446 9.9331 6.9446 10.5009 6.9446 C 11.0687 6.9446 11.5887 7.1446 11.9756 7.472 C 12.3696 7.8051 12.6308 8.2756 12.6609 8.8083 C 12.691 9.357 12.4708 9.8668 12.0843 10.2438 C 11.6903 10.6279 11.1288 10.8693 10.5009 10.8693 C 9.8729 10.8693 9.3111 10.6279 8.9171 10.2438 C 8.5305 9.8664 8.3107 9.357 8.3411 8.8087</StreamGeometry>
+  <!-- Unreal Engine: unreal-circle-thick.svg from Unreal Engine 5.8 (Engine/Content/Slate/Starship/Common), 32 x 32.
+       Its circle is a stroke of width 2 there; here it is the same ring as a filled shape, then the U. -->
+  <StreamGeometry x:Key="LogoUnreal">F0 M 0 16 A 16 16 0 1 0 32 16 A 16 16 0 1 0 0 16 Z M 2 16 A 14 14 0 1 0 30 16 A 14 14 0 1 0 2 16 Z M 25.671 18.2918 C 25.393 19.5605 24.2079 23.0368 20.323 24.8961 L 18.6848 23.076 L 15.9336 25.8174 C 14.3419 25.8253 10.7716 25.2111 8.2707 21.8064 C 8.2707 21.8064 8.793 21.9369 9.163 21.9438 C 9.5963 21.9516 10.0672 21.7936 10.0672 21.0705 L 10.0672 13.9374 C 10.1137 13.3447 9.539 12.5441 8.5774 12.7619 C 7.3497 13.0406 6.4 16.0783 6.4 16.0783 C 6.404 12.4185 8.3152 9.9195 9.7705 8.6773 C 11.5877 7.1251 13.3566 6.6119 14.7129 6.4 C 13.3734 7.1575 12.6196 8.3937 12.6196 9.4289 C 12.6196 11.0929 13.6326 10.8957 13.9323 10.6504 L 13.9323 20.2767 C 13.9323 20.2767 13.9917 20.4318 14.1322 20.6162 C 14.334 20.8821 14.704 21.2069 15.3035 21.2069 C 16.3184 21.2069 17.6342 20.0589 17.6342 20.0589 L 17.6342 12.2645 C 17.6342 11.4717 17.0307 10.5141 16.4283 10.1854 C 16.4283 10.1854 17.5451 9.9862 18.4088 10.6436 C 18.5958 10.4189 18.7709 10.2305 18.9242 10.0804 C 20.9324 8.1229 22.8269 7.5686 24.4048 7.287 L 24.4067 7.287 C 24.4067 7.287 21.5349 9.5231 21.5349 12.5225 C 21.5349 14.7537 21.5932 20.1953 21.5932 20.1953 C 22.6577 21.2167 24.2405 19.744 25.671 18.2918 Z</StreamGeometry>
 </ResourceDictionary>

@@ -40,14 +40,24 @@
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="24,0,0,0">
                 <Button Content="Open folder" Command="{Binding $parent[views:ExportsView].((vm:ExportsViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}" />
-                <Button Content="Send to Blender" Command="{Binding $parent[views:ExportsView].((vm:ExportsViewModel)DataContext).SendCommand}" CommandParameter="{Binding}"
+                <Button AutomationProperties.Name="Send to Blender" Command="{Binding $parent[views:ExportsView].((vm:ExportsViewModel)DataContext).SendCommand}" CommandParameter="{Binding}"
                         IsEnabled="{Binding $parent[views:ExportsView].((vm:ExportsViewModel)DataContext).BlenderConnected}"
                         ToolTip.Tip="Imports this package into the open Blender; needs the add-on to be connected"
-                        ToolTip.ShowOnDisabled="True" />
-                <Button Content="Send to Unreal" Command="{Binding $parent[views:ExportsView].((vm:ExportsViewModel)DataContext).SendToUnrealCommand}" CommandParameter="{Binding}"
+                        ToolTip.ShowOnDisabled="True">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Path Classes="logo small" Data="{StaticResource LogoBlender}" />
+                    <TextBlock Text="Send to Blender" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button AutomationProperties.Name="Send to Unreal" Command="{Binding $parent[views:ExportsView].((vm:ExportsViewModel)DataContext).SendToUnrealCommand}" CommandParameter="{Binding}"
                         IsEnabled="{Binding $parent[views:ExportsView].((vm:ExportsViewModel)DataContext).UnrealConnected}"
                         ToolTip.Tip="Imports this package into the open Unreal Engine project; needs the plugin to be connected"
-                        ToolTip.ShowOnDisabled="True" />
+                        ToolTip.ShowOnDisabled="True">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Path Classes="logo small" Data="{StaticResource LogoUnreal}" />
+                    <TextBlock Text="Send to Unreal" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
               </StackPanel>
             </Grid>
             </Border>
