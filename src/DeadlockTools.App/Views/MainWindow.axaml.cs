@@ -12,6 +12,9 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         Page.PageTransition = Motion.PageTransition();
+        // A row that starts a group of pages shows a line above it (Styles.axaml, ListBox.nav).
+        Nav.ContainerPrepared += (_, e) =>
+            e.Container.Classes.Set("groupstart", Nav.Items[e.Index] is NavItem { StartsGroup: true });
         ClipboardService.Attach(this);
         DialogService.Attach(this);
     }

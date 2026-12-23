@@ -45,7 +45,9 @@
             </Button>
             <TextBlock DockPanel.Dock="Bottom" Classes="muted" Margin="12,0" TextWrapping="Wrap"
                        Text="{Binding Disclaimer}" />
-            <ListBox Classes="nav" ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav}"
+            <!-- The same line as between the groups of pages, above the notice and the update row. -->
+            <Border DockPanel.Dock="Bottom" Classes="navdivider" Margin="10,0,10,12" />
+            <ListBox x:Name="Nav" Classes="nav" ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav}"
                      AutomationProperties.Name="Pages">
               <ListBox.ItemTemplate>
                 <DataTemplate DataType="vm:NavItem">

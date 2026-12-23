@@ -9,7 +9,8 @@ using DeadlockTools.Core.Heroes;
 namespace DeadlockTools.App.ViewModels;
 
 /// <summary>A sidebar entry.</summary>
-public sealed record NavItem(string Label, string IconKey, object Page);
+/// <summary>A page in the sidebar. <paramref name="StartsGroup"/> puts a dividing line above its row.</summary>
+public sealed record NavItem(string Label, string IconKey, object Page, bool StartsGroup = false);
 
 /// <summary>The window: sidebar, the page in view, and the export bar along the bottom.</summary>
 public sealed partial class MainViewModel : ObservableObject, IDisposable
@@ -34,10 +35,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         [
             new NavItem("Home", "IconHome", Home),
             new NavItem("Characters", "IconCharacters", Characters),
-            new NavItem("Exports", "IconExports", Exports),
+            // Three groups: what the game has, what you export and where it goes, and the app itself.
+            new NavItem("Exports", "IconExports", Exports, StartsGroup: true),
             new NavItem("Export options", "IconOptions", ExportOptions),
             new NavItem("Plugins", "IconPlugins", Plugins),
-            new NavItem("Console", "IconConsole", Console),
+            new NavItem("Console", "IconConsole", Console, StartsGroup: true),
             new NavItem("Help", "IconHelp", Help),
             new NavItem("Settings", "IconSettings", Settings),
         ];

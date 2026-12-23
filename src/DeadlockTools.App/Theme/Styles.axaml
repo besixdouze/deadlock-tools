@@ -90,7 +90,6 @@
   <Style Selector="Path.icon.filled">
     <Setter Property="Fill" Value="{Binding $self.Stroke}" />
   </Style>
-
   <!-- Surfaces -->
   <!-- What sits right of a page's title (buttons, a search box, filters): on the title's line on every page, also
        when a line of text follows the title -->
@@ -259,6 +258,45 @@
     <Setter Property="Margin" Value="0,0,0,2" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius}" />
     <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+    <!-- The usual row, plus a line that only a row starting a group shows. The line sits above the row, in the gap
+         the row's margin leaves, so the hover and selected fills and the focus ring stay on the row itself. Its
+         height and colour are set here: Border.navdivider below does not reach inside a template. A list row
+         clips what it draws to its own box by default, which would hide the line. -->
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Border Name="PART_GroupLine" Height="1" Background="{StaticResource BorderBrush}"
+                  VerticalAlignment="Top" Margin="10,-8,10,0" />
+          <ContentPresenter Name="PART_ContentPresenter"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            Content="{TemplateBinding Content}"
+                            Padding="{TemplateBinding Padding}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <!-- Thin lines between the sidebar's groups. They stop short of the rows' edges (the margin where they are used). -->
+  <Style Selector="Border.navdivider">
+    <Setter Property="Height" Value="1" />
+    <Setter Property="Background" Value="{StaticResource BorderBrush}" />
+  </Style>
+  <!-- MainWindow gives the class to the rows the page list marks as the start of a group. Shown and hidden by
+       styles only: a value set on the line itself would beat them. -->
+  <Style Selector="ListBox.nav > ListBoxItem /template/ Border#PART_GroupLine">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="ListBox.nav > ListBoxItem.groupstart">
+    <Setter Property="Margin" Value="0,14,0,2" />
+  </Style>
+  <Style Selector="ListBox.nav > ListBoxItem.groupstart /template/ Border#PART_GroupLine">
+    <Setter Property="IsVisible" Value="True" />
   </Style>
   <Style Selector="ListBox.nav > ListBoxItem:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{StaticResource HoverBrush}" />
