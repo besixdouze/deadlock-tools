@@ -64,6 +64,28 @@ skeleton. `PackageValidator` still insists on a skeleton for heroes.
   `<ItemsPresenter ItemsPanel="{TemplateBinding ItemsPanel}" />`; without it a plain stack panel builds every card.
 - **Unreal Engine** makes a static mesh (`SM_<Prop>`) and Unity a plain prefab when the glTF has no skin.
 
+### Maps
+
+A map is a VPK of its own in `game/citadel/maps`, with its geometry and its own materials; pak01 holds the rest.
+`Source2/Maps` reads it: `MapCatalog` (list, minimap), `MapReader` (placed objects of the world, its entities and the
+skybox), `MapMaterials` (what each shader's textures mean), `MapTextures` (bakes a layer to glTF's pictures),
+`MapGeometry` (vertices, split by layer), `MapPackageExporter` (joins everything by square and material, writes the
+package). `Core/Maps` holds the grid and the names.
+
+- **Why not VRF's own map export.** It keeps the whole map in memory (13.7 GB for Midtown) and takes only the first
+  layer of a blended material. This writer streams the `.bin` files as it goes.
+- **Axes.** glTF is (game y, game z, game x) x 0.0254, as for heroes; in Blender that is (game y, -game x, game z). The
+  minimap has game x to the east and y to the north, which a render from above confirmed wall by wall.
+- **Squares.** The grid is 1792 units (46 m), so Midtown's minimap is exactly 12 x 12. A part takes every object that
+  reaches into a picked square, whole, and is named "<Map> part". The skyline and clouds come with the whole map only.
+- **The minimap** is the texture of `materials/minimap/<id>.vmat`; two `citadel_minimap_boundary` entities say what ground
+  it covers. Only `dl_midtown` has both. The picture is black with see-through buildings: the app uses it as a mask.
+- **What is not exported**, and `report.md` says so: lighting, stains that the world shader lays over surfaces, smoke and
+  glows, creatures. A triangle shows the layer that covers most of it. Windows are one flat picture.
+- **In Blender** the add-on reads maps itself (`map_import.py`, numpy): 3 s for the hideout, 45 s with Blender's importer.
+  It refuses any layout but the one this app writes. A 1024 px picture costs Blender about 9 MB.
+- **Unreal Engine and Unity** refuse a map with a message.
+
 ### Clips the game names but does not have
 
 Graphs reference clips whose files Valve has not shipped (`ui_hero_reveal` in 31 heroes; searched in build 6956 in every
@@ -100,6 +122,7 @@ A separate program, GPL-3.0-or-later, packaged as a Blender 5.2 extension (`blen
 | --- | --- |
 | `package.py` | Reads and checks `manifest.json`; pure Python, names every problem. Unknown keys are ignored within schema 1 |
 | `importer.py` | One collection per hero; every clip one action named `action_name`, with a fake user; the A pose after import (`show_rest_pose`, hiding the weapon if the package asks) or the start clip playing with its slot; weapon toggle; frame-rate rule |
+| `map_import.py` | Reads a map's glTF into numpy arrays; one collection per kind of object, the skyline hidden; removes everything again when a file is bad |
 | `listener.py` | HTTP on 127.0.0.1, random port, token in `%LOCALAPPDATA%\DeadlockTools\blender.json`; never touches bpy |
 | `jobs.py` | A `bpy.app.timers` callback takes queued requests and imports them on the main thread |
 | `properties.py`, `operators.py`, `ui.py` | Data saved in the .blend, the operators, the sidebar panel (View3D > Sidebar > Deadlock Tools) |
@@ -387,6 +410,8 @@ installed app. Uninstall with `%LOCALAPPDATA%\DeadlockToolsApp\Update.exe uninst
 | Memory grows per hero | run with `DEADLOCK_TOOLS_MEMORY_CHECK=1` and read `Memory after closing` in the log |
 | Plain cards, no hand-lettered name or no background | the log's warnings (`fonts:`, `art`, `background`); `GameTests.EveryReleasedHeroHasAHandLetteredNameAndBackgroundArt` says which file moved; fix in `Source2/Heroes` or `Source2/Textures/PanoramaImages` |
 | A prop has the wrong kind or a raw file name | `Core/Props/PropRules.cs` (kinds, tidying) or `Source2/Props/PropCatalog.cs` (the game data that names it) |
+| A map's surface has the wrong colour, or none | `Source2/Maps/MapMaterials.cs` (which channel of which texture), compared with the shader in `reference/vrf/Renderer/Shaders` |
+| The Maps page has no picture | the log's `maps:` line; `MapCatalog.Overview` (the minimap's material or its boundary entities moved) |
 | Interface in the fallback font | the log's `fonts:` line; the game's font folder or file names changed |
 
 Patch day as a whole: `MAINTENANCE.md`.

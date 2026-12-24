@@ -37,6 +37,9 @@ in the user's own Unreal Engine. Unreal Engine belongs to Epic Games, Inc.; this
 ValveResourceFormat: Copyright (c) ValveResourceFormat Contributors, MIT licence,
 https://github.com/ValveResourceFormat/ValveResourceFormat
 
+The map export (`src/DeadlockTools.Source2/Maps`) follows ValveResourceFormat's world exporter and the Deadlock shaders of
+its renderer (`Renderer/Shaders/citadel`) for how a map's objects are placed and how each material's textures combine.
+
 ## Bundled assets
 
 - `src/DeadlockTools.Viewport/Resources/industrial_sunset_puresky.vtex_c`: Poly Haven "Industrial Sunset (Pure Sky)"
