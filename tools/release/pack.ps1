@@ -46,7 +46,7 @@ try {
     Write-Host "Publishing $title $Version to $publish"
     dotnet publish src/DeadlockTools.App -c Release -r win-x64 --self-contained true "-p:Version=$Version" -o $publish
     if ($LASTEXITCODE) { throw "dotnet publish failed" }
-    foreach ($needed in @($exe, "LICENSE.txt", "THIRD_PARTY_NOTICES.md", "data/overrides.json", "blender/deadlock_tools_blender/__init__.py", "unreal/DeadlockTools/DeadlockTools.uplugin")) {
+    foreach ($needed in @($exe, "LICENSE.txt", "THIRD_PARTY_NOTICES.md", "data/overrides.json", "blender/deadlock_tools_blender/__init__.py", "unreal/DeadlockTools/DeadlockTools.uplugin", "unity/tools.deadlock.unity/package.json")) {
         if (-not (Test-Path (Join-Path $publish $needed))) { throw "The published app is missing $needed" }
     }
 

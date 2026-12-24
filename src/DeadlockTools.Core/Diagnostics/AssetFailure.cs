@@ -24,6 +24,9 @@ public enum FailureKind
     /// <summary>The package was written, Unreal Engine could not import it.</summary>
     UnrealImport,
 
+    /// <summary>The package was written, Unity could not import it.</summary>
+    UnityImport,
+
     /// <summary>The game folder itself is missing or not a Deadlock install.</summary>
     GameNotFound,
 }
@@ -55,6 +58,7 @@ public static class FailureKinds
         FailureKind.ExportConversion => "Export conversion failure",
         FailureKind.BlenderImport => "Blender import failure",
         FailureKind.UnrealImport => "Unreal Engine import failure",
+        FailureKind.UnityImport => "Unity import failure",
         FailureKind.GameNotFound => "Game not found",
         _ => kind.ToString(),
     };
@@ -69,6 +73,7 @@ public static class FailureKinds
         FailureKind.ExportConversion => "A code fix in DeadlockTools.Source2, or a VRF exporter issue.",
         FailureKind.BlenderImport => "Check the add-on log in Blender's console and the package report.md.",
         FailureKind.UnrealImport => "Check the editor's Output Log (LogInterchange, LogPython) and the package report.md.",
+        FailureKind.UnityImport => "Check Unity's Console window and the package report.md.",
         FailureKind.GameNotFound => "Pick the Deadlock folder by hand.",
         _ => "",
     };

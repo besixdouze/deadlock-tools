@@ -44,13 +44,13 @@ https://github.com/ValveResourceFormat/ValveResourceFormat
   file is the one ValveResourceFormat ships in `GUI/Utils` for its viewer's default lighting; it is not a game file.
 
 - The interface icons (`src/DeadlockTools.App/Theme/Icons.axaml`) were drawn for this project. No icon set is used.
-  The two logos in that file are the exception; see the next section.
+  The three logos in that file are the exception; see the next section.
 
 ## Logos of other programs
 
-The app shows two marks, in one colour, where it sends a hero to that program (the Plugins page and the send
+The app shows three marks, in one colour, where it sends a hero to that program (the Plugins page and the send
 buttons). They say which program a button talks to and nothing more: Deadlock Tools is not made, endorsed or
-sponsored by the Blender Foundation or by Epic Games. Both marks belong to their owners, are trademarks, and are
+sponsored by the Blender Foundation, Epic Games or Unity Technologies. The marks belong to their owners, are trademarks, and are
 **not** covered by this project's MIT licence. Each owner has its own rules for its logo; read them before changing
 how the marks are shown, and remove a mark if its owner asks.
 
@@ -63,8 +63,13 @@ how the marks are shown, and remove a mark if its owner asks.
   logo are trademarks or registered trademarks of Epic Games, Inc. in the United States and elsewhere; its rules
   are at https://www.unrealengine.com/branding.
 
-Both shapes are unchanged: the path data was only rewritten with absolute coordinates, and the Unreal mark's
-circle, a stroke in the file, is the same ring as a filled shape.
+- **Unity**: `LogoUnity` is the path of `icons/unity.svg` from Simple Icons
+  (https://github.com/simple-icons/simple-icons), whose drawings are published under CC0 1.0. That covers the
+  drawing, not the mark: Unity and the Unity logo are trademarks or registered trademarks of Unity Technologies or
+  its affiliates in the U.S. and elsewhere; its rules are at https://unity.com/legal/branding-trademarks.
+
+The shapes are unchanged: the path data was only rewritten with absolute coordinates, and the Unreal mark's circle, a
+stroke in the file, is the same ring as a filled shape.
 
 ## Game content read at run time, never shipped
 

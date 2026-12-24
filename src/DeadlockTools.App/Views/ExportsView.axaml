@@ -40,22 +40,32 @@
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="24,0,0,0">
                 <Button Content="Open folder" Command="{Binding $parent[views:ExportsView].((vm:ExportsViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}" />
+                <TextBlock Classes="muted" Text="Send to" VerticalAlignment="Center" Margin="8,0,0,0" />
                 <Button AutomationProperties.Name="Send to Blender" Command="{Binding $parent[views:ExportsView].((vm:ExportsViewModel)DataContext).SendCommand}" CommandParameter="{Binding}"
                         IsEnabled="{Binding $parent[views:ExportsView].((vm:ExportsViewModel)DataContext).BlenderConnected}"
                         ToolTip.Tip="Imports this package into the open Blender; needs the add-on to be connected"
                         ToolTip.ShowOnDisabled="True">
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <Path Classes="logo small" Data="{StaticResource LogoBlender}" />
-                    <TextBlock Text="Send to Blender" VerticalAlignment="Center" />
+                    <TextBlock Text="Blender" VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
-                <Button AutomationProperties.Name="Send to Unreal" Command="{Binding $parent[views:ExportsView].((vm:ExportsViewModel)DataContext).SendToUnrealCommand}" CommandParameter="{Binding}"
+                <Button AutomationProperties.Name="Send to Unreal Engine" Command="{Binding $parent[views:ExportsView].((vm:ExportsViewModel)DataContext).SendToUnrealCommand}" CommandParameter="{Binding}"
                         IsEnabled="{Binding $parent[views:ExportsView].((vm:ExportsViewModel)DataContext).UnrealConnected}"
                         ToolTip.Tip="Imports this package into the open Unreal Engine project; needs the plugin to be connected"
                         ToolTip.ShowOnDisabled="True">
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <Path Classes="logo small" Data="{StaticResource LogoUnreal}" />
-                    <TextBlock Text="Send to Unreal" VerticalAlignment="Center" />
+                    <TextBlock Text="Unreal" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button AutomationProperties.Name="Send to Unity" Command="{Binding $parent[views:ExportsView].((vm:ExportsViewModel)DataContext).SendToUnityCommand}" CommandParameter="{Binding}"
+                        IsEnabled="{Binding $parent[views:ExportsView].((vm:ExportsViewModel)DataContext).UnityConnected}"
+                        ToolTip.Tip="Imports this package into the open Unity project; needs the package to be connected"
+                        ToolTip.ShowOnDisabled="True">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Path Classes="logo small" Data="{StaticResource LogoUnity}" />
+                    <TextBlock Text="Unity" VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
               </StackPanel>

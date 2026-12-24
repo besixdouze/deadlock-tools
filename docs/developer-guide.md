@@ -14,6 +14,8 @@ $env:DEADLOCK_TOOLS_BLENDER="C:\Program Files\Blender Foundation\Blender 5.2\ble
 dotnet test tests/DeadlockTools.Tests --filter Category=RequiresBlender # add-on tests in Blender, about 12 s
 $env:DEADLOCK_TOOLS_UNREAL="C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
 dotnet test tests/DeadlockTools.Tests --filter Category=RequiresUnreal  # plugin tests in Unreal, needs the game too
+$env:DEADLOCK_TOOLS_UNITY="C:\Program Files\Unity\Hub\Editor\6000.7.1f1\Editor\Unity.exe"
+dotnet test tests/DeadlockTools.Tests --filter Category=RequiresUnity   # package tests in Unity, needs the game too, about 1 min
 ```
 
 The add-on tests alone: `blender --background --factory-startup --python-exit-code 1 --python
@@ -165,15 +167,52 @@ The app side is `Core/Unreal/UnrealLink` and `UnrealPluginInstaller`, the app's 
 `send --to unreal`, `export --send --to unreal`, `unreal status` and `unreal install`. Only Unreal Engine 5.8 has
 been tested (`UnrealPluginInstaller.TestedEngine`).
 
+## The Unity package
+
+`unity/tools.deadlock.unity` is an editor-only package (MIT) without dependencies: Unity ships no glTF importer, so
+it reads the package's glTF itself. `deadlock-tools unity install <project folder>` (or the Plugins page) copies it into
+`<project>\Packages\tools.deadlock.unity`, where Unity loads it by itself; the project's `manifest.json` is not edited.
+
+| File | Job |
+| --- | --- |
+| `Editor/Jobs.cs` | Run by Unity when scripts load: starts the listener, except in batch mode and import workers; takes requests on the main thread and survives a script reload |
+| `Listener.cs` | The other listeners' protocol: 127.0.0.1, random port, token in `%LOCALAPPDATA%\DeadlockTools\unity.json`; never touches Unity |
+| `HeroImport.cs` | One send: textures and materials as files, then the hero file, then the answer with its warnings |
+| `HeroFile.cs` | `.deadlockhero`: a binary glTF with the manifest in a block of its own, so Unity keeps one source file per hero |
+| `HeroImporter.cs` | The scripted importer: prefab, bones, skinned meshes, Generic avatar, clips and a controller that plays the start clip |
+| `HeroMaterials.cs` | Materials for the pipeline in use: Standard, URP Lit or HDRP Lit, with that shader's mask texture |
+| `Gltf.cs`, `Json.cs`, `Names.cs`, `PackageManifest.cs`, `Branding.cs` | Pure C#: the app's test project compiles these and `Listener.cs` and `HeroFile.cs` too (`UnityPackageCodeTests`) |
+
+Rules:
+
+- **Ship the `.meta` files.** An imported hero names its importer by the id in `HeroImporter.cs.meta`; a file without
+  one gets a new id in every project. After adding a file, open a project with the package in Unity once and copy the
+  new `.meta` back (`EveryFileIsMitAndHasItsOwnUnityId`).
+- **Handedness.** glTF is right-handed, Unity left-handed: X is mirrored in positions, normals, tangents, bones,
+  bind poses and keys, and triangles turn over. Nothing else converts.
+- **Sending again updates.** Everything has a fixed id inside the hero file, so references in scenes keep working. A
+  material that changed since the last send is kept (its fingerprint is in the importer's `userData`) and the answer
+  names it; delete the file to get the game's version again.
+- **Limits, said in the answer's warnings:** the Built-in pipeline's Standard shader shows two-sided materials from
+  the front only, and the three stock shaders ignore vertex colours.
+- Raise the version in `[ScriptedImporter(1, ...)]` when a change must re-import heroes already in projects.
+
+`unity/tests/BatchTests.cs` runs inside Unity: `Import` checks clips, skinning, rest pose, materials, avatar, played-back
+bone keys and the bump direction against the file; `Listen` serves the app's client. `UnityPackageTests` runs both on a temp
+project. The three pipelines and a normal editor window in the background were checked by hand on 6000.7.
+The app side is `Core/Unity`, the app's `UnityService` and the CLI's `UnityCommand`. `Core/Editors/EditorClient` is the
+client Unreal Engine and Unity share.
+
 ## The app
 
 `DeadlockTools.App` is Avalonia 12 with CommunityToolkit.Mvvm and compiled bindings.
 
 - `Services/AppServices` is the composition root: logging (rolling file in `%LOCALAPPDATA%\DeadlockTools\logs`),
   settings (`Core/Settings/AppSettings`, `settings.json`), the image cache, `GameService` (one read-only session for
-  browsing, one task at a time on a worker), `BlenderService` and `UnrealService` (the add-on's and the plugin's
-  connection, each checked every 3 s), and `ExportQueue` (one export at a time, each on its own session,
-  cancellable, with real steps; an `ExportJob` goes to `ExportDestination` Files, Blender or Unreal).
+  browsing, one task at a time on a worker), `BlenderService`, `UnrealService` and `UnityService` (each program's
+  connection, checked every 3 s; the last two share `EditorService`), and `ExportQueue` (one export at a time, each on
+  its own session, cancellable, with real steps; an `ExportJob` goes to `ExportDestination` Files, Blender, Unreal or
+  Unity).
 - `ViewModels/` hold the pages; `Views/` the XAML. `MainViewModel` owns navigation; a hero page belongs to
   Characters. `HeroViewModel` creates one `HeroViewport` per visit and disposes it off the interface thread (its
   `Dispose` joins the render thread). Any control that shows a viewport must let go of it when it leaves the
@@ -205,9 +244,9 @@ been tested (`UnrealPluginInstaller.TestedEngine`).
 - `ExportOptionsViewModel` and `BlenderPanelViewModel` exist once and are shared by the pages that show them
   (Export options, Plugins, Home, Settings). An option that Blender applies travels in `BlenderImportOptions`; one the
   add-on learned later than 0.1.0 must count in `NeedsNewerAddon`, so the app can say the add-on is too old.
-- The hero page's main button sends to Blender when it listens, else to Unreal Engine when that does, else exports
-  files; with both open, Unreal Engine gets a second button. The Plugins page's Unreal card installs the plugin into
-  the project chosen there (`UnrealProject` in the settings), or the one that is open.
+- The hero page's main button sends to the first that listens of Blender, Unreal Engine and Unity, else exports
+  files; each other open program gets a second button. The Plugins page's Unreal Engine and Unity cards install into
+  the project chosen there (`UnrealProject`, `UnityProject` in the settings), or the one that is open.
 - `Views/LogoMark` is the logo placeholder; the window icon is drawn from it at start. The real logo replaces it there.
 - Home refreshes the asset index after the game opens (`GameService.RefreshIndexAsync`, its own session) and shows
   `IndexStore.LastChangedDiff`.
@@ -294,7 +333,7 @@ clip counts. Nothing is written to this repository. `--dry-run` prints the issue
 `.github/workflows/release.yml` runs on a `v*` tag: it checks that the tag matches `Version` in
 `Directory.Build.props`, builds, tests, downloads the previous release (so Velopack can make a delta package), runs
 `tools/release/pack.ps1` and uploads everything to a draft GitHub release. `pack.ps1` publishes self-contained for
-win-x64, checks the licence, notices, overrides, add-on and Unreal plugin are in the folder, and runs `vpk pack`; vpk is a local
+win-x64, checks the licence, notices, overrides, add-on, Unreal plugin and Unity package are in the folder, and runs `vpk pack`; vpk is a local
 tool (`dotnet-tools.json`) at the same version as the `Velopack` package. Keep the two equal.
 
 To test an update without GitHub: `pack.ps1` twice (the second with `-Version` one higher), install the first
@@ -314,6 +353,8 @@ installed app. Uninstall with `%LOCALAPPDATA%\DeadlockToolsApp\Update.exe uninst
 | `send` cannot reach Blender | `deadlock-tools blender status`; the add-on panel shows whether it listens |
 | `UnrealImport` | `unreal/DeadlockTools/Content/Python/deadlock_tools_unreal/importer.py` (an Interchange change: check the pipeline property names with `dir()` in that engine version), then the tests in `unreal/tests` |
 | `send --to unreal` cannot reach Unreal Engine | `deadlock-tools unreal status`; the editor's Output Log has a "Deadlock Tools: listening" line when the plugin started |
+| `UnityImport` | `unity/tools.deadlock.unity/Editor` (`HeroImporter.cs`, `HeroMaterials.cs`), then `Category=RequiresUnity` |
+| `send --to unity` cannot reach Unity | `deadlock-tools unity status`; Unity's Console has a "Deadlock Tools: listening" line when the package started |
 | Viewport blank, wrong or slow | `DeadlockTools.Viewport/HeroViewport.cs`; compare with `--viewport native`; the log's `viewport:` lines |
 | The window pauses | the log's `ui:` lines say when and how long; move the work off the interface thread |
 | Memory grows per hero | run with `DEADLOCK_TOOLS_MEMORY_CHECK=1` and read `Memory after closing` in the log |
@@ -325,6 +366,6 @@ Patch day as a whole: `MAINTENANCE.md`.
 ## Versions
 
 Two numbers. The app version is in `Directory.Build.props`. (The add-on has its own version in
-`blender_manifest.toml` and the Unreal plugin in `DeadlockTools.uplugin`; they are separate programs.) The Deadlock compatibility version is
+`blender_manifest.toml`, the Unreal plugin in `DeadlockTools.uplugin` and the Unity package in `package.json`.) The Deadlock compatibility version is
 `last_tested_build` in `data/overrides.json`, and it can move without an app release. `detect` compares it with
 the installed build.

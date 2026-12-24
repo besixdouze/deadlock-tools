@@ -31,6 +31,9 @@
     <!-- The Unreal Engine plugin, which unreal install copies into a project (MIT, Python and data only). -->
     <None Include="..\..\unreal\DeadlockTools\**\*" Exclude="..\..\unreal\DeadlockTools\**\__pycache__\**"
           LinkBase="unreal\DeadlockTools" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The Unity package, which unity install copies into a project (MIT). Unity compiles it there. -->
+    <None Include="..\..\unity\tools.deadlock.unity\**\*" LinkBase="unity\tools.deadlock.unity" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Remove="..\..\unity\**\*.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DeadlockTools.Core\DeadlockTools.Core.csproj" />

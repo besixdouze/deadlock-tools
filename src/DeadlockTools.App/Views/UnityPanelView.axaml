@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DeadlockTools.App.ViewModels"
+             xmlns:views="using:DeadlockTools.App.Views"
+             x:Class="DeadlockTools.App.Views.UnityPanelView"
+             x:DataType="vm:UnityPanelViewModel">
+  <StackPanel Spacing="12">
+    <views:StatusText Tone="{Binding Tone}" Text="{Binding Summary}" />
+    <TextBlock Classes="secondary" Text="{Binding Problem}" TextWrapping="Wrap" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <TextBlock Classes="secondary" TextWrapping="Wrap" IsVisible="{Binding !Connected}"
+               Text="Install the package into a project, then open that project in Unity. The app finds it within a few seconds." />
+    <StackPanel Spacing="4">
+      <TextBlock Classes="section" Text="PROJECT" />
+      <TextBlock Classes="mono" Text="{Binding ProjectPath, Converter={x:Static views:SoftBreaks.Instance}}" TextWrapping="Wrap" IsVisible="{Binding HasProject}" />
+      <TextBlock Classes="muted" Text="No project chosen yet." IsVisible="{Binding !HasProject}" />
+      <views:StatusText Tone="Warning" Text="{Binding ProjectNote}" />
+    </StackPanel>
+    <views:BalancedWrapPanel ItemSpacing="8" LineSpacing="8">
+      <Button Content="Install the package" Command="{Binding InstallCommand}"
+              ToolTip.Tip="Copies the package into the project's Packages folder. Unity loads it by itself; nothing else in the project is changed."
+              ToolTip.ShowOnDisabled="True" />
+      <Button Classes="quiet" Content="Choose project" Command="{Binding ChooseProjectCommand}" ToolTip.Tip="Pick the folder that holds Assets and ProjectSettings" />
+      <Button Classes="quiet" Content="Check again" Command="{Binding CheckCommand}" />
+    </views:BalancedWrapPanel>
+    <views:StatusText Tone="{Binding InstallTone}" Text="{Binding InstallMessage}" />
+    <TextBlock Classes="secondary" Text="{Binding About}" TextWrapping="Wrap" />
+  </StackPanel>
+</UserControl>

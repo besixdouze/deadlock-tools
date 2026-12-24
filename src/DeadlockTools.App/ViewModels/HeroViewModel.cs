@@ -46,6 +46,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
         loop = services.Settings.LoopClips;
         services.Blender.StateChanged += OnBlenderChanged;
         services.Unreal.StateChanged += OnUnrealChanged;
+        services.Unity.StateChanged += OnUnityChanged;
         services.SettingsChanged += OnSettingsChanged;
     }
 
@@ -109,7 +110,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     private string selectionText = "";
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ExportCommand), nameof(ExportFilesCommand), nameof(SendToUnrealCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ExportCommand), nameof(ExportFilesCommand), nameof(SendToUnrealCommand), nameof(SendToUnityCommand))]
     private int selectedCount;
 
     [ObservableProperty]
@@ -268,24 +269,32 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     private bool weaponInRestPose;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MainActionText), nameof(MainDestination), nameof(MainSends), nameof(MainIsBlender), nameof(MainIsUnreal), nameof(UnrealIsSecond))]
+    [NotifyPropertyChangedFor(nameof(MainActionText), nameof(MainDestination), nameof(MainSends), nameof(MainIsBlender), nameof(MainIsUnreal), nameof(MainIsUnity), nameof(UnrealIsSecond), nameof(UnityIsSecond))]
     [NotifyCanExecuteChangedFor(nameof(ExportCommand))]
     private bool blenderConnected;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MainActionText), nameof(MainDestination), nameof(MainSends), nameof(MainIsBlender), nameof(MainIsUnreal), nameof(UnrealIsSecond))]
+    [NotifyPropertyChangedFor(nameof(MainActionText), nameof(MainDestination), nameof(MainSends), nameof(MainIsBlender), nameof(MainIsUnreal), nameof(MainIsUnity), nameof(UnrealIsSecond), nameof(UnityIsSecond))]
     private bool unrealConnected;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MainActionText), nameof(MainDestination), nameof(MainSends), nameof(MainIsBlender), nameof(MainIsUnreal), nameof(MainIsUnity), nameof(UnrealIsSecond), nameof(UnityIsSecond))]
+    private bool unityConnected;
 
     [ObservableProperty]
     private string exportNote = "";
 
-    /// <summary>Where the main button sends: Blender when it listens, else Unreal Engine when it does, else nowhere.</summary>
-    public ExportDestination MainDestination => BlenderConnected ? ExportDestination.Blender : UnrealConnected ? ExportDestination.Unreal : ExportDestination.Files;
+    /// <summary>Where the main button sends: the first that listens of Blender, Unreal Engine and Unity, else nowhere.</summary>
+    public ExportDestination MainDestination => BlenderConnected ? ExportDestination.Blender
+        : UnrealConnected ? ExportDestination.Unreal
+        : UnityConnected ? ExportDestination.Unity
+        : ExportDestination.Files;
 
     public string MainActionText => MainDestination switch
     {
         ExportDestination.Blender => "Send to Blender",
         ExportDestination.Unreal => "Send to Unreal Engine",
+        ExportDestination.Unity => "Send to Unity",
         _ => "Export files",
     };
 
@@ -296,8 +305,12 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
 
     public bool MainIsUnreal => MainDestination == ExportDestination.Unreal;
 
-    /// <summary>Both are open: Blender has the main button and Unreal Engine one of its own.</summary>
-    public bool UnrealIsSecond => BlenderConnected && UnrealConnected;
+    public bool MainIsUnity => MainDestination == ExportDestination.Unity;
+
+    /// <summary>Another program has the main button, and this one is open too: it gets a button of its own.</summary>
+    public bool UnrealIsSecond => UnrealConnected && !MainIsUnreal;
+
+    public bool UnityIsSecond => UnityConnected && !MainIsUnity;
 
     public string ExportFolder => services.Settings.ExportFolder;
 
@@ -310,6 +323,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
         var ct = closing.Token;
         BlenderConnected = services.Blender.State.Connected;
         UnrealConnected = services.Unreal.State.Connected;
+        UnityConnected = services.Unity.State.Connected;
         await LoadNameAsync(ct);
         try
         {
@@ -612,6 +626,9 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanExport))]
     private void SendToUnreal() => Enqueue(ExportDestination.Unreal);
 
+    [RelayCommand(CanExecute = nameof(CanExport))]
+    private void SendToUnity() => Enqueue(ExportDestination.Unity);
+
     private void Enqueue(ExportDestination destination)
     {
         var clips = rows.Where(static r => r.IsSelected).Select(static r => r.Clip.Path).ToList();
@@ -634,7 +651,9 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
 
     private void OnBlenderChanged(object? sender, BlenderState state) => MainViewModel.Post(() => BlenderConnected = state.Connected);
 
-    private void OnUnrealChanged(object? sender, UnrealState state) => MainViewModel.Post(() => UnrealConnected = state.Connected);
+    private void OnUnrealChanged(object? sender, EditorState state) => MainViewModel.Post(() => UnrealConnected = state.Connected);
+
+    private void OnUnityChanged(object? sender, EditorState state) => MainViewModel.Post(() => UnityConnected = state.Connected);
 
     private void OnSettingsChanged(object? sender, Core.Settings.AppSettings settings) => MainViewModel.Post(() =>
     {
@@ -713,6 +732,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
         }, Theme.Motion.Slow * 2, DispatcherPriority.Background);
         services.Blender.StateChanged -= OnBlenderChanged;
         services.Unreal.StateChanged -= OnUnrealChanged;
+        services.Unity.StateChanged -= OnUnityChanged;
         services.SettingsChanged -= OnSettingsChanged;
         if (Viewport is { } view)
         {

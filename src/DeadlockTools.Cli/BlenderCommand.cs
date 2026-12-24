@@ -5,7 +5,7 @@ using DeadlockTools.Core.Export;
 namespace DeadlockTools.Cli;
 
 /// <summary>send, blender status and blender install: the commands that talk to Blender rather than the game.</summary>
-/// <remarks>send --to unreal and the unreal commands are in <see cref="UnrealCommand"/>.</remarks>
+/// <remarks>send --to unreal and the unreal commands are in <see cref="UnrealCommand"/>, Unity's in <see cref="UnityCommand"/>.</remarks>
 internal static class BlenderCommand
 {
     public const string AddonFolderName = AddonInstaller.AddonFolderName;
@@ -24,12 +24,13 @@ internal static class BlenderCommand
         return SendTo(manifest, options);
     }
 
-    /// <summary>--to blender (the default) or --to unreal.</summary>
+    /// <summary>--to blender (the default), --to unreal or --to unity.</summary>
     public static int SendTo(string manifest, CliArgs options, IReadOnlyCollection<string>? shown = null) => options.Value("--to")?.ToLowerInvariant() switch
     {
         null or "blender" => SendManifest(manifest, options, shown),
         "unreal" => UnrealCommand.SendManifest(manifest, options, shown),
-        _ => throw new UsageException("--to takes blender or unreal."),
+        "unity" => UnityCommand.SendManifest(manifest, options, shown),
+        _ => throw new UsageException("--to takes blender, unreal or unity."),
     };
 
     /// <summary>

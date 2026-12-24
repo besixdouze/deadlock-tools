@@ -10,7 +10,7 @@ namespace DeadlockTools.App.ViewModels;
 public sealed partial class UnrealPanelViewModel : ObservableObject
 {
     private readonly AppServices services;
-    private UnrealState state = UnrealState.Unknown;
+    private EditorState state = EditorState.Unknown;
 
     public UnrealPanelViewModel(AppServices services)
     {
@@ -55,7 +55,7 @@ public sealed partial class UnrealPanelViewModel : ObservableObject
         $"A hero arrives in the Content Browser under {UnrealLink.DefaultDestination}/<hero> as one skeletal mesh, its skeleton, materials, textures " +
         $"and an animation sequence for each clip. Sending a hero again updates it. Tested with Unreal Engine {UnrealPluginInstaller.TestedEngine}; other versions are not checked.";
 
-    private void Apply(UnrealState next)
+    private void Apply(EditorState next)
     {
         state = next;
         Connected = next.Connected;
@@ -66,7 +66,7 @@ public sealed partial class UnrealPanelViewModel : ObservableObject
 
     private void ShowProject()
     {
-        ProjectPath = services.Settings.UnrealProject ?? state.Connection?.ProjectFile;
+        ProjectPath = services.Settings.UnrealProject ?? state.ProjectFile;
         var shipped = UnrealPluginInstaller.ShippedVersion();
         if (ProjectPath is null)
         {

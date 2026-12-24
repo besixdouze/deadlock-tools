@@ -28,6 +28,9 @@ public sealed record AppSettings
     /// <summary>The .uproject the Unreal plugin is installed into; null until the user chooses one.</summary>
     public string? UnrealProject { get; init; }
 
+    /// <summary>The Unity project folder the package is installed into; null until the user chooses one.</summary>
+    public string? UnityProject { get; init; }
+
     public long ImageCacheBytes { get; init; } = ImageCache.DefaultMaxBytes;
 
     /// <summary>Show heroes the game has not released on the Characters screen.</summary>

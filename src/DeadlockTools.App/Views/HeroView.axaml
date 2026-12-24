@@ -210,10 +210,11 @@
                         ToolTip.Tip="Blender opens the hero in the A pose. The game binds many weapons at the feet there, so by default the weapon stays hidden until a clip plays." />
               <TextBlock Classes="secondary" Text="{Binding ExportNote, Converter={x:Static views:SoftBreaks.Instance}}" TextWrapping="Wrap" />
               <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ExportCommand}"
-                      ToolTip.Tip="Writes glTF, textures and manifest.json; sends them to Blender or Unreal Engine when its add-on or plugin is connected">
+                      ToolTip.Tip="Writes glTF, textures and manifest.json; sends them to Blender, Unreal Engine or Unity when its add-on or plugin is connected">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Path Classes="logo small" Data="{StaticResource LogoBlender}" IsVisible="{Binding MainIsBlender}" Fill="{StaticResource TextOnAccentBrush}" />
                   <Path Classes="logo small" Data="{StaticResource LogoUnreal}" IsVisible="{Binding MainIsUnreal}" Fill="{StaticResource TextOnAccentBrush}" />
+                  <Path Classes="logo small" Data="{StaticResource LogoUnity}" IsVisible="{Binding MainIsUnity}" Fill="{StaticResource TextOnAccentBrush}" />
                   <Path Classes="icon" Data="{StaticResource IconExports}" IsVisible="{Binding !MainSends}" Stroke="{StaticResource TextOnAccentBrush}" />
                   <TextBlock Text="{Binding MainActionText}" VerticalAlignment="Center" FontWeight="SemiBold" />
                 </StackPanel>
@@ -224,6 +225,14 @@
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Path Classes="logo small" Data="{StaticResource LogoUnreal}" />
                   <TextBlock Text="Send to Unreal Engine" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" AutomationProperties.Name="Send to Unity"
+                      Command="{Binding SendToUnityCommand}" IsVisible="{Binding UnityIsSecond}"
+                      ToolTip.Tip="Writes the same files and imports them into the open Unity project">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Path Classes="logo small" Data="{StaticResource LogoUnity}" />
+                  <TextBlock Text="Send to Unity" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
               <Button Classes="link" Content="Export files only" Command="{Binding ExportFilesCommand}" IsVisible="{Binding MainSends}"

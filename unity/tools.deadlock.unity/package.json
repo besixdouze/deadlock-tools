@@ -1,0 +1,13 @@
+{
+  "name": "tools.deadlock.unity",
+  "version": "0.1.0",
+  "displayName": "Deadlock Tools",
+  "description": "Receives heroes from the Deadlock Tools app: prefab, meshes, avatar, animation clips, materials and textures. Unofficial, not affiliated with Valve.",
+  "unity": "6000.0",
+  "license": "MIT",
+  "documentationUrl": "https://github.com/besixdouze/deadlock-tools",
+  "author": {
+    "name": "Deadlock Tools contributors",
+    "url": "https://github.com/besixdouze/deadlock-tools"
+  }
+}

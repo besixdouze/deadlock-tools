@@ -44,7 +44,8 @@ public sealed class AppServices : IDisposable
         Game = new GameService(Loggers, Images);
         Blender = new BlenderService(Loggers);
         Unreal = new UnrealService(Loggers);
-        Exports = new ExportQueue(Game, Blender, Unreal, Loggers);
+        Unity = new UnityService(Loggers);
+        Exports = new ExportQueue(Game, Blender, Unreal, Unity, Loggers);
         Fonts = new GameFonts(Loggers.CreateLogger("fonts"));
         Updates = new UpdateService(Loggers);
     }
@@ -90,6 +91,8 @@ public sealed class AppServices : IDisposable
 
     public UnrealService Unreal { get; }
 
+    public UnityService Unity { get; }
+
     public ExportQueue Exports { get; }
 
     /// <summary>New versions of the app: check, download, restart into them.</summary>
@@ -118,7 +121,7 @@ public sealed class AppServices : IDisposable
         return null;
     }
 
-    /// <summary>The text for a bug report: versions, the state of the game, Blender and Unreal Engine, the options and the latest problems.</summary>
+    /// <summary>The text for a bug report: versions, the state of the game, Blender, Unreal Engine and Unity, the options and the latest problems.</summary>
     public string BuildReport()
     {
         var game = Game.State;
@@ -132,6 +135,7 @@ public sealed class AppServices : IDisposable
                 ("Windows", $"{Environment.OSVersion.Version}, .NET {Environment.Version}"),
                 ("Blender", Blender.State.Problem is { } problem ? $"{Blender.State.Summary}: {problem}" : Blender.State.Summary),
                 ("Unreal Engine", Unreal.State.Problem is { } unrealProblem ? $"{Unreal.State.Summary}: {unrealProblem}" : Unreal.State.Summary),
+                ("Unity", Unity.State.Problem is { } unityProblem ? $"{Unity.State.Summary}: {unityProblem}" : Unity.State.Summary),
                 ("Preview", $"{Presentation}, {s.ViewportStyle}"),
                 ("Export options", $"clips {s.ClipsOnOpen?.ToString() ?? "None"}, hidden meshes {s.IncludeHiddenMeshes}, every frame {s.KeepEveryFrame}, " +
                     $"opens in {s.ExportStartPose}, weapon in the A pose {s.ShowWeaponInRestPose}, bones {s.BoneDirection}, frame rate {s.SendFrameRate}, " +
@@ -145,6 +149,7 @@ public sealed class AppServices : IDisposable
         Exports.Dispose();
         Blender.Dispose();
         Unreal.Dispose();
+        Unity.Dispose();
         Game.Dispose();
         Logger.LogInformation("Closed");
         Loggers.Dispose();

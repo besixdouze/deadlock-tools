@@ -1,6 +1,6 @@
 # Deadlock Tools
 
-Browse, preview and export the heroes of Valve's Deadlock to Blender and Unreal Engine: the real model, its
+Browse, preview and export the heroes of Valve's Deadlock to Blender, Unreal Engine and Unity: the real model, its
 skeleton, every animation the game uses, the weapon and the textures, rigged and aligned.
 
 **Unofficial, not affiliated with Valve.** Deadlock and everything in it belong to Valve Corporation. Deadlock Tools
@@ -20,6 +20,9 @@ Free and open source. No ads, no accounts, no paid features.
   Blender.
 - **Unreal Engine:** a plugin for your project takes the same package: "Send to Unreal Engine" makes a skeletal
   mesh, its skeleton, materials, textures and one animation sequence per clip in the Content Browser.
+- **Unity:** a package for your project takes it too: "Send to Unity" makes a prefab with its skeleton, skinned
+  meshes, avatar and one animation clip per clip, and materials for the project's render pipeline (Built-in,
+  Universal or High Definition).
 - **After a patch:** the app scans the game archive and shows what changed. `deadlock-tools doctor` checks every
   released hero against the last good results.
 
@@ -31,6 +34,7 @@ There is also a command-line tool, `deadlock-tools`, with the same features (`de
 - Deadlock installed through Steam
 - Blender 5.2 or later for the add-on
 - Unreal Engine 5.8 for the plugin (the only version it has been tested with)
+- Unity 6 for the package (tested with 6000.3 and 6000.7)
 
 ## Build
 
@@ -42,13 +46,14 @@ dotnet test tests/DeadlockTools.Tests
 ```
 
 The app is `src/DeadlockTools.App/bin/Debug/net11.0-windows/win-x64/deadlock-tools-app.exe` and the CLI
-`src/DeadlockTools.Cli/bin/Debug/net11.0-windows/win-x64/deadlock-tools.exe`. Tests that need the game, Blender or
-Unreal Engine skip unless `DEADLOCK_TOOLS_GAME_DIR`, `DEADLOCK_TOOLS_BLENDER` or `DEADLOCK_TOOLS_UNREAL` is set; see
-`docs/developer-guide.md`.
+`src/DeadlockTools.Cli/bin/Debug/net11.0-windows/win-x64/deadlock-tools.exe`. Tests that need the game,
+Blender, Unreal Engine or Unity skip unless `DEADLOCK_TOOLS_GAME_DIR`, `DEADLOCK_TOOLS_BLENDER`,
+`DEADLOCK_TOOLS_UNREAL` or `DEADLOCK_TOOLS_UNITY` is set; see `docs/developer-guide.md`.
 
 The Blender add-on installs from the app (first run, or the Plugins page) or with
 `deadlock-tools blender install`. The Unreal Engine plugin installs into a project from the Plugins page or with
-`deadlock-tools unreal install <project.uproject>`; it is Python only, so nothing is compiled.
+`deadlock-tools unreal install <project.uproject>`; it is Python only, so nothing is compiled. The Unity package
+installs the same way, or with `deadlock-tools unity install <project folder>`.
 
 ## How it is built
 
@@ -58,6 +63,7 @@ The Blender add-on installs from the app (first run, or the Plugins page) or wit
 - `DeadlockTools.App` (Avalonia) and `DeadlockTools.Cli`.
 - `blender/deadlock_tools_blender`: the Blender add-on.
 - `unreal/DeadlockTools`: the Unreal Engine plugin.
+- `unity/tools.deadlock.unity`: the Unity package.
 
 Data corrections that patches need (a moved weapon, a renamed clip) live in `data/overrides.json`, which the app
 downloads from this repository, so most patches need no new release. `docs/developer-guide.md` explains where each
@@ -66,7 +72,7 @@ kind of fix goes.
 ## Licence
 
 The app, the CLI and everything outside `blender/` are MIT licensed (`LICENSE`), the Unreal Engine plugin in
-`unreal/DeadlockTools` included. The Blender add-on in `blender/deadlock_tools_blender` is a separate program under
+`unreal/DeadlockTools` and the Unity package in `unity/tools.deadlock.unity` included. The Blender add-on in `blender/deadlock_tools_blender` is a separate program under
 GPL-3.0-or-later, as Blender requires; its licence is in its own folder. Third-party code and assets are listed in `THIRD_PARTY_NOTICES.md`.
 
 ## Contributing

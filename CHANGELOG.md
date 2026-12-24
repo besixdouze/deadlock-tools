@@ -17,7 +17,10 @@ First release, tested against Deadlock build 6916.
 - Help (F1) with keys, answers and a report to paste into an issue; a Debug section in Settings.
 - Send a hero into an open Unreal Engine project with the plugin: one skeletal mesh, its skeleton, materials,
   textures and an animation sequence per clip. Tested with Unreal Engine 5.8 only.
-- A Plugins page that installs and shows the Blender add-on and the Unreal Engine plugin.
+- Send a hero into an open Unity project with the package: one prefab with its skeleton, meshes, avatar and clips,
+  plus materials for the Built-in, Universal or High Definition pipeline. Tested with Unity 6000.3 and 6000.7.
+- A Plugins page that installs and shows the Blender add-on, the Unreal Engine plugin and the Unity package.
+- The package says which clips repeat (idles, runs), read from the game's animation graphs.
 - Exporting a hero again replaces the earlier export whole, also in a folder OneDrive syncs; if another program
   holds the earlier files, they stay as they were and the export says why.
 - Updates itself: Settings, or the button at the bottom left.

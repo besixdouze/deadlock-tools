@@ -13,4 +13,14 @@
     <ProjectReference Include="..\..\src\DeadlockTools.Source2\DeadlockTools.Source2.csproj" />
     <ProjectReference Include="..\..\src\DeadlockTools.Viewport\DeadlockTools.Viewport.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The parts of the Unity package that touch no Unity type: tested here as they are, without Unity. -->
+    <Compile Include="..\..\unity\tools.deadlock.unity\Editor\Branding.cs" LinkBase="UnityPackage" />
+    <Compile Include="..\..\unity\tools.deadlock.unity\Editor\Gltf.cs" LinkBase="UnityPackage" />
+    <Compile Include="..\..\unity\tools.deadlock.unity\Editor\HeroFile.cs" LinkBase="UnityPackage" />
+    <Compile Include="..\..\unity\tools.deadlock.unity\Editor\Json.cs" LinkBase="UnityPackage" />
+    <Compile Include="..\..\unity\tools.deadlock.unity\Editor\Listener.cs" LinkBase="UnityPackage" />
+    <Compile Include="..\..\unity\tools.deadlock.unity\Editor\Names.cs" LinkBase="UnityPackage" />
+    <Compile Include="..\..\unity\tools.deadlock.unity\Editor\PackageManifest.cs" LinkBase="UnityPackage" />
+  </ItemGroup>
 </Project>

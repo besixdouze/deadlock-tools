@@ -34,9 +34,9 @@ internal sealed class CliArgs
                                       Blender shows the hero in the A pose with the weapon hidden until a clip
                                       plays (--rest-weapon: keep the weapon where the game binds it;
                                       --start-clip: play the start clip instead of the A pose).
-                                      --send: then send it to the open Blender or Unreal Engine, as send does.
-          send <package folder | manifest.json> [--to blender|unreal] [--fps ask|keep|switch]
-               [--bones game|balanced|connected] [--at-cursor] [--keep-timeline] [--destination /Game/<folder>]
+                                      --send: then send it to the open Blender, Unreal Engine or Unity, as send does.
+          send <package folder | manifest.json> [--to blender|unreal|unity] [--fps ask|keep|switch]
+               [--bones game|balanced|connected] [--at-cursor] [--keep-timeline] [--destination <folder>]
                                       Send a package to the open Blender (the add-on's listener). It arrives
                                       in its own collection, in the pose the package asks for. --fps: what to do when
                                       the scene already has animation at another frame rate (default: ask).
@@ -48,6 +48,10 @@ internal sealed class CliArgs
                                       plugin's listener). The hero becomes a skeletal mesh, a skeleton, materials,
                                       textures and one animation sequence per clip in /Game/DeadlockTools/<hero>
                                       (--destination: another content folder). Sending a hero again updates it.
+                                      --to unity: send it to the open Unity project instead (the package's
+                                      listener). The hero becomes one prefab with its skeleton, meshes and clips, plus
+                                      materials and textures, in Assets/DeadlockTools/<hero> (--destination: another
+                                      folder under Assets). Sending a hero again updates it.
           blender status              Show whether a Blender with the add-on is listening.
           blender install [--blender <blender.exe>]
                                       Build the add-on and install it into Blender's user extensions (default:
@@ -56,6 +60,9 @@ internal sealed class CliArgs
           unreal install <project.uproject>
                                       Copy the plugin into the project's Plugins folder. It starts with the
                                       editor; nothing is compiled and the project file is not changed.
+          unity status                Show whether a Unity project with the package is listening.
+          unity install <project folder>
+                                      Copy the package into the project's Packages folder. Unity loads it by itself.
           doctor [<hero> ...] [--update-baseline] [--blender <blender.exe>] [--keep | --out <folder>]
                                       Check every released hero: load, count bones and clips, find the weapon,
                                       check textures, test-export one clip and check the package (with
@@ -68,8 +75,8 @@ internal sealed class CliArgs
           --game <folder>             Use this Deadlock folder instead of asking Steam.
                                       DEADLOCK_TOOLS_GAME_DIR does the same.
           --db <file>                 Index database (default: %LOCALAPPDATA%\{Core.Branding.DataFolderName}\index.db).
-          --connection <file>         The add-on's or plugin's connection file (default: blender.json or
-                                      unreal.json in %LOCALAPPDATA%\{Core.Branding.DataFolderName}).
+          --connection <file>         The add-on's or plugin's connection file (default: blender.json,
+                                      unreal.json or unity.json in %LOCALAPPDATA%\{Core.Branding.DataFolderName}).
           --offline                   Do not look for newer overrides.json online.
           --verbose, -v               More output, and the full error report on failure.
           --report                    Print the full error report on failure.

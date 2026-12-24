@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using DeadlockTools.App.Services;
 using DeadlockTools.Core;
 using DeadlockTools.Core.Blender;
+using DeadlockTools.Core.Unity;
 using DeadlockTools.Core.Unreal;
 
 namespace DeadlockTools.App.ViewModels;
@@ -29,7 +30,7 @@ public sealed partial class HelpViewModel(AppServices services, MainViewModel ma
         "Open Characters and choose a hero. The preview uses the game's own models and clips, read from your install.",
         "Click a clip's name to play it. Tick the clips you want to export, or use a preset such as Essentials.",
         "Press Export to write the files, or Send to Blender when Blender is open with the add-on. The add-on is under Plugins.",
-        "For Unreal Engine, install the plugin into your project from Plugins and open the project: the button then reads Send to Unreal Engine.",
+        "For Unreal Engine or Unity, install the plugin into your project from Plugins and open the project: the button then sends the hero there.",
         $"In Blender, press N in the 3D view and open the {Branding.ProductName} tab: it lists the hero's clips, plays them and shows or hides the weapon.",
     ];
 
@@ -67,6 +68,7 @@ public sealed partial class HelpViewModel(AppServices services, MainViewModel ma
         new("The game is not found", "Open Settings, Installation, and choose the Deadlock folder: the one that holds the game folder."),
         new("Send to Blender does not appear", $"Blender {AddonInstaller.MinimumBlender} or newer must be open with the add-on enabled. Install the add-on from Plugins, then restart Blender."),
         new("Send to Unreal Engine does not appear", $"The project must be open in Unreal Engine with the plugin in its Plugins folder. Install it from Plugins, then restart the editor. Tested with Unreal Engine {UnrealPluginInstaller.TestedEngine}."),
+        new("Send to Unity does not appear", $"The project must be open in Unity with the package in its Packages folder. Install it from Plugins, then click into the editor so it loads. Tested with Unity {UnityPackageInstaller.TestedEditors}."),
         new("The weapon is missing in Blender", "It is hidden in the A pose, where the game keeps many weapons at the feet. Play a clip, or turn on Weapon in the A pose under Export options."),
         new("The bones look scattered in Blender", "They are the game's own directions. Choose Balanced or Connected under Export options; the motion stays the same."),
         new("A hero stopped working after a game update", "The game's files changed. Check Updates in the sidebar, then send a report if there is no new version yet."),
