@@ -19,23 +19,23 @@
     <Border DockPanel.Dock="Top" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="16,12"
             Background="{StaticResource PanelVeilBrush}">
       <Grid ColumnDefinitions="Auto,Auto,*,Auto">
-        <Button Classes="quiet" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).BackToCharactersCommand}"
-                ToolTip.Tip="Back to Characters (Esc)" AutomationProperties.Name="Back to Characters">
+        <Button Classes="quiet" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).BackToListCommand}"
+                ToolTip.Tip="{Binding BackText, StringFormat='{}{0} (Esc)'}" AutomationProperties.Name="{Binding BackText}">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <Path Classes="icon" Data="{StaticResource IconBack}" />
-            <TextBlock Text="Characters" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding ListName}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
         <TextBlock Grid.Column="1" Classes="muted mono" Text="{Binding Subtitle}" VerticalAlignment="Center" Margin="16,0,0,0" />
         <Button Grid.Column="3" Classes="quiet" Content="Copy report" Command="{Binding CopyReportCommand}"
-                ToolTip.Tip="Copies the app, parser and game versions with this hero's facts and warnings, for a bug report" />
+                ToolTip.Tip="Copies the app, parser and game versions with this page's facts and warnings, for a bug report" />
       </Grid>
     </Border>
 
     <!-- A named container: on a narrow page (small window, high display scaling) the side panels narrow (Styles.axaml) -->
     <Grid ColumnDefinitions="Auto,*,Auto" Container.Name="heropage" Container.Sizing="Width">
       <!-- Clips -->
-      <Border Classes="clippanel" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0"
+      <Border Classes="clippanel" IsVisible="{Binding ShowClips}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0"
               Background="{StaticResource PanelVeilBrush}">
         <DockPanel Margin="12,12,0,0" IsEnabled="{Binding HasDetail}">
           <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,12,8">
@@ -45,9 +45,9 @@
               </TextBox.InnerLeftContent>
             </TextBox>
             <views:BalancedWrapPanel ItemSpacing="6" LineSpacing="6">
-              <Button Content="Essentials" Command="{Binding ApplyPresetCommand}" CommandParameter="{x:Static clips:ClipPreset.Essentials}"
+              <Button Content="Essentials" IsVisible="{Binding IsHero}" Command="{Binding ApplyPresetCommand}" CommandParameter="{x:Static clips:ClipPreset.Essentials}"
                       ToolTip.Tip="The idle clip and one walk, run, sprint, jump, air loop and landing" />
-              <Button Content="All movement" Command="{Binding ApplyPresetCommand}" CommandParameter="{x:Static clips:ClipPreset.AllMovement}"
+              <Button Content="All movement" IsVisible="{Binding IsHero}" Command="{Binding ApplyPresetCommand}" CommandParameter="{x:Static clips:ClipPreset.AllMovement}"
                       ToolTip.Tip="Every idle, movement and jump clip" />
               <Button Content="Everything" Command="{Binding ApplyPresetCommand}" CommandParameter="{x:Static clips:ClipPreset.Everything}"
                       ToolTip.Tip="Every clip that loads" />
@@ -83,7 +83,8 @@
                         <TextBlock Classes="secondary" Text="{Binding LengthText}" />
                         <TextBlock Classes="secondary" Text="{Binding RateText}" />
                         <Border Classes="badge" IsVisible="{Binding IsOffset}"><TextBlock Text="offset" /></Border>
-                        <Border Classes="badge error" IsVisible="{Binding IsMissing}"><TextBlock Text="missing" /></Border>
+                        <Border Classes="badge" IsVisible="{Binding IsNotShipped}"><TextBlock Text="not in the game" /></Border>
+                        <Border Classes="badge error" IsVisible="{Binding IsUnreadable}"><TextBlock Text="unreadable" /></Border>
                         <Border Classes="badge error" IsVisible="{Binding HasProblem}" ToolTip.Tip="{Binding Problem}"><TextBlock Text="failed" /></Border>
                       </StackPanel>
                     </StackPanel>
@@ -110,7 +111,7 @@
         <Border Classes="vptoolbar">
           <!-- One row where it fits; even rows without the dividers when the centre column is narrow -->
           <views:BalancedWrapPanel ItemSpacing="4" LineSpacing="4" IsEnabled="{Binding !Loading}">
-            <Button Command="{Binding ResetViewCommand}" ToolTip.Tip="Frame the whole hero from the front (Home)">
+            <Button Command="{Binding ResetViewCommand}" ToolTip.Tip="Frame the whole model from the front (Home)">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Path Classes="icon" Data="{StaticResource IconReset}" />
                 <TextBlock Text="Reset" VerticalAlignment="Center" />
@@ -120,18 +121,18 @@
             <ToggleButton Content="Grid" IsChecked="{Binding ShowGrid}" IsEnabled="{Binding StudioViewport}"
                           ToolTip.Tip="A floor grid. Studio only" ToolTip.ShowOnDisabled="True" />
             <ToggleButton Content="Wireframe" IsChecked="{Binding Wireframe}" />
-            <ToggleButton Content="Skeleton" IsChecked="{Binding ShowSkeleton}" ToolTip.Tip="Draws the bones over the model" />
+            <ToggleButton Content="Skeleton" IsVisible="{Binding HasSkeleton}" IsChecked="{Binding ShowSkeleton}" ToolTip.Tip="Draws the bones over the model" />
             <ToggleButton Content="Textures" IsChecked="{Binding ShowTextures}" ToolTip.Tip="Off shows the shading without colour textures" />
-            <ToggleButton Content="Weapon" IsChecked="{Binding ShowWeapon}" ToolTip.Tip="Shows or hides the meshes found as the weapon" />
+            <ToggleButton Content="Weapon" IsVisible="{Binding IsHero}" IsChecked="{Binding ShowWeapon}" ToolTip.Tip="Shows or hides the meshes found as the weapon" />
             <Border Classes="vdivider divider" Margin="4,4" />
             <ToggleButton Content="Studio" IsChecked="{Binding StudioViewport}"
-                          ToolTip.Tip="A framed viewport with a background and floor grid. Off: the hero alone over the art" />
+                          ToolTip.Tip="A framed viewport with a background and floor grid. Off: the model alone over the page" />
           </views:BalancedWrapPanel>
         </Border>
 
         <!-- Timeline -->
         <!-- A named container: when the bar is narrow, the slider takes its own row (Styles.axaml) -->
-        <Border Classes="vptimeline" Container.Name="timeline" Container.Sizing="Width">
+        <Border Classes="vptimeline" IsVisible="{Binding ShowClips}" Container.Name="timeline" Container.Sizing="Width">
           <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto" RowDefinitions="Auto,Auto" IsEnabled="{Binding HasClip}">
             <ToggleButton IsChecked="{Binding Playing}" ToolTip.Tip="Play or pause (Space)" AutomationProperties.Name="Play">
               <Panel>
@@ -206,7 +207,7 @@
               <TextBlock Text="{Binding SelectionText}" />
               <CheckBox Content="Include hidden meshes" IsChecked="{Binding IncludeHidden}"
                         ToolTip.Tip="Also exports meshes the default body group hides (alternate heads, effects). They arrive hidden in Blender." />
-              <CheckBox Content="Weapon in the A pose" IsChecked="{Binding WeaponInRestPose}"
+              <CheckBox Content="Weapon in the A pose" IsVisible="{Binding IsHero}" IsChecked="{Binding WeaponInRestPose}"
                         ToolTip.Tip="Blender opens the hero in the A pose. The game binds many weapons at the feet there, so by default the weapon stays hidden until a clip plays." />
               <TextBlock Classes="secondary" Text="{Binding ExportNote, Converter={x:Static views:SoftBreaks.Instance}}" TextWrapping="Wrap" />
               <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ExportCommand}"
@@ -242,7 +243,7 @@
 
           <ScrollViewer>
             <StackPanel Margin="16" Spacing="20" IsVisible="{Binding HasDetail}">
-              <StackPanel Spacing="6">
+              <StackPanel Spacing="6" IsVisible="{Binding IsHero}">
                 <TextBlock Classes="section" Text="WEAPON" />
                 <TextBlock Text="{Binding WeaponTitle}" TextWrapping="Wrap" FontWeight="SemiBold" />
                 <views:StatusText Tone="{Binding WeaponTone}" Text="{Binding WeaponConfidenceText}" />

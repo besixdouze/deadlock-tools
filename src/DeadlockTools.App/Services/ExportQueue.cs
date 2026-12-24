@@ -5,6 +5,7 @@ using DeadlockTools.Core.Blender;
 using DeadlockTools.Core.Diagnostics;
 using DeadlockTools.Core.Export;
 using DeadlockTools.Core.Heroes;
+using DeadlockTools.Core;
 using DeadlockTools.Core.Unity;
 using DeadlockTools.Core.Unreal;
 using DeadlockTools.Source2;
@@ -138,7 +139,7 @@ public sealed partial class ExportJob : ObservableObject
 
     public bool HasReport => Report is not null;
 
-    public string Title => $"{Hero.Name}, {Clips.Count} clip{(Clips.Count == 1 ? "" : "s")}";
+    public string Title => Clips.Count == 0 ? Hero.Name : $"{Hero.Name}, {Plural.Of(Clips.Count, "clip")}";
 
     public string StateText => State switch
     {
@@ -297,7 +298,7 @@ public sealed class ExportQueue(GameService game, BlenderService blender, Unreal
                 catch (Exception e)
                 {
                     logger.LogError(e, "Export of {Hero} failed", job.Hero.Id);
-                    await OnUi(() => Fail(job, e, $"export {job.Hero.Id} --clips {string.Join(',', job.Clips)}"));
+                    await OnUi(() => Fail(job, e, job.Hero.Kind == AssetKind.Hero ? $"export {job.Hero.Id} --clips {string.Join(',', job.Clips)}" : $"export {job.Hero.Id} --prop"));
                     Finished(job);
                     continue;
                 }

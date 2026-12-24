@@ -27,11 +27,11 @@ public sealed partial class HelpViewModel(AppServices services, MainViewModel ma
 
     public IReadOnlyList<string> Steps { get; } =
     [
-        "Open Characters and choose a hero. The preview uses the game's own models and clips, read from your install.",
+        "Open Characters and choose a hero, or Props for creatures, crates, pickups and scenery. The preview uses the game's own models and clips, read from your install.",
         "Click a clip's name to play it. Tick the clips you want to export, or use a preset such as Essentials.",
         "Press Export to write the files, or Send to Blender when Blender is open with the add-on. The add-on is under Plugins.",
-        "For Unreal Engine or Unity, install the plugin into your project from Plugins and open the project: the button then sends the hero there.",
-        $"In Blender, press N in the 3D view and open the {Branding.ProductName} tab: it lists the hero's clips, plays them and shows or hides the weapon.",
+        "For Unreal Engine or Unity, install the plugin into your project from Plugins and open the project: the button then sends the model there.",
+        $"In Blender, press N in the 3D view and open the {Branding.ProductName} tab: it lists the clips, plays them and shows or hides the weapon.",
     ];
 
     // Read when the page first shows: the sidebar is complete by then.
@@ -47,17 +47,22 @@ public sealed partial class HelpViewModel(AppServices services, MainViewModel ma
             new("Ctrl+F", "Search heroes"),
             new("Arrow keys, Enter", "Move between heroes, open one"),
         ]),
-        new("Hero page",
+        new("Props",
+        [
+            new("Ctrl+F", "Search props by name, kind or folder"),
+            new("Arrow keys, Enter", "Move between props, open one"),
+        ]),
+        new("Hero or prop page",
         [
             new("Space", "Play or pause"),
             new("Comma, period", "One frame back or forward"),
-            new("Home", "Frame the whole hero"),
+            new("Home", "Frame the whole model"),
             new("Ctrl+F", "Search clips"),
-            new("Esc", "Back to Characters"),
+            new("Esc", "Back to the list"),
         ]),
         new("3D preview",
         [
-            new("Drag, arrow keys", "Turn around the hero"),
+            new("Drag, arrow keys", "Turn around the model"),
             new("Right-drag, Shift+arrow keys", "Move the view sideways"),
             new("Wheel, plus and minus", "Closer or further"),
         ]),
@@ -72,6 +77,8 @@ public sealed partial class HelpViewModel(AppServices services, MainViewModel ma
         new("The weapon is missing in Blender", "It is hidden in the A pose, where the game keeps many weapons at the feet. Play a clip, or turn on Weapon in the A pose under Export options."),
         new("The bones look scattered in Blender", "They are the game's own directions. Choose Balanced or Connected under Export options; the motion stays the same."),
         new("A hero stopped working after a game update", "The game's files changed. Check Updates in the sidebar, then send a report if there is no new version yet."),
+        new("A clip says it is not in the game", "The game's animation data names that clip, but Valve has not put its file in the game. ui_hero_reveal is one: 31 heroes name it and none has it. If a patch adds it, it appears here by itself."),
+        new("A prop has no animations or bones", "Then the game gives it none: a crate is one still mesh. Creatures, troopers and bosses have both."),
         new("The preview is black or does not start", "Update the graphics driver. If that does not help, turn on Preview in its own window under Settings, Debug."),
     ];
 
@@ -79,7 +86,7 @@ public sealed partial class HelpViewModel(AppServices services, MainViewModel ma
     [
         new("Exports", services.Settings.ExportFolder),
         new("Logs", services.LogsFolder),
-        new("Settings, index and portrait cache", Branding.DataFolder),
+        new("Settings, index and picture cache", Branding.DataFolder),
     ];
 
     [ObservableProperty]

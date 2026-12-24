@@ -100,6 +100,8 @@
   <sys:Double x:Key="CardWidth">140</sys:Double>
   <sys:Double x:Key="CardMaxWidth">220</sys:Double>
   <sys:Double x:Key="CardImageHeight">190</sys:Double>
+  <!-- A prop's picture is square, with its name below -->
+  <sys:Double x:Key="PropCardHeight">176</sys:Double>
   <sys:Double x:Key="CardSpacing">10</sys:Double>
   <Thickness x:Key="CardRowMargin">0,0,0,10</Thickness>
   <sys:Double x:Key="SmallCardWidth">96</sys:Double>

@@ -102,10 +102,10 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate DataType="vm:HeroCardViewModel">
-                    <views:HeroCard Classes="card" AutomationProperties.Name="{Binding Name}"
+                    <views:CardButton Classes="card" AutomationProperties.Name="{Binding Name}"
                                     Command="{Binding $parent[views:HomeView].((vm:HomeViewModel)DataContext).OpenHeroCommand}" CommandParameter="{Binding}">
                       <views:HeroPortrait Classes="recent" />
-                    </views:HeroCard>
+                    </views:CardButton>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
@@ -117,14 +117,14 @@
             <StackPanel Spacing="8">
               <TextBlock Classes="section" Text="RECENT EXPORTS" />
               <TextBlock Classes="secondary" IsVisible="{Binding !HasRecentExports}"
-                         Text="Nothing exported yet. Open a hero from Characters, pick clips and export." />
+                         Text="Nothing exported yet. Open something from Characters or Props and export it." />
               <ItemsControl ItemsSource="{Binding RecentExports}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate DataType="s:ExportedPackage">
                     <Grid ColumnDefinitions="*,Auto" Margin="0,4">
                       <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                         <TextBlock Text="{Binding HeroName}" FontWeight="SemiBold" />
-                        <TextBlock Classes="secondary" Text="{Binding ClipCount, StringFormat='{}{0} clips'}" />
+                        <TextBlock Classes="secondary" Text="{Binding ContentText}" />
                         <TextBlock Classes="secondary" Text="{Binding GameBuild, StringFormat='build {0}'}" />
                         <TextBlock Classes="secondary" Text="{Binding Written, StringFormat='{}{0:g}'}" />
                       </StackPanel>

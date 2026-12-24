@@ -5,6 +5,8 @@ using CommunityToolkit.Mvvm.Input;
 using DeadlockTools.App.Services;
 using DeadlockTools.Core;
 using DeadlockTools.Core.Heroes;
+using DeadlockTools.Core.Props;
+using DeadlockTools.Source2.Props;
 
 namespace DeadlockTools.App.ViewModels;
 
@@ -23,6 +25,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Updates = new UpdatesViewModel(services, this);
         Home = new HomeViewModel(services, this);
         Characters = new CharactersViewModel(services, this);
+        Props = new PropsViewModel(services, this);
         Exports = new ExportsViewModel(services);
         ExportOptions = new ExportOptionsViewModel(services);
         Plugins = new PluginsViewModel(services);
@@ -35,6 +38,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         [
             new NavItem("Home", "IconHome", Home),
             new NavItem("Characters", "IconCharacters", Characters),
+            new NavItem("Props", "IconProps", Props),
             // Three groups: what the game has, what you export and where it goes, and the app itself.
             new NavItem("Exports", "IconExports", Exports, StartsGroup: true),
             new NavItem("Export options", "IconOptions", ExportOptions),
@@ -56,6 +60,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public HomeViewModel Home { get; }
 
     public CharactersViewModel Characters { get; }
+
+    /// <summary>Every other model: creatures, crates, pickups, scenery.</summary>
+    public PropsViewModel Props { get; }
 
     public ExportsViewModel Exports { get; }
 
@@ -102,7 +109,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        // The hero page belongs to Characters: choosing Characters again goes back to the grid.
+        // A hero or prop page belongs to its list: choosing the list again goes back to it.
         CloseHero();
         CurrentPage = value.Page;
         if (value.Page is ExportsViewModel exports)
@@ -139,6 +146,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         await Characters.LoadAsync();
+        await Props.LoadAsync();
         Home.RefreshRecentHeroes();
         if (services.Game.State.IsOpen)
         {
@@ -156,24 +164,33 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public void OpenHero(HeroSummary summary)
     {
-        CloseHero();
         services.UpdateSettings(s => s.WithRecentHero(summary.Id));
         Home.RefreshRecentHeroes();
+        OpenModel(summary, Characters);
+    }
+
+    /// <summary>Opens a prop on the page heroes use, without what only heroes have.</summary>
+    public void OpenProp(PropSummary prop) => OpenModel(PropCatalog.AsAsset(prop), Props);
+
+    private void OpenModel(HeroSummary summary, object list)
+    {
+        CloseHero();
         hero = new HeroViewModel(services, summary, this);
         CurrentPage = hero;
-        // A hero page belongs to Characters: highlight it without leaving the hero.
+        // The page belongs to the list it was opened from: highlight that without leaving the page.
         highlightOnly = true;
-        ShowPage(Characters);
+        ShowPage(list);
         highlightOnly = false;
 
         _ = hero.LoadAsync();
     }
 
     [RelayCommand]
-    public void BackToCharacters()
+    public void BackToList()
     {
+        object list = hero is { IsHero: false } ? Props : Characters;
         CloseHero();
-        CurrentPage = Characters;
+        CurrentPage = list;
     }
 
     public void ShowPage(object page) => SelectedNav = NavItems.First(n => n.Page == page);

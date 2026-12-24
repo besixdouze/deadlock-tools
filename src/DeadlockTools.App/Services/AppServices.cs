@@ -42,6 +42,7 @@ public sealed class AppServices : IDisposable
 
         Images = new ImageCache(ImageCache.DefaultFolder, Settings.ImageCacheBytes);
         Game = new GameService(Loggers, Images);
+        PropPictures = new PropPictures(Game, Images, Loggers);
         Blender = new BlenderService(Loggers);
         Unreal = new UnrealService(Loggers);
         Unity = new UnityService(Loggers);
@@ -83,6 +84,8 @@ public sealed class AppServices : IDisposable
     public ImageCache Images { get; }
 
     public GameService Game { get; }
+
+    public PropPictures PropPictures { get; }
 
     /// <summary>Deadlock's own interface fonts, read from the install once it is known.</summary>
     public GameFonts Fonts { get; }
@@ -146,6 +149,7 @@ public sealed class AppServices : IDisposable
 
     public void Dispose()
     {
+        PropPictures.Dispose();
         Exports.Dispose();
         Blender.Dispose();
         Unreal.Dispose();

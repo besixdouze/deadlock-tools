@@ -372,6 +372,25 @@
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
+  <!-- Chips: one choice out of a few, in a row that wraps -->
+  <Style Selector="ListBox.chips > ListBoxItem">
+    <Setter Property="Padding" Value="12,6" />
+    <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="{StaticResource BorderThickness}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius}" />
+  </Style>
+  <Style Selector="ListBox.chips TextBlock.count">
+    <Setter Property="Opacity" Value="0.65" />
+  </Style>
+  <Style Selector="ListBox.chips StackPanel.none">
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
+  <Style Selector="ListBox.chips > ListBoxItem:selected /template/ ContentPresenter, ListBox.chips > ListBoxItem:selected:pointerover /template/ ContentPresenter, ListBox.chips > ListBoxItem:selected:focus /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextOnAccentBrush}" />
+  </Style>
+
   <!-- Hero viewport. The timeline and the toolbar float at the bottom in both looks, at the same place, so switching
        never moves a button. Studio adds a frame and a background behind them. Minimal has neither (the frame keeps its
        thickness, unseen), so the hero stands over the page's art. -->
@@ -626,6 +645,22 @@
   </Style>
   <Style Selector="Button.card:pressed Border.portrait">
     <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <!-- A prop's card: names run long and there are thousands, so they are smaller than a hero's -->
+  <Style Selector="TextBlock.propname">
+    <Setter Property="FontSize" Value="{StaticResource FontSizeLabel}" />
+    <Setter Property="Margin" Value="8,4,8,8" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxLines" Value="1" />
+  </Style>
+  <Style Selector="Path.icon.placeholder">
+    <Setter Property="Stroke" Value="{StaticResource DimBrush}" />
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.cardfoot">
     <Setter Property="VerticalAlignment" Value="Bottom" />

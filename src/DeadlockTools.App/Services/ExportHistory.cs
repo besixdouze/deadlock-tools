@@ -1,9 +1,14 @@
 using DeadlockTools.Core.Export;
+using DeadlockTools.Core;
 
 namespace DeadlockTools.App.Services;
 
 /// <summary>A package found in the export folder.</summary>
-public sealed record ExportedPackage(string Folder, string ManifestPath, string HeroName, string HeroId, int GameBuild, int ClipCount, DateTime Written, long Bytes);
+public sealed record ExportedPackage(string Folder, string ManifestPath, string HeroName, string HeroId, int GameBuild, int ClipCount, DateTime Written, long Bytes)
+{
+    /// <summary>A crate has no clips to count.</summary>
+    public string ContentText => ClipCount == 0 ? "model" : Plural.Of(ClipCount, "clip");
+}
 
 /// <summary>Reads the packages in the export folder: every folder holding a manifest.json the app can read.</summary>
 public static class ExportHistory

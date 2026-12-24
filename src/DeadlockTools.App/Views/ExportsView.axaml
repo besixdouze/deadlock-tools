@@ -17,7 +17,7 @@
     <Panel>
       <StackPanel IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
         <TextBlock Classes="secondary" HorizontalAlignment="Center" Text="No packages in the export folder yet." />
-        <TextBlock Classes="secondary" HorizontalAlignment="Center" Text="Open a hero from Characters, pick clips and export." />
+        <TextBlock Classes="secondary" HorizontalAlignment="Center" Text="Open something from Characters or Props and export it." />
       </StackPanel>
       <!-- Cards like a settings page's rows. Not a ListBox: a row has nothing to select, only its buttons. -->
       <ScrollViewer IsVisible="{Binding !IsEmpty}" HorizontalScrollBarVisibility="Disabled">

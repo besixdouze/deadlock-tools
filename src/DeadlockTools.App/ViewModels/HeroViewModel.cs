@@ -20,7 +20,7 @@ using Microsoft.Extensions.Logging;
 namespace DeadlockTools.App.ViewModels;
 
 /// <summary>
-/// One hero: clips on the left, the game's renderer in the middle, facts and export on the right. The viewport
+/// One hero or prop: clips on the left, the game's renderer in the middle, facts and export on the right. The viewport
 /// belongs to this page and is disposed with it, which frees its OpenGL context and everything it decoded.
 /// </summary>
 public sealed partial class HeroViewModel : ObservableObject, IDisposable
@@ -54,7 +54,15 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
 
     public string Name => Hero.Name;
 
-    public string Subtitle => Hero.IsReleased ? Hero.Id : $"{Hero.Id}, not released";
+    /// <summary>False for a prop: no weapon, no movement presets, and it may have no skeleton and no clips.</summary>
+    public bool IsHero => Hero.Kind == AssetKind.Hero;
+
+    /// <summary>The list this page goes back to.</summary>
+    public string ListName => IsHero ? "Characters" : "Props";
+
+    public string BackText => $"Back to {ListName}";
+
+    public string Subtitle => Hero.IsReleased || !IsHero ? Hero.Id : $"{Hero.Id}, not released";
 
     /// <summary>The hero's background art from the game, behind the page. Null until read, or when it has none.</summary>
     [ObservableProperty]
@@ -72,16 +80,22 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     private HeroViewport? viewport;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasDetail))]
+    [NotifyPropertyChangedFor(nameof(HasDetail), nameof(ShowClips), nameof(HasSkeleton))]
+    [NotifyCanExecuteChangedFor(nameof(ExportCommand), nameof(ExportFilesCommand), nameof(SendToUnrealCommand), nameof(SendToUnityCommand))]
     private HeroDetail? detail;
 
     public bool HasDetail => Detail is not null;
+
+    /// <summary>A crate has no clips, and then no clip list or timeline either. Heroes always do.</summary>
+    public bool ShowClips => IsHero || Detail is { Clips.Count: > 0 };
+
+    public bool HasSkeleton => IsHero || Detail is { BoneCount: > 0 };
 
     [ObservableProperty]
     private bool loading = true;
 
     [ObservableProperty]
-    private string loadingText = "Reading the hero";
+    private string loadingText = "Reading the game files";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasError))]
@@ -328,7 +342,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
         try
         {
             LoadingText = $"Reading {Hero.Name}";
-            var detail = await services.Game.LoadHeroAsync(Hero.Id, ct);
+            var detail = await (IsHero ? services.Game.LoadHeroAsync(Hero.Id, ct) : services.Game.LoadPropAsync(Hero.Id, ct));
             if (ct.IsCancellationRequested)
             {
                 return;
@@ -339,7 +353,8 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
             rows = [.. detail.Clips.Select(c => new ClipRowViewModel(c, this))];
             if (services.Settings.ClipsOnOpen is { } preset)
             {
-                ApplyPreset(preset);
+                // The other presets look for how heroes name their movement.
+                ApplyPreset(IsHero ? preset : ClipPreset.Everything);
             }
             else
             {
@@ -373,9 +388,9 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
             // Open on a clip that plays, never the bind pose.
             var start = StartClip.Choose(detail.Clips, services.Game.DefaultClipOverride(Hero.Id));
             Previewed = start is null ? null : rows.FirstOrDefault(r => r.Clip == start);
-            if (start is null)
+            if (start is null && ShowClips)
             {
-                ViewportStatus = "No clip of this hero loads, so the bind pose shows.";
+                ViewportStatus = "None of its clips load, so the bind pose shows.";
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -525,7 +540,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     internal void SelectionChanged()
     {
         SelectedCount = rows.Count(static r => r.IsSelected);
-        SelectionText = SelectedCount == 0 ? "No clips selected" : $"{SelectedCount} clip{(SelectedCount == 1 ? "" : "s")} selected";
+        SelectionText = SelectedCount == 0 ? IsHero ? "No clips selected" : ShowClips ? "No clips selected: the model alone" : "The model with its materials and textures" : $"{SelectedCount} clip{(SelectedCount == 1 ? "" : "s")} selected";
         UpdateExportNote();
     }
 
@@ -549,12 +564,13 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
         // Cloth-heavy heroes have hundreds of loose root bones; name the first few.
         const int namedRoots = 3;
         var roots = string.Join(", ", detail.RootBones.Take(namedRoots));
-        SkeletonText = detail.RootBones.Count <= namedRoots
+        SkeletonText = detail.BoneCount == 0 ? "None: the game gives this model no bones."
+            : detail.RootBones.Count <= namedRoots
             ? $"{detail.BoneCount} bones; root{(detail.RootBones.Count == 1 ? "" : "s")} {roots}"
             : $"{detail.BoneCount} bones; {detail.RootBones.Count} roots: {roots} and {detail.RootBones.Count - namedRoots} more";
         var shownMeshes = detail.Meshes.Count(static m => m.VisibleByDefault);
-        ModelText = $"{detail.Meshes.Count} meshes ({shownMeshes} shown by default)";
-        MaterialsText = $"{detail.Materials.Count} materials: {string.Join(", ", detail.Materials.Select(static m => Path.GetFileNameWithoutExtension(m.Path)))}";
+        ModelText = $"{Plural.Of(detail.Meshes.Count, "mesh", "meshes")} ({shownMeshes} shown by default)";
+        MaterialsText = $"{Plural.Of(detail.Materials.Count, "material")}: {string.Join(", ", detail.Materials.Select(static m => Path.GetFileNameWithoutExtension(m.Path)))}";
 
         Files.Clear();
         if (detail.Hero.ModelPath is { } model)
@@ -588,7 +604,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
         text.AppendLine($"{Branding.ProductName} {Branding.AppVersion} ({Branding.Disclaimer})");
         text.AppendLine($"Parser: {ParserInfo.Description}");
         text.AppendLine($"Game build: {services.Game.State.Install?.Build}");
-        text.AppendLine($"Hero: {Hero.Name} ({Hero.Id}), model {Hero.ModelPath}");
+        text.AppendLine($"{Hero.Kind}: {Hero.Name} ({Hero.Id}), model {Hero.ModelPath}");
         if (Detail is { } detail)
         {
             text.AppendLine($"Clips: {detail.Clips.Count} ({detail.Clips.Count(static c => !c.Loaded)} not loaded); weapon {detail.Weapon.Confidence}: {WeaponTitle}");
@@ -614,7 +630,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
 
     // ---- Export
 
-    private bool CanExport() => Detail is not null && SelectedCount > 0;
+    private bool CanExport() => Detail is not null && (SelectedCount > 0 || !IsHero);
 
     /// <summary>The main action: send when the add-on or the plugin is listening, else export files.</summary>
     [RelayCommand(CanExecute = nameof(CanExport))]
@@ -634,7 +650,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
         var clips = rows.Where(static r => r.IsSelected).Select(static r => r.Clip.Path).ToList();
         var settings = services.Settings;
         var request = new ExportRequest(Hero.Id, clips, settings.ExportFolder, IncludeHidden, settings.KeepEveryFrame, Overwrite: true,
-            settings.ExportStartPose, WeaponInRestPose ? RestPoseWeapon.Shown : RestPoseWeapon.Hidden);
+            settings.ExportStartPose, WeaponInRestPose ? RestPoseWeapon.Shown : RestPoseWeapon.Hidden, Hero.Kind, NoClips: clips.Count == 0);
         var job = new ExportJob(Hero, request, destination, settings.ImportOptions);
         services.Exports.Enqueue(job);
         main.ExportBar.Expanded = true;
@@ -779,11 +795,17 @@ public sealed partial class ClipRowViewModel(ClipInfo clip, HeroViewModel owner)
 
     public bool IsOffset => clip.Additive;
 
+    /// <summary>There is nothing to tick: the clip is unreadable or not in the game.</summary>
     public bool IsMissing => !clip.Loaded;
 
-    public string ToolTipText => clip.Loaded
-        ? $"{clip.Path}{(clip.Additive ? "\nOffset clip: it adds to another pose, so alone it can look odd." : "")}"
-        : $"{clip.Path}\nNot in the game files or could not be read; it cannot be previewed or exported.";
+    /// <summary>The game's animation graph names the clip, but Valve has not put its file in the game. Not a fault.</summary>
+    public bool IsNotShipped => !clip.Shipped;
+
+    public bool IsUnreadable => !clip.Loaded && clip.Shipped;
+
+    public string ToolTipText => clip.Loaded ? $"{clip.Path}{(clip.Additive ? "\nOffset clip: it adds to another pose, so alone it can look odd." : "")}"
+        : clip.Shipped ? $"{clip.Path}\nThe file is in the game but could not be read, so it cannot be previewed or exported. The warnings say why."
+        : $"{clip.Path}\nThe game's animation graph names this clip, but Valve has not put the file in the game yet. There is nothing to preview or export.";
 
     [ObservableProperty]
     private bool isSelected;

@@ -1,8 +1,10 @@
 using DeadlockTools.Core.Clips;
 using DeadlockTools.Core.Game;
+using DeadlockTools.Core.Props;
 using DeadlockTools.Core.Viewport;
 using DeadlockTools.Source2;
 using DeadlockTools.Source2.Heroes;
+using DeadlockTools.Source2.Props;
 using DeadlockTools.Source2.Vpk;
 using DeadlockTools.Viewport;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -91,6 +93,52 @@ public class ViewportRenderTests
             Assert.That(studio.CornerAlpha, Is.All.EqualTo(255), "the studio background fills the frame");
             Assert.That(studio.ClearShare, Is.Zero);
         });
+    }
+
+    /// <summary>The Props page's pictures: one renderer draws model after model, each alone on a clear background.</summary>
+    [Test]
+    public async Task OneRendererTakesPicturesOfManyProps()
+    {
+        using var session = GameSession.Open(install!);
+        var catalog = new PropCatalog(session);
+        var props = catalog.List();
+        // Some of every kind; DEADLOCK_TOOLS_PICTURES names a folder to keep them in, to look at.
+        var chosen = props.GroupBy(static p => p.Kind).SelectMany(static g => g.Take(g.Key <= PropKind.TroopersAndBosses ? 26 : 1)).ToList();
+        var keep = Environment.GetEnvironmentVariable("DEADLOCK_TOOLS_PICTURES");
+
+        using var viewport = new HeroViewport(install!, ViewportPresentation.Offscreen, NullLogger.Instance);
+        viewport.Start();
+        await viewport.Ready.WaitAsync(TimeSpan.FromSeconds(30));
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        var seen = new HashSet<string>();
+        var empty = new List<string>();
+        foreach (var prop in chosen)
+        {
+            var started = timer.ElapsedMilliseconds;
+            var idle = prop.Kind is PropKind.Scenery or PropKind.Buildings ? null : StartClip.Choose(catalog.Load(prop).Clips, null);
+            var read = timer.ElapsedMilliseconds;
+            var png = await viewport.TakePictureAsync(prop.ModelPath, idle?.Path, 320, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+            // An empty 320 x 320 picture packs into a few hundred bytes.
+            if (png is not { Length: >= 3000 })
+            {
+                empty.Add($"{prop.Id} ({idle?.Name ?? "no clip"}, {png?.Length ?? 0} bytes)");
+                continue;
+            }
+
+            TestContext.Out.WriteLine($"{prop.Kind} {prop.Name}: {read - started} + {timer.ElapsedMilliseconds - read} ms, {png.Length / 1024} KB, {idle?.Name}");
+            if (keep is not null)
+            {
+                File.WriteAllBytes(Path.Combine(keep, $"{(int)prop.Kind}-{prop.Name.Replace('/', ' ')}.png"), png);
+            }
+
+            seen.Add(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(png)));
+        }
+
+        using var process = System.Diagnostics.Process.GetCurrentProcess();
+        TestContext.Out.WriteLine($"{chosen.Count} pictures in {timer.Elapsed.TotalSeconds:0.0} s, {process.PrivateMemorySize64 >> 20} MB private");
+        Assert.That(empty, Is.Empty, "something is drawn");
+        // Two list entries may look the same, but the renderer must not keep showing the model before.
+        Assert.That(seen, Has.Count.GreaterThan(chosen.Count * 9 / 10));
     }
 
     /// <summary>

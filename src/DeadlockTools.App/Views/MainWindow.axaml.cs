@@ -27,7 +27,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        // Ctrl+1 and up switch pages, F1 opens Help, Escape leaves a hero for the grid. Help lists them.
+        // Ctrl+1 and up switch pages, F1 opens Help, Escape leaves a hero or prop for its list. Help lists them.
         if (e.KeyModifiers == KeyModifiers.Control && e.Key >= Key.D1 && e.Key - Key.D1 < main.NavItems.Count && !main.IsFirstRun)
         {
             main.SelectedNav = main.NavItems[e.Key - Key.D1];
@@ -40,7 +40,7 @@ public sealed partial class MainWindow : Window
         }
         else if (e.Key == Key.Escape && main.CurrentPage is HeroViewModel)
         {
-            main.BackToCharacters();
+            main.BackToList();
             e.Handled = true;
         }
     }

@@ -49,7 +49,7 @@
         <ItemsControl.Template>
           <ControlTemplate>
             <ScrollViewer x:Name="PART_ScrollViewer" HorizontalScrollBarVisibility="Disabled" Padding="0,0,24,24">
-              <ItemsPresenter />
+              <ItemsPresenter ItemsPanel="{TemplateBinding ItemsPanel}" />
             </ScrollViewer>
           </ControlTemplate>
         </ItemsControl.Template>
@@ -68,12 +68,12 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="vm:HeroCardViewModel">
-                  <views:HeroCard Classes="card" Command="{Binding $parent[views:CharactersView].((vm:CharactersViewModel)DataContext).OpenCommand}"
+                  <views:CardButton Classes="card" Command="{Binding $parent[views:CharactersView].((vm:CharactersViewModel)DataContext).OpenCommand}"
                                   CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}"
                                   ToolTip.Tip="{Binding Hero.Id}">
                     <views:HeroPortrait Width="{Binding $parent[views:CharactersView].((vm:CharactersViewModel)DataContext).CardWidth}"
                                         Height="{Binding $parent[views:CharactersView].((vm:CharactersViewModel)DataContext).CardHeight}" />
-                  </views:HeroCard>
+                  </views:CardButton>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>

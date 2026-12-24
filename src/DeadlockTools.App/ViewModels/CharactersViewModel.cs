@@ -13,7 +13,7 @@ namespace DeadlockTools.App.ViewModels;
 /// The portrait grid: every hero in the user's game files, searched as you type. The grid is a virtualised list of
 /// rows, so only the rows on screen exist and only their portraits are decoded.
 /// </summary>
-public sealed partial class CharactersViewModel : ObservableObject
+public sealed partial class CharactersViewModel : ObservableObject, ICardPage
 {
     private readonly AppServices services;
     private readonly MainViewModel main;
@@ -30,6 +30,8 @@ public sealed partial class CharactersViewModel : ObservableObject
     }
 
     public ObservableCollection<HeroRowViewModel> Rows { get; } = [];
+
+    IReadOnlyList<object> ICardPage.CardRows => Rows;
 
     [ObservableProperty]
     private string search = "";
@@ -108,7 +110,6 @@ public sealed partial class CharactersViewModel : ObservableObject
     [ObservableProperty]
     private double cardHeight;
 
-    /// <summary>Called by the view when its width changes: how many cards a row holds, and their size.</summary>
     public void SetCards(int value, double width, double height)
     {
         CardWidth = width;
@@ -160,10 +161,13 @@ public sealed partial class CharactersViewModel : ObservableObject
 }
 
 /// <summary>One row of the grid.</summary>
-public sealed record HeroRowViewModel(IReadOnlyList<HeroCardViewModel> Cards);
+public sealed record HeroRowViewModel(IReadOnlyList<HeroCardViewModel> Cards) : ICardRow
+{
+    IReadOnlyList<ICard> ICardRow.Cards => Cards;
+}
 
 /// <summary>A hero's card. The portrait is decoded the first time the card is on screen, then cached on disk.</summary>
-public sealed partial class HeroCardViewModel(HeroSummary hero, AppServices services, ILogger logger) : ObservableObject
+public sealed partial class HeroCardViewModel(HeroSummary hero, AppServices services, ILogger logger) : ObservableObject, ICard
 {
     private bool requested;
 
@@ -192,8 +196,13 @@ public sealed partial class HeroCardViewModel(HeroSummary hero, AppServices serv
 
     public bool HasPortrait => Portrait is not null;
 
+    /// <summary>The portrait stays: there are only a few dozen, and Home shows the same cards.</summary>
+    public void Hidden()
+    {
+    }
+
     /// <summary>Starts loading the portrait unless it already has.</summary>
-    public async void EnsurePortrait()
+    public async void Shown()
     {
         if (requested)
         {

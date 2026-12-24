@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Numerics;
+using DeadlockTools.Core;
 using DeadlockTools.Core.Game;
 using DeadlockTools.Core.Heroes;
 using DeadlockTools.Core.Viewport;
@@ -9,6 +10,7 @@ using OpenTK.Graphics.OpenGL;
 using OpenTK.Windowing.Common;
 using OpenTK.Windowing.Desktop;
 using OpenTK.Windowing.GraphicsLibraryFramework;
+using SkiaSharp;
 using ValvePak;
 using ValveResourceFormat;
 using ValveResourceFormat.IO;
@@ -114,6 +116,9 @@ public sealed class HeroViewport : IModelViewport
 
     /// <summary>True until the user moves the camera: a framed camera follows the viewport's shape.</summary>
     private bool framed = true;
+
+    /// <summary>Set when a prop's clip starts, until its first frame is drawn (<see cref="FramePose"/>).</summary>
+    private bool framePose;
 
     /// <summary>
     /// Half the vertical view angle's tangent. VRF's <c>FieldOfView</c> is horizontal at 4:3, and the projection
@@ -231,8 +236,69 @@ public sealed class HeroViewport : IModelViewport
         }
 
         ct.ThrowIfCancellationRequested();
-        LoadHero(hero);
+        LoadModel(hero.Hero.ModelPath ?? throw new InvalidOperationException($"{hero.Hero.Name} has no model."));
+        this.hero = hero;
+        distance = framedDistance = FramedDistance();
+        ApplyOptions(options);
+        dirty = true;
     });
+
+    /// <summary>
+    /// Draws one model alone on a clear background and returns it as PNG, or null when nothing of it shows: the
+    /// pictures of the Props page. A viewport that takes pictures shows no hero, and holds on to every model it drew
+    /// until it is disposed.
+    /// </summary>
+    /// <param name="clipPath">The clip whose first frame to stand in, or null for the model as it is.</param>
+    public async Task<byte[]?> TakePictureAsync(string modelPath, string? clipPath, int pixels, CancellationToken ct)
+    {
+        byte[]? png = null;
+        await Invoke(() =>
+        {
+            ct.ThrowIfCancellationRequested();
+            if (hero is not null)
+            {
+                throw new InvalidOperationException("This viewport shows a hero.");
+            }
+
+            // Textures arrive over several frames otherwise, and this is the only frame.
+            rendererContext!.TextureStreaming.Mode = TextureStreamingMode.Immediate;
+            requestedSize = (pixels, pixels);
+            RemoveModel();
+            try
+            {
+                LoadModel(modelPath);
+                ApplyOptions(ViewportOptions.Default with { Grid = false, Transparent = true });
+                if (clipPath is not null)
+                {
+                    PlayClip(clipPath);
+                    modelNode!.AnimationController.IsPaused = true;
+                }
+
+                // A little from the side and above, so a box reads as a box.
+                (yaw, pitch) = (30f, 14f);
+                UseRequestedSize();
+                distance = FittedDistance();
+                lastFrame = 0;
+                RenderScene();
+                if (clipPath is not null)
+                {
+                    FramePose();
+                    RenderScene();
+                }
+
+                if (FramePixels(pixels))
+                {
+                    RenderScene();
+                    png = EncodePng(pixels, pixels);
+                }
+            }
+            finally
+            {
+                RemoveModel();
+            }
+        }).ConfigureAwait(false);
+        return png;
+    }
 
     public Task PlayAsync(string clipPath, CancellationToken ct) => Invoke(() =>
     {
@@ -564,13 +630,8 @@ public sealed class HeroViewport : IModelViewport
         }
     }
 
-    private void LoadHero(HeroDetail detail)
+    private void LoadModel(string modelPath)
     {
-        if (detail.Hero.ModelPath is not { } modelPath)
-        {
-            throw new InvalidOperationException($"{detail.Hero.Name} has no model.");
-        }
-
         using var resource = loader!.LoadFileCompiled(modelPath)
             ?? throw new FileNotFoundException($"{modelPath} is not in the game files.", modelPath);
         if (resource.DataBlock is not Model model)
@@ -584,16 +645,28 @@ public sealed class HeroViewport : IModelViewport
         skeletonNode = new SkeletonSceneNode(scene, modelNode.AnimationController.Pose, model.Skeleton, model.Attachments);
         scene.Add(skeletonNode, true);
 
-        hero = detail;
         foreach (var s in renderer.Scenes)
         {
             s.Initialize();
         }
 
         FrameCamera();
-        ApplyOptions(options);
         rendererContext!.ShaderLoader.LinkLoadedShaders();
-        dirty = true;
+    }
+
+    private void RemoveModel()
+    {
+        foreach (var node in new SceneNode?[] { skeletonNode, modelNode })
+        {
+            if (node is not null)
+            {
+                renderer!.Scene.Remove(node, dynamic: true);
+                node.Delete();
+            }
+        }
+
+        skeletonNode = null;
+        modelNode = null;
     }
 
     private void FrameCamera()
@@ -606,15 +679,88 @@ public sealed class HeroViewport : IModelViewport
         distance = framedDistance = FramedDistance();
     }
 
+    /// <summary>
+    /// Frames the model where its clip has put it: a creature that flies leaves the box it has at rest. The renderer
+    /// moves the box with the pose, so this works once a frame of the clip has been drawn.
+    /// </summary>
+    private void FramePose()
+    {
+        framedTarget = modelNode!.BoundingBox.Center;
+        target = framedTarget;
+        // The moved box is roomy, so the box at rest usually says better how large the model is.
+        distance = framedDistance = Math.Min(FittedDistance(), FittedDistance(modelNode.LocalBoundingBox.Size));
+        dirty = true;
+    }
+
+    /// <summary>
+    /// Brings the camera in until what the last picture shows fills it: a model's box is often much larger than what
+    /// is drawn of it. False when the picture is empty.
+    /// </summary>
+    private bool FramePixels(int pixels)
+    {
+        const float filled = 0.88f;
+        var rows = new byte[pixels * pixels * 4];
+        ReadInto(rows, pixels, pixels);
+        var (left, right, bottom, top) = (pixels, -1, pixels, -1);
+        for (var i = 0; i < pixels * pixels; i++)
+        {
+            if (rows[(i * 4) + 3] > 24)
+            {
+                var (x, y) = (i % pixels, i / pixels);
+                (left, right, bottom, top) = (Math.Min(left, x), Math.Max(right, x), Math.Min(bottom, y), Math.Max(top, y));
+            }
+        }
+
+        if (right < 0)
+        {
+            return false;
+        }
+
+        var perPixel = distance * TanHalfVertical * 2f / pixels;
+        var camera = renderer!.Camera;
+        target += ((camera.Right * ((left + right + 1 - pixels) / 2f)) + (camera.Up * ((bottom + top + 1 - pixels) / 2f))) * perPixel;
+        distance *= Math.Max(right - left + 1, top - bottom + 1) / (pixels * filled);
+        return true;
+    }
+
     /// <summary>How far back the camera must stand to see the whole hero, in the viewport's current shape.</summary>
     private float FramedDistance()
     {
+        if (hero is { Hero.Kind: not AssetKind.Hero })
+        {
+            return FittedDistance();
+        }
+
         var aspect = size.Height > 0 ? (float)size.Width / size.Height : 4f / 3f;
         var tanHalfHorizontal = TanHalfVertical * aspect;
         // The camera looks across the hero at a slight angle: fit the larger ground extent across, the height up.
         var across = Math.Max(framedExtent.X, framedExtent.Y);
         var depth = Math.Min(framedExtent.X, framedExtent.Y);
         return Math.Max(framedExtent.Z * 0.5f / TanHalfVertical, across * 0.5f / tanHalfHorizontal) + depth * 0.5f;
+    }
+
+    /// <summary>
+    /// How far back the camera must stand, in the direction it looks now, to have every corner of the model's box in
+    /// view. Props come in every shape; <see cref="FramedDistance"/> allows for a standing hero's.
+    /// </summary>
+    private float FittedDistance(Vector3? boxSize = null)
+    {
+        const float margin = 0.94f;
+        var tanVertical = TanHalfVertical * margin;
+        var tanHorizontal = tanVertical * (size.Height > 0 ? (float)size.Width / size.Height : 4f / 3f);
+        var back = CameraDirection();
+        var right = Vector3.Normalize(Vector3.Cross(Vector3.UnitZ, back));
+        var up = Vector3.Cross(back, right);
+        var half = (boxSize ?? modelNode!.BoundingBox.Size) / 2;
+        var needed = 1f;
+        for (var corner = 0; corner < 8; corner++)
+        {
+            var at = half * new Vector3((corner & 1) == 0 ? -1 : 1, (corner & 2) == 0 ? -1 : 1, (corner & 4) == 0 ? -1 : 1);
+            var aside = Math.Max(MathF.Abs(Vector3.Dot(at, right)) / tanHorizontal, MathF.Abs(Vector3.Dot(at, up)) / tanVertical);
+            needed = Math.Max(needed, aside + Vector3.Dot(at, back));
+        }
+
+        return needed;
     }
 
     private void PlayClip(string clipPath)
@@ -650,6 +796,7 @@ public sealed class HeroViewport : IModelViewport
         modelNode.AnimationController.IsPaused = false;
         modelNode.AnimationController.Frame = 0;
         playback = playback with { ClipPath = clipPath };
+        framePose = framed && hero is { Hero.Kind: not AssetKind.Hero };
         dirty = true;
         ReportPlayback(force: true);
     }
@@ -786,18 +933,7 @@ public sealed class HeroViewport : IModelViewport
             return false;
         }
 
-        if (wanted != size)
-        {
-            size = wanted;
-            mainFramebuffer!.Resize(size.Width, size.Height);
-            outputFramebuffer!.Resize(size.Width, size.Height);
-            renderer!.Camera.SetViewportSize(size.Width, size.Height);
-            if (framed && modelNode is not null)
-            {
-                distance = framedDistance = FramedDistance();
-            }
-        }
-
+        UseRequestedSize();
         ViewportFrame? frame = null;
         if (Presentation == ViewportPresentation.Offscreen)
         {
@@ -808,6 +944,49 @@ public sealed class HeroViewport : IModelViewport
             }
         }
 
+        RenderScene();
+        if (frame is not null)
+        {
+            ReadInto(frame.Pixels, frame.Width, frame.Height);
+            FrameReady?.Invoke(this, frame);
+        }
+        else
+        {
+            window!.Context.SwapBuffers();
+        }
+
+        dirty = false;
+        if (framePose)
+        {
+            framePose = false;
+            FramePose();
+        }
+
+        ReportPlayback(force: false);
+        return true;
+    }
+
+    private void UseRequestedSize()
+    {
+        var wanted = Presentation == ViewportPresentation.NativeChild ? NativeClientSize() : requestedSize;
+        if (wanted == size)
+        {
+            return;
+        }
+
+        size = wanted;
+        mainFramebuffer!.Resize(size.Width, size.Height);
+        outputFramebuffer!.Resize(size.Width, size.Height);
+        renderer!.Camera.SetViewportSize(size.Width, size.Height);
+        if (framed && modelNode is not null)
+        {
+            distance = framedDistance = FramedDistance();
+        }
+    }
+
+    /// <summary>Draws the scene into <see cref="outputFramebuffer"/>, or the child window's back buffer.</summary>
+    private void RenderScene()
+    {
         var now = Stopwatch.GetTimestamp();
         var timestep = lastFrame == 0 ? 0f : MathF.Min(0.1f, (float)Stopwatch.GetElapsedTime(lastFrame, now).TotalSeconds);
         lastFrame = now;
@@ -831,30 +1010,39 @@ public sealed class HeroViewport : IModelViewport
         var target = Presentation == ViewportPresentation.NativeChild ? Framebuffer.GLDefaultFramebuffer : outputFramebuffer!;
         toolsPass.Render(renderer, target, selectionVisuals!, overlayShapes, textRenderer!);
         textRenderer!.Render(camera, renderer.ResolvedSceneDepth);
+    }
 
-        if (frame is not null)
+    private byte[] EncodePng(int width, int height)
+    {
+        var rows = new byte[width * height * 4];
+        ReadInto(rows, width, height);
+        // OpenGL's first row is the bottom one.
+        var stride = width * 4;
+        var line = new byte[stride];
+        for (var (top, bottom) = (0, height - 1); top < bottom; top++, bottom--)
         {
-            ReadInto(frame);
-            FrameReady?.Invoke(this, frame);
-        }
-        else
-        {
-            window!.Context.SwapBuffers();
+            System.Buffer.BlockCopy(rows, top * stride, line, 0, stride);
+            System.Buffer.BlockCopy(rows, bottom * stride, rows, top * stride, stride);
+            System.Buffer.BlockCopy(line, 0, rows, bottom * stride, stride);
         }
 
-        dirty = false;
-        ReportPlayback(force: false);
-        return true;
+        using var image = SKImage.FromPixelCopy(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul), rows, stride);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
     }
 
     private void PlaceCamera()
     {
-        var yawRad = yaw * MathF.PI / 180f;
-        var pitchRad = pitch * MathF.PI / 180f;
-        var offset = new Vector3(MathF.Cos(pitchRad) * MathF.Cos(yawRad), MathF.Cos(pitchRad) * MathF.Sin(yawRad), MathF.Sin(pitchRad));
         var camera = renderer!.Camera;
-        camera.SetLocation(target + offset * distance);
+        camera.SetLocation(target + CameraDirection() * distance);
         camera.LookAt(target);
+    }
+
+    /// <summary>From what the camera looks at towards the camera.</summary>
+    private Vector3 CameraDirection()
+    {
+        var (yawRad, pitchRad) = (yaw * MathF.PI / 180f, pitch * MathF.PI / 180f);
+        return new Vector3(MathF.Cos(pitchRad) * MathF.Cos(yawRad), MathF.Cos(pitchRad) * MathF.Sin(yawRad), MathF.Sin(pitchRad));
     }
 
     private ViewportFrame? TakeFreeFrame()
@@ -898,13 +1086,13 @@ public sealed class HeroViewport : IModelViewport
         wake.Set();
     }
 
-    private unsafe void ReadInto(ViewportFrame frame)
+    private unsafe void ReadInto(byte[] target, int width, int height)
     {
         outputFramebuffer!.Bind(FramebufferTarget.ReadFramebuffer);
         GL.PixelStore(PixelStoreParameter.PackAlignment, 4);
-        fixed (byte* pixels = frame.Pixels)
+        fixed (byte* pixels = target)
         {
-            GL.ReadPixels(0, 0, frame.Width, frame.Height, PixelFormat.Bgra, PixelType.UnsignedByte, (IntPtr)pixels);
+            GL.ReadPixels(0, 0, width, height, PixelFormat.Bgra, PixelType.UnsignedByte, (IntPtr)pixels);
         }
     }
 

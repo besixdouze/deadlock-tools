@@ -1,5 +1,6 @@
 using DeadlockTools.Core;
 using DeadlockTools.Core.Cache;
+using DeadlockTools.Core.Clips;
 using DeadlockTools.Core.Compatibility;
 using DeadlockTools.Core.Diagnostics;
 using DeadlockTools.Core.Export;
@@ -7,9 +8,11 @@ using DeadlockTools.Core.Game;
 using DeadlockTools.Core.Heroes;
 using DeadlockTools.Core.Images;
 using DeadlockTools.Core.Index;
+using DeadlockTools.Core.Props;
 using DeadlockTools.Source2;
 using DeadlockTools.Source2.Heroes;
 using DeadlockTools.Source2.Index;
+using DeadlockTools.Source2.Props;
 using DeadlockTools.Source2.Textures;
 using DeadlockTools.Source2.Vpk;
 using Microsoft.Extensions.Logging;
@@ -48,6 +51,7 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
     private readonly ILogger logger = loggers.CreateLogger("game");
     private GameSession? session;
     private HeroCatalog? catalog;
+    private PropCatalog? props;
     private PanoramaImages? panorama;
 
     public GameState State { get; private set; } = new(null, null, "The game has not been looked for yet.");
@@ -108,6 +112,7 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
         {
             session = GameSession.Open(install!, loggers.CreateLogger("vrf"));
             catalog = new HeroCatalog(session, overrides.File);
+            props = new PropCatalog(session);
             panorama = new PanoramaImages(session);
             logger.LogInformation("Opened {Folder}, build {Build}", install!.InstallFolder, install.Build);
             return new GameState(install, overrides, null);
@@ -175,6 +180,19 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
 
     public Task<HeroDetail> LoadHeroAsync(string heroId, CancellationToken ct) =>
         RunAsync(c => c.Load(heroId, ct), ct);
+
+    public Task<IReadOnlyList<PropSummary>> ListPropsAsync(CancellationToken ct) => RunAsync(() => props, static p => p.List(), ct);
+
+    /// <summary>A prop as the hero page takes it.</summary>
+    public Task<HeroDetail> LoadPropAsync(string id, CancellationToken ct) => RunAsync(() => props, p => p.Load(id, ct), ct);
+
+    /// <summary>The clip a prop's picture is taken in, so a creature stands instead of holding the pose it was rigged in. Null for things that do not move.</summary>
+    public Task<string?> PropPoseAsync(PropSummary prop, CancellationToken ct) => prop.Kind is PropKind.Scenery or PropKind.Buildings
+        ? Task.FromResult<string?>(null)
+        : RunAsync(() => props, p => StartClip.Choose(p.Load(prop, ct).Clips, null)?.Path, ct);
+
+    /// <summary>The checksum the game's archive holds for a model: a patch that changes the model changes it.</summary>
+    public Task<uint?> ModelChecksumAsync(string modelPath, CancellationToken ct) => RunAsync(() => session, s => s.CompiledChecksum(modelPath), ct);
 
     public string? DefaultClipOverride(string heroId) => catalog?.DefaultClipOverride(heroId);
 
@@ -281,12 +299,16 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
         }
     }
 
-    private async Task<T> RunAsync<T>(Func<HeroCatalog, T> work, CancellationToken ct)
+    private Task<T> RunAsync<T>(Func<HeroCatalog, T> work, CancellationToken ct) => RunAsync(() => catalog, work, ct);
+
+    /// <param name="source">Read once this task has the session to itself: opening the game again replaces it.</param>
+    private async Task<T> RunAsync<TSource, T>(Func<TSource?> source, Func<TSource, T> work, CancellationToken ct)
+        where TSource : class
     {
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            var c = catalog ?? throw new AssetFailureException(FailureKind.GameNotFound, "game", State.Problem ?? "The game is not open.");
+            var c = source() ?? throw new AssetFailureException(FailureKind.GameNotFound, "game", State.Problem ?? "The game is not open.");
             return await Task.Run(() => work(c), ct).ConfigureAwait(false);
         }
         finally
@@ -298,6 +320,7 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
     private void CloseSession()
     {
         catalog = null;
+        props = null;
         panorama = null;
         session?.Dispose();
         session = null;

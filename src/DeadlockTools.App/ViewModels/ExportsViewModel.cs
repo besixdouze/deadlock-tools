@@ -134,7 +134,7 @@ public sealed partial class ExportedPackageViewModel(ExportedPackage package) : 
 
     public string Title => package.HeroName;
 
-    public string Detail => $"{package.ClipCount} clips · build {package.GameBuild} · {package.Bytes / 1024.0 / 1024.0:0.0} MB · {package.Written:g}";
+    public string Detail => $"{package.ContentText} · build {package.GameBuild} · {package.Bytes / 1024.0 / 1024.0:0.0} MB · {package.Written:g}";
 
     public string FolderName => Path.GetFileName(package.Folder);
 
