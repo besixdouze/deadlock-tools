@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Imports a package into the scene: one collection per hero, prop or map, one readable action per clip, the start clip playing.
 
+Heroes and props come in through Blender's glTF importer, maps through map_import.
+
 Clips are matched to actions through the NLA tracks Blender's glTF importer makes: it names each track after its
 glTF animation, on every object the animation moves. That holds even when Blender numbers a second copy's actions
 (".001"), so importing the same hero twice never mixes the two up.
@@ -12,6 +14,7 @@ import time
 import bpy
 from mathutils import Matrix
 
+from . import map_import
 from . import package as package_module
 
 WEAPON_GROUP = "DT weapon"
@@ -125,17 +128,11 @@ def import_package(pkg, context=None, frame_rate="ask", bones="game", at_cursor=
     collection = bpy.data.collections.new(pkg.hero_name)
     scene.collection.children.link(collection)
     try:
-        result = bpy.ops.import_scene.gltf(
-            filepath=pkg.gltf_path, disable_bone_shape=True, bone_heuristic=BONE_DIRECTIONS[bones],
-            guess_original_bind_pose=True, import_pack_images=False, import_scene_as_collection=False,
-            import_select_created_objects=False)
-        if "FINISHED" not in result:
-            raise ImportFailed(f"Blender's glTF importer returned {sorted(result)} for {pkg.gltf_path}.")
-        objects = [o for o in bpy.data.objects if o not in old_objects]
+        if pkg.kind == "map":
+            rig, objects = _import_map(pkg, collection, context)
+        else:
+            rig, objects = _import_gltf(pkg, collection, old_objects, bones, warnings)
         actions = [a for a in bpy.data.actions if a not in old_actions]
-        rig = _tidy(pkg, collection, objects, warnings)
-        if rig not in objects:
-            objects.append(rig)
         clips = _map_clips(pkg, objects, actions, warnings)
         if at_cursor:
             _move_to(scene.cursor.location, objects)
@@ -169,7 +166,7 @@ def import_package(pkg, context=None, frame_rate="ask", bones="game", at_cursor=
         "hero": pkg.hero_name,
         "collection": collection.name,
         "rig": rig.name,
-        "objects": len(collection.objects),
+        "objects": len(collection.all_objects),
         "actions": len(hero.clips),
         "start_action": start.action.name if start is not None else None,
         "pose": "rest" if hero.in_rest_pose else "clip",
@@ -179,6 +176,36 @@ def import_package(pkg, context=None, frame_rate="ask", bones="game", at_cursor=
         "warnings": [w.text for w in hero.warnings],
         "seconds": round(time.monotonic() - started, 2),
     }
+
+
+def _import_gltf(pkg, collection, old_objects, bones, warnings):
+    """A hero or prop through Blender's glTF importer. Returns the object that stands for it, and all new objects."""
+    result = bpy.ops.import_scene.gltf(
+        filepath=pkg.gltf_path, disable_bone_shape=True, bone_heuristic=BONE_DIRECTIONS[bones],
+        guess_original_bind_pose=True, import_pack_images=False, import_scene_as_collection=False,
+        import_select_created_objects=False)
+    if "FINISHED" not in result:
+        raise ImportFailed(f"Blender's glTF importer returned {sorted(result)} for {pkg.gltf_path}.")
+    objects = [o for o in bpy.data.objects if o not in old_objects]
+    rig = _tidy(pkg, collection, objects, warnings)
+    if rig not in objects:
+        objects.append(rig)
+    return rig, objects
+
+
+def _import_map(pkg, collection, context):
+    """A map through the add-on's own reader; the pointer shows how far it is."""
+    wm = context.window_manager
+    show = wm is not None and not bpy.app.background
+    if show:
+        wm.progress_begin(0, 100)
+    try:
+        return map_import.build(pkg, collection, (lambda done: wm.progress_update(round(done * 100))) if show else None)
+    except map_import.MapError as e:
+        raise ImportFailed(str(e)) from e
+    finally:
+        if show:
+            wm.progress_end()
 
 
 def _tidy(pkg, collection, objects, warnings):

@@ -10,6 +10,7 @@ import json
 import os
 
 import bpy
+import numpy as np
 
 HERO_NAME = "Testy"
 HERO_ID = "hero_testy"
@@ -219,3 +220,77 @@ def write_prop_package(folder, meshes=1):
     path = write_manifest(folder, data)
     reset()
     return path
+
+
+def write_map_package(folder, change=None):
+    """A map as the app writes it: one tinted floor, a decal and a cloud, each a square of two triangles, in plain
+    arrays. `change(gltf)` may spoil the glTF before it is written. Returns the manifest path."""
+    os.makedirs(folder, exist_ok=True)
+    kinds = ["scenery", "decals", "backdrop"]
+    data = bytearray()
+    views, accessors, meshes = [], [], []
+
+    def add(array, component, kind):
+        views.append({"buffer": 0, "byteOffset": len(data), "byteLength": array.nbytes})
+        accessors.append({"bufferView": len(views) - 1, "componentType": component, "count": len(array), "type": kind})
+        data.extend(array.tobytes())
+        return len(accessors) - 1
+
+    for i, kind in enumerate(kinds):
+        corners = np.array([(0, i, 0), (0, i, 1), (2, i, 1), (2, i, 0)], np.float32)  # 2 m along x, 1 m along z, y up
+        attributes = {
+            "POSITION": add(corners, 5126, "VEC3"),
+            "NORMAL": add(np.tile(np.array([0, 1, 0], np.float32), (4, 1)), 5126, "VEC3"),
+            "TEXCOORD_0": add(np.array([(0, 0), (0, 1), (1, 1), (1, 0)], np.float32), 5126, "VEC2"),
+        }
+        if kind == "scenery":
+            attributes["COLOR_0"] = add(np.tile(np.array([65535, 0, 0, 65535], np.uint16), (4, 1)), 5123, "VEC4")
+            accessors[-1]["normalized"] = True
+        # The last triangle has one corner twice, which the game's files do too and Blender cannot hold.
+        indices = add(np.array([0, 1, 2, 0, 2, 3, 1, 1, 2], np.uint32), 5125, "SCALAR")
+        meshes.append({"name": f"{kind}_0", "primitives": [{"attributes": attributes, "indices": indices, "material": i}]})
+
+    picture = bpy.data.images.new("floor", 2, 2, alpha=True)
+    picture.filepath_raw = os.path.join(folder, "floor.png")
+    picture.file_format = "PNG"
+    picture.save()
+    bpy.data.images.remove(picture)
+
+    gltf = {
+        "asset": {"version": "2.0"},
+        "scene": 0,
+        "scenes": [{"nodes": [0, 1, 2]}],
+        "nodes": [{"name": m["name"], "mesh": i} for i, m in enumerate(meshes)],
+        "meshes": meshes,
+        "materials": [
+            {"name": "floor", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0.0},
+             "extras": {"tint_mask_average": 0.5}},
+            {"name": "decal", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}, "alphaMode": "BLEND"},
+            {"name": "cloud", "pbrMetallicRoughness": {"baseColorFactor": [0.5, 0.5, 0.5, 1.0]}, "extensions": {"KHR_materials_unlit": {}}},
+        ],
+        "textures": [{"source": 0}],
+        "images": [{"uri": "floor.png"}],
+        "accessors": accessors,
+        "bufferViews": views,
+        "buffers": [{"uri": "map.bin", "byteLength": len(data)}],
+    }
+    if change is not None:
+        change(gltf)
+    with open(os.path.join(folder, "map.bin"), "wb") as f:
+        f.write(data)
+    with open(os.path.join(folder, "map.gltf"), "w", encoding="utf-8") as f:
+        json.dump(gltf, f)
+    about = manifest()
+    about.update({
+        "kind": "map",
+        "hero": {"id": "dl_testville", "name": "Testville", "model": "maps/dl_testville/world.vwrld"},
+        "gltf": "map.gltf",
+        "start_clip": None,
+        "clips": [],
+        "weapon": {"meshes": [], "parts": [], "bones": [], "confidence": "not_found",
+                   "explanation": "Maps have no weapon.", "related_models": []},
+        "meshes": [{"gltf_name": f"{k}_0", "source_name": k, "visible_by_default": True, "is_weapon": False} for k in kinds],
+        "materials": [],
+        "warnings": [],
+    })
+    return write_manifest(folder, about)
