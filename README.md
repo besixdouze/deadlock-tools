@@ -1,7 +1,7 @@
 # Deadlock Tools
 
-Browse, preview and export the heroes of Valve's Deadlock to Blender, Unreal Engine and Unity: the real model, its
-skeleton, every animation the game uses, the weapon and the textures, rigged and aligned.
+Browse, preview and export the heroes, creatures and props of Valve's Deadlock to Blender, Unreal Engine and Unity:
+the real model, its skeleton, every animation the game uses, the weapon and the textures, rigged and aligned.
 
 **Unofficial, not affiliated with Valve.** Deadlock and everything in it belong to Valve Corporation. Deadlock Tools
 reads the copy of the game installed on your own computer, read-only. It ships no game files, textures, models,
@@ -15,6 +15,10 @@ Free and open source. No ads, no accounts, no paid features.
   filter.
 - **Hero:** a live 3D preview with the skeleton, the clips the hero's animation graphs use (grouped, searchable,
   with presets), the weapon and how sure the match is, materials and file paths.
+- **Props:** the other models of the game, about 5,700: neutral camp creatures, Sinner's Sacrifice, troopers,
+  Guardians, Walkers and the mid boss, crates and breakables, pickups, scenery and building pieces, with search and
+  pictures drawn from your files. Creatures come with their skeleton and clips; a crate has none in the game and is
+  exported as a still mesh. Only a model's default skin is exported.
 - **Export:** a glTF 2.0 package plus `manifest.json` per hero. The Blender add-on imports it in one collection,
   with one action per clip. With the add-on running, "Send to Blender" puts the hero straight into the open
   Blender.

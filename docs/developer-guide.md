@@ -46,6 +46,30 @@ lists every command. The app is `src/DeadlockTools.App/bin/Debug/net11.0-windows
 5. The Blender add-on (`blender/deadlock_tools_blender`, below) imports the package: File > Import, or the app's
    `send`. `doctor --blender` imports through it too.
 
+### Props
+
+Every model outside the hero folders is a prop. `PropCatalog` (`Source2/Props`) lists the archive's `.vmdl_c` files and
+names the ones the game's own data knows: `npc_units.vdata`, `misc.vdata` and the localized names. `PropRules` (Core,
+pure) sorts them into kinds and tidies the file names of the rest; nothing is a fixed list. `PropCatalog.Load` returns
+the same `HeroDetail` a hero does (`AssetReader` reads both), so the preview and the export are shared.
+`HeroSummary.Kind` and the manifest's `kind` tell them apart: a prop has no weapon, may have no clips and may have no
+skeleton. `PackageValidator` still insists on a skeleton for heroes.
+
+- **Pictures.** The game has none, so `HeroViewport.TakePictureAsync` draws each card once and `PropPictures` (App)
+  keeps it in the image cache under the model's checksum. About 75 ms each; a model with a new shader costs up to 1 s
+  the first time ever. A renderer holds on to every model it drew, so it is replaced after 120 and closed when idle.
+- **A clip can move a model out of its box** (creatures that fly, containers on the zipline): the camera frames the
+  posed box, then the pixels drawn.
+- **Virtualised lists need their panel passed on.** An `ItemsControl` with its own template must write
+  `<ItemsPresenter ItemsPanel="{TemplateBinding ItemsPanel}" />`; without it a plain stack panel builds every card.
+- **Unreal Engine** makes a static mesh (`SM_<Prop>`) and Unity a plain prefab when the glTF has no skin.
+
+### Clips the game names but does not have
+
+Graphs reference clips whose files Valve has not shipped (`ui_hero_reveal` in 31 heroes; searched in build 6956 in every
+archive and model). `ClipInfo.Shipped` is false for them: the app says "not in the game" instead of an error, and they
+cannot be exported. A file that exists but fails to load stays an error.
+
 ### Rules that bite
 
 - **Blender's glTF importer keeps 63 bytes of an animation name** and numbers clashes (Blender itself keeps 255).
@@ -362,6 +386,7 @@ installed app. Uninstall with `%LOCALAPPDATA%\DeadlockToolsApp\Update.exe uninst
 | The window pauses | the log's `ui:` lines say when and how long; move the work off the interface thread |
 | Memory grows per hero | run with `DEADLOCK_TOOLS_MEMORY_CHECK=1` and read `Memory after closing` in the log |
 | Plain cards, no hand-lettered name or no background | the log's warnings (`fonts:`, `art`, `background`); `GameTests.EveryReleasedHeroHasAHandLetteredNameAndBackgroundArt` says which file moved; fix in `Source2/Heroes` or `Source2/Textures/PanoramaImages` |
+| A prop has the wrong kind or a raw file name | `Core/Props/PropRules.cs` (kinds, tidying) or `Source2/Props/PropCatalog.cs` (the game data that names it) |
 | Interface in the fallback font | the log's `fonts:` line; the game's font folder or file names changed |
 
 Patch day as a whole: `MAINTENANCE.md`.
