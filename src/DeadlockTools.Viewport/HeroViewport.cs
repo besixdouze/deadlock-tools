@@ -77,6 +77,7 @@ public sealed class HeroViewport : IModelViewport
     private readonly AutoResetEvent wake = new(false);
     private readonly TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Thread thread;
+    private readonly int maxTextureSize;
     private volatile bool stopping;
 
     // Render thread state.
@@ -134,17 +135,30 @@ public sealed class HeroViewport : IModelViewport
     private PlaybackState playback = PlaybackState.None;
 
     public HeroViewport(GameInstall install, ViewportPresentation presentation, ILogger logger)
+        : this(install, presentation, logger, int.MaxValue, ThreadPriority.AboveNormal)
+    {
+    }
+
+    private HeroViewport(GameInstall install, ViewportPresentation presentation, ILogger logger, int maxTextureSize, ThreadPriority priority)
     {
         this.install = install;
         this.logger = logger;
+        this.maxTextureSize = maxTextureSize;
         Presentation = presentation;
         thread = new Thread(RenderLoop)
         {
             Name = "Viewport render",
             IsBackground = true,
-            Priority = ThreadPriority.AboveNormal,
+            Priority = priority,
         };
     }
+
+    /// <summary>
+    /// A viewport for <see cref="TakePictureAsync"/> alone. It gives way to everything else the app does, and loads no
+    /// more of a texture than a small picture can show: most are 2048 pixels wide, a card is a few hundred.
+    /// </summary>
+    public static HeroViewport ForPictures(GameInstall install, ILogger logger, int maxTextureSize = 512) =>
+        new(install, ViewportPresentation.Offscreen, logger, maxTextureSize, ThreadPriority.BelowNormal);
 
     public ViewportPresentation Presentation { get; }
 
@@ -244,14 +258,20 @@ public sealed class HeroViewport : IModelViewport
     });
 
     /// <summary>
-    /// Draws one model alone on a clear background and returns it as PNG, or null when nothing of it shows: the
-    /// pictures of the Props page. A viewport that takes pictures shows no hero, and holds on to every model it drew
-    /// until it is disposed.
+    /// From where a picture is taken, as yaw and pitch: a little from the side and above, so a box reads as a box. The
+    /// others are for flat pieces that have one side only, such as end caps and ceilings, and turn it away.
+    /// </summary>
+    private static readonly (float Yaw, float Pitch)[] PictureViews = [(30f, 14f), (210f, 14f), (30f, -40f), (210f, -40f)];
+
+    /// <summary>
+    /// Draws one model alone on a clear background and returns it as WebP, or null when nothing of it shows: the
+    /// pictures of the Props page, a fifth of their size as PNG. A viewport that takes pictures shows no hero, and holds
+    /// on to every model it drew until it is disposed.
     /// </summary>
     /// <param name="clipPath">The clip whose first frame to stand in, or null for the model as it is.</param>
     public async Task<byte[]?> TakePictureAsync(string modelPath, string? clipPath, int pixels, CancellationToken ct)
     {
-        byte[]? png = null;
+        byte[]? picture = null;
         await Invoke(() =>
         {
             ct.ThrowIfCancellationRequested();
@@ -274,22 +294,25 @@ public sealed class HeroViewport : IModelViewport
                     modelNode!.AnimationController.IsPaused = true;
                 }
 
-                // A little from the side and above, so a box reads as a box.
-                (yaw, pitch) = (30f, 14f);
                 UseRequestedSize();
-                distance = FittedDistance();
-                lastFrame = 0;
-                RenderScene();
-                if (clipPath is not null)
+                foreach (var view in PictureViews)
                 {
-                    FramePose();
+                    (yaw, pitch) = view;
+                    distance = FittedDistance();
+                    lastFrame = 0;
                     RenderScene();
-                }
+                    if (clipPath is not null)
+                    {
+                        FramePose();
+                        RenderScene();
+                    }
 
-                if (FramePixels(pixels))
-                {
-                    RenderScene();
-                    png = EncodePng(pixels, pixels);
+                    if (FramePixels(pixels))
+                    {
+                        RenderScene();
+                        picture = Encode(pixels, pixels, SKEncodedImageFormat.Webp, 90);
+                        break;
+                    }
                 }
             }
             finally
@@ -297,7 +320,7 @@ public sealed class HeroViewport : IModelViewport
                 RemoveModel();
             }
         }).ConfigureAwait(false);
-        return png;
+        return picture;
     }
 
     public Task PlayAsync(string clipPath, CancellationToken ct) => Invoke(() =>
@@ -546,7 +569,7 @@ public sealed class HeroViewport : IModelViewport
         package.Read(install.PakDirPath);
         loader = new GameFileLoader(package, install.PakDirPath, logger);
 
-        rendererContext = new RendererContext(loader, logger) { FieldOfView = FieldOfView };
+        rendererContext = new RendererContext(loader, logger) { FieldOfView = FieldOfView, MaxTextureSize = maxTextureSize };
         graphicsContext = rendererContext.Device.CreateContext(new GlfwSurface(window!.Context));
         graphicsContext.Begin();
 
@@ -1012,7 +1035,7 @@ public sealed class HeroViewport : IModelViewport
         textRenderer!.Render(camera, renderer.ResolvedSceneDepth);
     }
 
-    private byte[] EncodePng(int width, int height)
+    private byte[] Encode(int width, int height, SKEncodedImageFormat format, int quality)
     {
         var rows = new byte[width * height * 4];
         ReadInto(rows, width, height);
@@ -1027,7 +1050,7 @@ public sealed class HeroViewport : IModelViewport
         }
 
         using var image = SKImage.FromPixelCopy(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul), rows, stride);
-        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        using var data = image.Encode(format, quality);
         return data.ToArray();
     }
 

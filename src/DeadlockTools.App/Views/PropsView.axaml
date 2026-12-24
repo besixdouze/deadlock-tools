@@ -9,6 +9,8 @@
       <StackPanel Orientation="Horizontal" Spacing="16">
         <TextBlock Classes="page" Text="Props" />
         <TextBlock Classes="secondary" Text="{Binding CountText}" VerticalAlignment="Bottom" Margin="0,0,0,3" />
+        <TextBlock Classes="muted" Text="{Binding PicturesText}" VerticalAlignment="Bottom" Margin="0,0,0,3"
+                   IsVisible="{Binding PicturesText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       </StackPanel>
       <TextBox x:Name="SearchBox" Grid.Column="2" Classes="pageactions" Width="280" PlaceholderText="Search props (Ctrl+F)" Text="{Binding Search}"
                AutomationProperties.Name="Search props">
@@ -57,56 +59,49 @@
       </StackPanel>
 
       <!-- A virtualised list of headings and rows of cards; only what is on screen exists, and only that is drawn -->
-      <ItemsControl x:Name="RowList" ItemsSource="{Binding Rows}" IsVisible="{Binding ShowGrid}">
-        <ItemsControl.Template>
+      <views:CardList x:Name="RowList" ItemsSource="{Binding Rows}" IsVisible="{Binding ShowGrid}"
+                      CardSpacing="{StaticResource CardSpacing}" RowMargin="{StaticResource CardRowMargin}">
+        <views:CardList.Template>
           <ControlTemplate>
             <ScrollViewer x:Name="PART_ScrollViewer" HorizontalScrollBarVisibility="Disabled" Padding="0,0,24,24">
               <ItemsPresenter ItemsPanel="{TemplateBinding ItemsPanel}" />
             </ScrollViewer>
           </ControlTemplate>
-        </ItemsControl.Template>
-        <ItemsControl.ItemsPanel>
+        </views:CardList.Template>
+        <views:CardList.ItemsPanel>
           <ItemsPanelTemplate>
-            <VirtualizingStackPanel />
+            <!-- Half a page above and below is ready before it is scrolled to -->
+            <VirtualizingStackPanel CacheLength="0.5" />
           </ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.DataTemplates>
+        </views:CardList.ItemsPanel>
+        <views:CardList.DataTemplates>
           <DataTemplate DataType="vm:PropHeadingViewModel">
             <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,6,0,10">
               <TextBlock Classes="title" Text="{Binding Title}" />
               <TextBlock Classes="secondary" Text="{Binding CountText}" VerticalAlignment="Center" />
             </StackPanel>
           </DataTemplate>
-          <DataTemplate DataType="vm:PropRowViewModel">
-            <ItemsControl ItemsSource="{Binding Cards}" Margin="{StaticResource CardRowMargin}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <StackPanel Orientation="Horizontal" Spacing="{StaticResource CardSpacing}" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate DataType="vm:PropCardViewModel">
-                  <views:CardButton Classes="card" Command="{Binding $parent[views:PropsView].((vm:PropsViewModel)DataContext).OpenCommand}"
-                                    CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}" ToolTip.Tip="{Binding ToolTipText}">
-                    <Border Classes="portrait" Width="{Binding $parent[views:PropsView].((vm:PropsViewModel)DataContext).CardWidth}"
-                            Height="{Binding $parent[views:PropsView].((vm:PropsViewModel)DataContext).CardHeight}">
-                      <DockPanel>
-                        <TextBlock DockPanel.Dock="Bottom" Classes="propname" Text="{Binding Name}" />
-                        <Panel Margin="8,8,8,0">
-                          <Image Source="{Binding Picture}" Stretch="Uniform" />
-                          <!-- Until the picture is drawn, and when there is none -->
-                          <Path Classes="icon placeholder" Data="{StaticResource IconProps}" IsVisible="{Binding Drawing}" />
-                          <TextBlock Classes="muted" Text="{Binding Problem}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" />
-                        </Panel>
-                      </DockPanel>
-                    </Border>
-                  </views:CardButton>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+        </views:CardList.DataTemplates>
+        <views:CardList.CardTemplate>
+          <DataTemplate DataType="vm:PropCardViewModel">
+            <views:CardButton Classes="card" Command="{Binding $parent[views:PropsView].((vm:PropsViewModel)DataContext).OpenCommand}"
+                              CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}" ToolTip.Tip="{Binding ToolTipText}">
+              <Border Classes="portrait" Width="{Binding $parent[views:PropsView].((vm:PropsViewModel)DataContext).CardWidth}"
+                      Height="{Binding $parent[views:PropsView].((vm:PropsViewModel)DataContext).CardHeight}">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Bottom" Classes="propname" Text="{Binding Name}" />
+                  <Panel Margin="8,8,8,0">
+                    <Image Source="{Binding Picture}" Stretch="Uniform" />
+                    <!-- Until the picture is drawn, and when there is none -->
+                    <Path Classes="icon placeholder" Data="{StaticResource IconProps}" IsVisible="{Binding Drawing}" />
+                    <TextBlock Classes="muted" Text="{Binding Problem}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" />
+                  </Panel>
+                </DockPanel>
+              </Border>
+            </views:CardButton>
           </DataTemplate>
-        </ItemsControl.DataTemplates>
-      </ItemsControl>
+        </views:CardList.CardTemplate>
+      </views:CardList>
     </Panel>
   </DockPanel>
 </UserControl>

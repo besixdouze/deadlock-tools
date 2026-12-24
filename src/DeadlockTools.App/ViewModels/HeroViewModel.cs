@@ -31,6 +31,9 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     private readonly MainViewModel main;
     private readonly ILogger logger;
     private readonly CancellationTokenSource closing = new();
+
+    /// <summary>Held while the 3D preview is open: it needs the graphics card more than pictures for later.</summary>
+    private IDisposable? drawingAhead;
     private List<ClipRowViewModel> rows = [];
     private bool applyingPlayback;
 
@@ -365,6 +368,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
 
             LoadingText = "Starting the renderer";
             var install = services.Game.State.Install!;
+            drawingAhead = services.PropPictures.Hold();
             var view = new HeroViewport(install, services.Presentation, services.Loggers.CreateLogger("viewport"));
             view.PlaybackChanged += OnPlayback;
             view.Failed += (_, e) => MainViewModel.Post(() => ShowViewportError(e));
@@ -772,6 +776,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
             });
         }
 
+        drawingAhead?.Dispose();
         closing.Dispose();
     }
 }

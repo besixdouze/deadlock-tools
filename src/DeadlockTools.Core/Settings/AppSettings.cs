@@ -33,6 +33,9 @@ public sealed record AppSettings
 
     public long ImageCacheBytes { get; init; } = ImageCache.DefaultMaxBytes;
 
+    /// <summary>Draw the pictures of the Props page before they are asked for, while the app has nothing else to do.</summary>
+    public bool DrawPicturesAhead { get; init; } = true;
+
     /// <summary>Show heroes the game has not released on the Characters screen.</summary>
     public bool ShowUnreleased { get; init; }
 

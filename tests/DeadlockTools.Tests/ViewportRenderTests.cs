@@ -117,21 +117,21 @@ public class ViewportRenderTests
             var started = timer.ElapsedMilliseconds;
             var idle = prop.Kind is PropKind.Scenery or PropKind.Buildings ? null : StartClip.Choose(catalog.Load(prop).Clips, null);
             var read = timer.ElapsedMilliseconds;
-            var png = await viewport.TakePictureAsync(prop.ModelPath, idle?.Path, 320, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
-            // An empty 320 x 320 picture packs into a few hundred bytes.
-            if (png is not { Length: >= 3000 })
+            var picture = await viewport.TakePictureAsync(prop.ModelPath, idle?.Path, 320, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+            // An empty 320 x 320 WebP takes a few dozen bytes.
+            if (picture is not { Length: >= 1000 })
             {
-                empty.Add($"{prop.Id} ({idle?.Name ?? "no clip"}, {png?.Length ?? 0} bytes)");
+                empty.Add($"{prop.Id} ({idle?.Name ?? "no clip"}, {picture?.Length ?? 0} bytes)");
                 continue;
             }
 
-            TestContext.Out.WriteLine($"{prop.Kind} {prop.Name}: {read - started} + {timer.ElapsedMilliseconds - read} ms, {png.Length / 1024} KB, {idle?.Name}");
+            TestContext.Out.WriteLine($"{prop.Kind} {prop.Name}: {read - started} + {timer.ElapsedMilliseconds - read} ms, {picture.Length / 1024} KB, {idle?.Name}");
             if (keep is not null)
             {
-                File.WriteAllBytes(Path.Combine(keep, $"{(int)prop.Kind}-{prop.Name.Replace('/', ' ')}.png"), png);
+                File.WriteAllBytes(Path.Combine(keep, $"{(int)prop.Kind}-{prop.Name.Replace('/', ' ')}.webp"), picture);
             }
 
-            seen.Add(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(png)));
+            seen.Add(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(picture)));
         }
 
         using var process = System.Diagnostics.Process.GetCurrentProcess();

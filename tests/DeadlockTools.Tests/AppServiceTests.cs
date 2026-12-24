@@ -56,6 +56,51 @@ public class ImageCacheTests
     }
 
     [Test]
+    public void WebPKeysKeepTheirNameAndAreFoundAgain()
+    {
+        var cache = new ImageCache(folder, 1024);
+        cache.Write("prop2-crate-1.webp", [1, 2]);
+        cache.Write("prop2-barrel-1", [3]);
+        cache.Write("map1-midtown-1.-6_-6_12.webp", [4]);
+
+        Assert.That(File.Exists(Path.Combine(folder, "prop2-crate-1.webp")));
+        Assert.That(File.Exists(Path.Combine(folder, "prop2-barrel-1.png")));
+        Assert.That(cache.Keys("prop"), Is.EquivalentTo(new[] { "prop2-crate-1.webp", "prop2-barrel-1" }));
+        Assert.That(cache.Contains("prop2-barrel-1"));
+        Assert.That(cache.TryRead(cache.Keys("map1-midtown-1.").Single()), Is.EqualTo(new byte[] { 4 }));
+    }
+
+    [Test]
+    public void RoomFollowsWhatIsWrittenAndRemoved()
+    {
+        var cache = new ImageCache(folder, 1000);
+        Assert.That(cache.Room, Is.EqualTo(1000));
+        cache.Write("a", new byte[300]);
+        cache.Write("a", new byte[200]);
+        cache.Write("b.webp", new byte[100]);
+        Assert.That(cache.Room, Is.EqualTo(700));
+
+        cache.Remove("a");
+        cache.Remove("never there");
+        Assert.That(cache.Room, Is.EqualTo(900));
+        Assert.That(cache.Contains("a"), Is.False);
+        Assert.That(new ImageCache(folder, 1000).Room, Is.EqualTo(900), "a new one counts the folder");
+    }
+
+    [Test]
+    public void AFullCacheIsTrimmedWithSomeRoomLeft()
+    {
+        var cache = new ImageCache(folder, 1000);
+        for (var i = 0; i < 11; i++)
+        {
+            cache.Write($"p{i}", new byte[100]);
+        }
+
+        Assert.That(cache.Room, Is.EqualTo(100));
+        Assert.That(cache.SizeBytes(), Is.EqualTo(900));
+    }
+
+    [Test]
     public void ClearEmptiesTheCache()
     {
         var cache = new ImageCache(folder, 1024);

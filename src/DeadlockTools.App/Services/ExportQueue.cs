@@ -199,6 +199,17 @@ public sealed class ExportQueue(GameService game, BlenderService blender, Unreal
 
     public event EventHandler<ExportJob>? JobFinished;
 
+    public bool IsWorking
+    {
+        get
+        {
+            lock (gate)
+            {
+                return worker is not null;
+            }
+        }
+    }
+
     public void Enqueue(ExportJob job)
     {
         Dispatcher.UIThread.VerifyAccess();

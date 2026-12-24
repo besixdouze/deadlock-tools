@@ -42,7 +42,7 @@ public sealed class AppServices : IDisposable
 
         Images = new ImageCache(ImageCache.DefaultFolder, Settings.ImageCacheBytes);
         Game = new GameService(Loggers, Images);
-        PropPictures = new PropPictures(Game, Images, Loggers);
+        PropPictures = new PropPictures(Game, Images, () => Exports!.IsWorking || GameService.IsDeadlockRunning(), Loggers);
         Blender = new BlenderService(Loggers);
         Unreal = new UnrealService(Loggers);
         Unity = new UnityService(Loggers);
@@ -102,6 +102,24 @@ public sealed class AppServices : IDisposable
     public UpdateService Updates { get; }
 
     public event EventHandler<AppSettings>? SettingsChanged;
+
+    /// <summary>Has the pictures of the Props page drawn ahead, unless the user turned that off. Never fails: a card without one draws its own.</summary>
+    public async Task PreparePicturesAsync()
+    {
+        if (!Settings.DrawPicturesAhead || !Game.State.IsOpen)
+        {
+            return;
+        }
+
+        try
+        {
+            await PropPictures.PrepareAsync(await Game.ListPropsAsync(CancellationToken.None));
+        }
+        catch (Exception e) when (e is AssetFailureException or IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Logger.LogWarning(e, "The pictures of props are not drawn ahead");
+        }
+    }
 
     /// <summary>Saves and applies new settings. Returns why not, or null.</summary>
     public string? UpdateSettings(Func<AppSettings, AppSettings> change)

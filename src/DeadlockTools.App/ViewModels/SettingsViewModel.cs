@@ -16,7 +16,7 @@ public sealed record Choice<T>(string Label, T Value)
 /// <summary>The tabs of the Settings page.</summary>
 public enum SettingsSection
 {
-    /// <summary>Updates and the portrait cache.</summary>
+    /// <summary>Updates and the picture cache.</summary>
     Application,
 
     /// <summary>Where the game, the exports and Blender are.</summary>
@@ -103,6 +103,27 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool busy;
 
+    [ObservableProperty]
+    private bool drawPicturesAhead;
+
+    partial void OnDrawPicturesAheadChanged(bool value)
+    {
+        SaveUnlessLoading(s => s with { DrawPicturesAhead = value });
+        if (loading)
+        {
+            return;
+        }
+
+        if (value)
+        {
+            _ = services.PreparePicturesAsync();
+        }
+        else
+        {
+            services.PropPictures.StopPreparing();
+        }
+    }
+
     // ---- Debug
 
     [ObservableProperty]
@@ -180,6 +201,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             ? $"Build {state.Install!.Build}{(settings.GameFolder is null ? ", found through Steam" : ", chosen by you")}"
             : state.Problem ?? "";
         DetailedLog = settings.DetailedLog;
+        DrawPicturesAhead = settings.DrawPicturesAhead;
         LogMemory = settings.LogMemory;
         NativeViewport = settings.NativeViewport;
         CacheLimit = CacheChoices.FirstOrDefault(c => c.Value == settings.ImageCacheBytes) ?? CacheChoices[2];
@@ -270,7 +292,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         services.Images.Clear();
         UpdateCacheText();
-        Message = "The image cache is empty; portraits are decoded again as they come into view.";
+        Message = "The image cache is empty; pictures are made again as they come into view.";
+        _ = services.PreparePicturesAsync();
     }
 
     [RelayCommand]

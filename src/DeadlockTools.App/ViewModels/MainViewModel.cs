@@ -155,8 +155,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Home.RefreshRecentHeroes();
         if (services.Game.State.IsOpen)
         {
-            _ = Home.ScanAsync();
+            _ = ScanThenPrepareAsync();
         }
+    }
+
+    /// <summary>One after the other: both read the game's archives.</summary>
+    private async Task ScanThenPrepareAsync()
+    {
+        await Home.ScanAsync();
+        await services.PreparePicturesAsync();
     }
 
     public async Task FinishFirstRunAsync()

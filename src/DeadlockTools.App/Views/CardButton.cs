@@ -41,4 +41,14 @@ public sealed class CardButton : Button
         shown = card;
         shown?.Shown();
     }
+
+    /// <summary>Shows a card in a button that showed another one, or the same one before it went off screen.</summary>
+    public void Use(ICard card)
+    {
+        DataContext = card;
+        Show(card);
+    }
+
+    /// <summary>The button stays, out of sight, until it is used for another card.</summary>
+    public void Rest() => Show(null);
 }

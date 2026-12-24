@@ -28,6 +28,8 @@ public sealed partial class PropsViewModel : ObservableObject, ICardPage
         logger = services.Loggers.CreateLogger("props");
         Groups = [new PropGroupViewModel(null), .. Enum.GetValues<PropKind>().Select(static k => new PropGroupViewModel(k))];
         group = Groups[0];
+        services.PropPictures.Progressed += (_, state) => MainViewModel.Post(() =>
+            PicturesText = state.All ? null : $"Drawing pictures ahead: {state.Ready:N0} of {state.Total:N0}");
     }
 
     /// <summary>All, then the kinds.</summary>
@@ -55,6 +57,10 @@ public sealed partial class PropsViewModel : ObservableObject, ICardPage
 
     [ObservableProperty]
     private string countText = "";
+
+    /// <summary>How far drawing ahead has come; null when every picture is there.</summary>
+    [ObservableProperty]
+    private string? picturesText;
 
     [ObservableProperty]
     private double cardWidth;
@@ -200,9 +206,6 @@ public sealed record PropRowViewModel(IReadOnlyList<PropCardViewModel> Cards) : 
 /// <summary>A prop's card. Its picture is kept only while the card is on screen: there are thousands.</summary>
 public sealed partial class PropCardViewModel(PropSummary prop, int place, AppServices services, ILogger logger) : ObservableObject, ICard
 {
-    /// <summary>A card gone within this time asks for nothing: dragging the scroll bar shows hundreds a second.</summary>
-    private static readonly TimeSpan ScrolledPast = TimeSpan.FromMilliseconds(60);
-
     private CancellationTokenSource? request;
 
     public PropSummary Prop => prop;
@@ -232,20 +235,14 @@ public sealed partial class PropCardViewModel(PropSummary prop, int place, AppSe
         var ct = mine.Token;
         try
         {
-            await Task.Delay(ScrolledPast, CancellationToken.None);
-            if (ct.IsCancellationRequested)
-            {
-                return;
-            }
-
-            var png = await services.PropPictures.GetAsync(prop, place, ct);
-            if (png is null)
+            var picture = await services.PropPictures.GetAsync(prop, place, ct);
+            if (picture is null)
             {
                 Problem = "Draws nothing by itself";
                 return;
             }
 
-            var bitmap = await Task.Run(() => new Bitmap(new MemoryStream(png)), CancellationToken.None);
+            var bitmap = await Task.Run(() => new Bitmap(new MemoryStream(picture)), CancellationToken.None);
             if (ct.IsCancellationRequested)
             {
                 bitmap.Dispose();

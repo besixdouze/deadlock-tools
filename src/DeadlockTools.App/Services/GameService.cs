@@ -203,6 +203,22 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
     /// <summary>The checksum the game's archive holds for a model: a patch that changes the model changes it.</summary>
     public Task<uint?> ModelChecksumAsync(string modelPath, CancellationToken ct) => RunAsync(() => session, s => s.CompiledChecksum(modelPath), ct);
 
+    /// <summary>The same for many models at once, in their order.</summary>
+    public Task<uint?[]> ModelChecksumsAsync(IReadOnlyList<string> modelPaths, CancellationToken ct) =>
+        RunAsync(() => session, s => modelPaths.Select(s.CompiledChecksum).ToArray(), ct);
+
+    /// <summary>Whether Deadlock itself runs now. Work that can wait does, so the game keeps the graphics card.</summary>
+    public static bool IsDeadlockRunning()
+    {
+        var running = System.Diagnostics.Process.GetProcessesByName("deadlock");
+        foreach (var process in running)
+        {
+            process.Dispose();
+        }
+
+        return running.Length > 0;
+    }
+
     public string? DefaultClipOverride(string heroId) => catalog?.DefaultClipOverride(heroId);
 
     public bool IsHidden(string heroId) => catalog?.IsHidden(heroId) ?? false;

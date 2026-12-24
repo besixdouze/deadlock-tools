@@ -45,13 +45,17 @@
           <ToggleSwitch IsChecked="{Binding Updates.CheckAtStart}" AutomationProperties.Name="Check at start" />
         </views:SettingRow>
 
-        <TextBlock Classes="section" Text="PORTRAITS" Margin="0,8,0,0" />
-        <views:SettingRow Title="Portrait cache" Description="{Binding CacheText}">
+        <TextBlock Classes="section" Text="PICTURES" Margin="0,8,0,0" />
+        <views:SettingRow Title="Picture cache" Description="{Binding CacheText}">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <ComboBox ItemsSource="{x:Static vm:SettingsViewModel.CacheChoices}" SelectedItem="{Binding CacheLimit}"
                       ToolTip.Tip="The most disk space the cache takes" AutomationProperties.Name="Cache size limit" />
-            <Button Content="Clear" Command="{Binding ClearCacheCommand}" AutomationProperties.Name="Clear the portrait cache" />
+            <Button Content="Clear" Command="{Binding ClearCacheCommand}" AutomationProperties.Name="Clear the picture cache" />
           </StackPanel>
+        </views:SettingRow>
+        <views:SettingRow Title="Draw prop pictures ahead"
+                          Description="The game has no pictures of its props, so the app draws each one once, while nothing else runs. All of them take about 35 MB.">
+          <ToggleSwitch IsChecked="{Binding DrawPicturesAhead}" AutomationProperties.Name="Draw prop pictures ahead" />
         </views:SettingRow>
       </StackPanel>
 
@@ -102,7 +106,7 @@
         <views:SettingRow Title="Log memory" Description="Writes how much memory the app uses each time you leave a hero.">
           <ToggleSwitch IsChecked="{Binding LogMemory}" AutomationProperties.Name="Log memory" />
         </views:SettingRow>
-        <views:SettingRow Title="Data folder" Description="Settings, the asset index and the portrait cache." Path="{Binding DataFolder}">
+        <views:SettingRow Title="Data folder" Description="Settings, the asset index and the picture cache." Path="{Binding DataFolder}">
           <Button Content="Open" Command="{Binding OpenDataFolderCommand}" AutomationProperties.Name="Open the data folder" />
         </views:SettingRow>
       </StackPanel>

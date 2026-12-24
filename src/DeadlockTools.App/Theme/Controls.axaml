@@ -6,6 +6,11 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:views="using:DeadlockTools.App.Views">
+  <!-- The switch's knob is the page's cream too, and would not show on the accent. -->
+  <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="{StaticResource TextOnAccentColor}" />
+  <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="{StaticResource TextOnAccentColor}" />
+  <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="{StaticResource TextOnAccentColor}" />
+
   <!-- The tick in a ticked check box. Fluent draws it in its palette's white, which here is the cream of the text:
        cream on the cream box, nearly invisible. These replace Fluent's brushes of the same names, so the tick is
        dark, as text on the accent colour is everywhere else. -->
