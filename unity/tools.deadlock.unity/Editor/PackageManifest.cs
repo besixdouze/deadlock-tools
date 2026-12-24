@@ -45,6 +45,8 @@ namespace DeadlockTools.Unity
 
         public string ManifestPath;
         public string GltfPath;
+        /// <summary>"hero", "prop" or "map". A prop may have no skeleton and no clips.</summary>
+        public string Kind = "hero";
         public string HeroId;
         public string HeroName;
         public string StartClip;
@@ -123,6 +125,7 @@ namespace DeadlockTools.Unity
             var hero = check.Object(data, "hero", "");
             var package = new PackageManifest
             {
+                Kind = check.Text(data, "kind", "", optional: true) ?? "hero",
                 HeroId = check.Text(hero, "id", "hero."),
                 HeroName = check.Text(hero, "name", "hero."),
                 StartClip = check.Text(data, "start_clip", "", optional: true),

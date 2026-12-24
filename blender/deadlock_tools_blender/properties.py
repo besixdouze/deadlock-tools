@@ -40,8 +40,9 @@ def _rest_pose_weapon_changed(self, context):
 
 
 class DEADLOCK_TOOLS_PG_hero(PropertyGroup):
-    """On the hero's armature object."""
+    """On the hero's armature object, or on the mesh or empty of a prop without a skeleton."""
     hero_id: StringProperty()
+    kind: StringProperty(default="hero")  # package.KINDS
     hero_name: StringProperty()
     game_build: IntProperty()
     tested_build: IntProperty()
@@ -71,7 +72,8 @@ class DEADLOCK_TOOLS_PG_hero(PropertyGroup):
 
 
 def is_hero(obj):
-    return obj is not None and obj.type == "ARMATURE" and bool(obj.deadlock_tools.hero_id)
+    """An imported hero, prop or map: its rig, or the mesh or empty that stands for one without a skeleton."""
+    return obj is not None and bool(obj.deadlock_tools.hero_id)
 
 
 def _poll_hero(self, obj):
@@ -92,8 +94,8 @@ def active_hero(context):
 
 
 class DEADLOCK_TOOLS_PG_scene(PropertyGroup):
-    rig: PointerProperty(type=bpy.types.Object, name="Hero", poll=_poll_hero,
-                         description="The hero the panel shows when the selection is not part of one")
+    rig: PointerProperty(type=bpy.types.Object, name="Imported", poll=_poll_hero,
+                         description="The hero or prop the panel shows when the selection is not part of one")
     # A package waiting for the frame-rate answer.
     pending_manifest: StringProperty()
     pending_message: StringProperty()

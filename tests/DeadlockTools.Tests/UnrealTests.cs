@@ -302,6 +302,7 @@ public class UnrealPluginTests
     private string folder = "";
     private string project = "";
     private string manifest = "";
+    private string prop = "";
     private string engine = "";
 
     /// <summary>A blank project: Unreal needs no more than this file.</summary>
@@ -332,6 +333,7 @@ public class UnrealPluginTests
             var exporter = new GltfPackageExporter(session, new HeroCatalog(session), new OverridesFile { LastTestedBuild = session.Install.Build });
             manifest = exporter.Export(new ExportRequest("hero_haze", ["weapon_stand_idle", "weapon_run_n", "jump_ground"], Path.Combine(folder, "exports")),
                 new Progress<JobProgress>(), CancellationToken.None).ManifestPath;
+            prop = PropGameTests.ExportOneWithoutSkeleton(session, exporter, Path.Combine(folder, "exports")).ManifestPath;
         }
 
         project = WriteProject(Directory.CreateDirectory(Path.Combine(folder, "Project")).FullName, "DtPluginTest");
@@ -392,7 +394,7 @@ public class UnrealPluginTests
     public void ThePluginTestsPassInUnreal()
     {
         var outcome = Path.Combine(folder, "plugin-tests.json");
-        using var process = Start("run_tests.py", ("DEADLOCK_TOOLS_TEST_PACKAGE", manifest), ("DEADLOCK_TOOLS_TEST_RESULT", outcome));
+        using var process = Start("run_tests.py", ("DEADLOCK_TOOLS_TEST_PACKAGE", manifest), ("DEADLOCK_TOOLS_TEST_PROP", prop), ("DEADLOCK_TOOLS_TEST_RESULT", outcome));
         var stderr = process.StandardError.ReadToEndAsync();
         var output = process.StandardOutput.ReadToEnd();
         Assert.That(process.WaitForExit(TimeSpan.FromMinutes(15)), Is.True, "Unreal did not finish");

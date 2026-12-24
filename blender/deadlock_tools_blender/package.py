@@ -23,6 +23,8 @@ MAX_ID_NAME_BYTES = 255
 MAX_ITEMS = 20000
 CONFIDENCES = ("not_found", "medium", "high", "override")
 START_POSES = ("rest", "clip")
+# A prop is one model, with or without a skeleton; a map is many meshes without one.
+KINDS = ("hero", "prop", "map")
 REST_POSE_WEAPON = ("hidden", "shown")
 
 
@@ -88,6 +90,8 @@ class Package:
     meshes: list = field(default_factory=list)
     materials: list = field(default_factory=list)
     warnings: list = field(default_factory=list)
+    # What the package holds; the hero_ fields describe it whichever it is.
+    kind: str = "hero"
 
     def clip(self, gltf_name):
         return next((c for c in self.clips if c.gltf_name == gltf_name), None)
@@ -139,9 +143,14 @@ def parse(data, manifest_path):
     tested_build = check.integer(data, "tested_build", optional=True)
     parser = check.string(data, "parser", optional=True, allow_empty=True)
 
+    # Optional: packages from before this field hold a hero.
+    kind = check.string(data, "kind", optional=True) or "hero"
+    if kind not in KINDS:
+        problems.append(f"kind {kind!r} is not one of {', '.join(KINDS)}; a newer {PROGRAM} may read it.")
+
     hero = check.obj(data, "hero")
     hero_id = check.string(hero, "id", where="hero")
-    hero_name = check.string(hero, "name", where="hero", max_bytes=63)
+    hero_name = check.string(hero, "name", where="hero", max_bytes=MAX_ID_NAME_BYTES)
     hero_model = check.string(hero, "model", where="hero", allow_empty=True)
 
     gltf = check.string(data, "gltf")
@@ -223,7 +232,7 @@ def parse(data, manifest_path):
                    app_version=app_version, game_build=game_build, tested_build=tested_build, parser=parser,
                    hero_id=hero_id, hero_name=hero_name, hero_model=hero_model, gltf_path=gltf_path,
                    start_clip=start_clip, clips=clips, weapon=weapon, meshes=meshes, materials=materials,
-                   warnings=warnings, start_pose=start_pose, rest_pose_weapon=rest_pose_weapon)
+                   warnings=warnings, start_pose=start_pose, rest_pose_weapon=rest_pose_weapon, kind=kind)
 
 
 def _inside(folder, relative, problems):

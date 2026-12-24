@@ -188,3 +188,34 @@ def manifest():
                       for m in ("skin", "holster", "gun_metal", "cape_cloth")],
         "warnings": ["Cloth bones are pinned stiffly to their anchors."],
     }
+
+
+def write_prop_package(folder, meshes=1):
+    """A crate the game gives no skeleton and no clips, in one mesh or more. Returns the manifest path."""
+    os.makedirs(folder, exist_ok=True)
+    reset()
+    names = [f"crate_{i}" for i in range(meshes)]
+    for i, name in enumerate(names):
+        verts, faces = _box(name, (0.5, 0.5, 0.5), (i, 0, 0.25))
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata(verts, [], faces)
+        mesh.materials.append(bpy.data.materials.get("wood") or bpy.data.materials.new("wood"))
+        bpy.context.scene.collection.objects.link(bpy.data.objects.new(name, mesh))
+    bpy.ops.export_scene.gltf(filepath=os.path.join(folder, "crate.gltf"), export_format="GLTF_SEPARATE",
+                              export_animations=False, export_materials="EXPORT", export_image_format="NONE")
+    data = manifest()
+    data.update({
+        "kind": "prop",
+        "hero": {"id": "items/crate", "name": "Crate", "model": "models/items/crate.vmdl"},
+        "gltf": "crate.gltf",
+        "start_clip": None,
+        "clips": [],
+        "weapon": {"meshes": [], "parts": [], "bones": [], "confidence": "not_found",
+                   "explanation": "Props have no weapon.", "related_models": []},
+        "meshes": [{"gltf_name": n, "source_name": n, "visible_by_default": True, "is_weapon": False} for n in names],
+        "materials": [],
+        "warnings": [],
+    })
+    path = write_manifest(folder, data)
+    reset()
+    return path

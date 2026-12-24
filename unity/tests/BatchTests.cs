@@ -68,6 +68,12 @@ namespace DeadlockTools.Unity.Tests
             var gltf = new Gltf(File.ReadAllText(package.GltfPath), new ArraySegment<byte>(
                 File.ReadAllBytes(Path.Combine(folder, Gltf.BufferUri(File.ReadAllText(package.GltfPath))))));
 
+            if (gltf.Skins.Count == 0)
+            {
+                CheckStatic(hero, package, prefab, gltf);
+                return;
+            }
+
             Report((int)result["animations"] == package.Clips.Count, $"{hero}: {result["animations"]} of {package.Clips.Count} clips");
             var renderers = prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             Report(renderers.Length == package.Meshes.Count, $"{hero}: {renderers.Length} of {package.Meshes.Count} skinned meshes");
@@ -80,6 +86,25 @@ namespace DeadlockTools.Unity.Tests
             CheckRestPose(hero, prefab, gltf, renderers);
             CheckMotion(hero, path, gltf, package);
             CheckTangents(hero, renderers);
+        }
+
+        /// <summary>A prop without a skeleton: plain renderers, and nothing that would try to animate it.</summary>
+        private static void CheckStatic(string prop, PackageManifest package, GameObject prefab, Gltf gltf)
+        {
+            var renderers = prefab.GetComponentsInChildren<MeshRenderer>(true);
+            Report(renderers.Length == package.Meshes.Count, $"{prop}: {renderers.Length} of {package.Meshes.Count} plain meshes");
+            Report(prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length == 0 && prefab.GetComponent<Animator>() == null, $"{prop}: no skinned mesh and no animator");
+            Report(renderers.All(r => r.sharedMaterials.All(m => m != null && !m.shader.name.Contains("Error"))), $"{prop}: every part has its material");
+            var tall = renderers.Max(r => r.GetComponent<MeshFilter>().sharedMesh.bounds.max.y);
+            var file = gltf.Meshes.SelectMany(m => Gltf.Items(m, "primitives")).Max(p => Highest(gltf, p));
+            Report(Mathf.Abs(tall - file) < 0.002f, $"{prop}: its top is at {tall:0.00} m, as in the file");
+            Report(renderers.All(r => r.GetComponent<MeshFilter>().sharedMesh.normals.All(n => n.sqrMagnitude > 0.9f)), $"{prop}: it has the game's normals");
+        }
+
+        private static float Highest(Gltf gltf, Dictionary<string, object> part)
+        {
+            var positions = gltf.Floats(Gltf.Int(Gltf.Child(part, "attributes"), "POSITION", -1), 3);
+            return Enumerable.Range(0, positions.Length / 3).Max(i => positions[i * 3 + 1]);
         }
 
         /// <summary>

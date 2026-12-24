@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Imports a package into the scene: one collection per hero, one readable action per clip, the start clip playing.
+"""Imports a package into the scene: one collection per hero, prop or map, one readable action per clip, the start clip playing.
 
 Clips are matched to actions through the NLA tracks Blender's glTF importer makes: it names each track after its
 glTF animation, on every object the animation moves. That holds even when Blender numbers a second copy's actions
@@ -133,7 +133,9 @@ def import_package(pkg, context=None, frame_rate="ask", bones="game", at_cursor=
             raise ImportFailed(f"Blender's glTF importer returned {sorted(result)} for {pkg.gltf_path}.")
         objects = [o for o in bpy.data.objects if o not in old_objects]
         actions = [a for a in bpy.data.actions if a not in old_actions]
-        rig = _tidy(collection, objects, warnings)
+        rig = _tidy(pkg, collection, objects, warnings)
+        if rig not in objects:
+            objects.append(rig)
         clips = _map_clips(pkg, objects, actions, warnings)
         if at_cursor:
             _move_to(scene.cursor.location, objects)
@@ -179,15 +181,25 @@ def import_package(pkg, context=None, frame_rate="ask", bones="game", at_cursor=
     }
 
 
-def _tidy(collection, objects, warnings):
-    """All new objects into the hero's collection; returns the rig."""
+def _tidy(pkg, collection, objects, warnings):
+    """All new objects into the package's collection. Returns the object that stands for it: the rig, or for a prop or
+    map the game gives no skeleton, the one mesh, or an empty that holds them all."""
     for obj in objects:
         for c in list(obj.users_collection):
             c.objects.unlink(obj)
         collection.objects.link(obj)
     rigs = [o for o in objects if o.type == "ARMATURE"]
     if not rigs:
-        raise ImportFailed("The package has no armature, so the hero would not be rigged.")
+        if pkg.kind == "hero":
+            raise ImportFailed("The package has no armature, so the hero would not be rigged.")
+        top = [o for o in objects if o.parent is None]
+        if len(top) == 1:
+            return top[0]
+        holder = bpy.data.objects.new(pkg.hero_name, None)
+        collection.objects.link(holder)
+        for obj in top:
+            obj.parent = holder
+        return holder
     rigs.sort(key=lambda o: len(o.data.bones), reverse=True)
     if len(rigs) > 1:
         warnings.append(f"{len(rigs)} armatures; {rigs[0].name} ({len(rigs[0].data.bones)} bones) is the hero's.")
@@ -232,6 +244,7 @@ def _map_clips(pkg, objects, actions, warnings):
 def _store(pkg, rig, collection, clips, objects, warnings):
     hero = rig.deadlock_tools
     hero.hero_id = pkg.hero_id
+    hero.kind = pkg.kind
     hero.hero_name = pkg.hero_name
     hero.game_build = pkg.game_build
     hero.tested_build = pkg.tested_build or 0
@@ -273,7 +286,7 @@ def _store(pkg, rig, collection, clips, objects, warnings):
     hero.weapon_confidence = weapon.confidence or ""
     hero.weapon_explanation = weapon.explanation or ""
     hero.weapon_bones = ", ".join(weapon.bones)
-    missing_bones = [b for b in weapon.bones if b not in rig.data.bones]
+    missing_bones = [b for b in weapon.bones if b not in rig.data.bones] if weapon.bones else []
     if missing_bones:
         warnings.append(f"Weapon bones not in the rig: {', '.join(missing_bones)}.")
     for part in weapon.parts:
@@ -333,7 +346,7 @@ def show_rest_pose(rig):
     hero = rig.deadlock_tools
     if rig.animation_data is not None:
         rig.animation_data.action = None
-    for bone in rig.pose.bones:
+    for bone in rig.pose.bones if rig.pose is not None else ():
         bone.matrix_basis.identity()
     hero.in_rest_pose = True
     if hero.hide_weapon_in_rest_pose and hero.weapon_visible and len(hero.weapon_parts):

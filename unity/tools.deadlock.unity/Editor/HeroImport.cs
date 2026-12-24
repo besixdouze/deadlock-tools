@@ -33,9 +33,15 @@ namespace DeadlockTools.Unity
                 throw new ImportException("Unity is in Play mode. Stop it, then send the hero again.");
             }
 
+            if (package.Kind == "map")
+            {
+                throw new ImportException($"{package.HeroName} is a whole map. Maps go to Blender; this package takes heroes and props.");
+            }
+
             var hero = Names.Hero(package);
             var folder = $"{destination}/{hero}";
             var asset = $"{folder}/{hero}.{Branding.HeroExtension}";
+            var updated = File.Exists(asset);
             var before = ClipNames(asset);
 
             HeroMaterials materials;
@@ -88,7 +94,7 @@ namespace DeadlockTools.Unity
                 warnings.Add($"{Count(materials.OneSided.Count, "two-sided material")} {(materials.OneSided.Count == 1 ? "shows" : "show")} only the front, because the Built-in pipeline's Standard shader has no two-sided switch: {Few(materials.OneSided)}. URP and HDRP show both sides.");
             }
 
-            var painted = renderers.OfType<SkinnedMeshRenderer>().Where(r => r.sharedMesh.colors32.Length > 0).Select(r => r.name).ToList();
+            var painted = renderers.Where(r => MeshOf(r).colors32.Length > 0).Select(r => r.name).ToList();
             if (painted.Count > 0)
             {
                 warnings.Add($"{Count(painted.Count, "mesh", "meshes")} {(painted.Count == 1 ? "has" : "have")} colours painted on the vertices, which Unity's Lit shader does not show: {Few(painted)}.");
@@ -105,11 +111,14 @@ namespace DeadlockTools.Unity
                 ["materials"] = materials.Count,
                 ["textures"] = materials.Textures,
                 ["render_pipeline"] = materials.PipelineName,
-                ["updated"] = before.Count > 0,
+                ["updated"] = updated,
                 ["seconds"] = Math.Round(clock.Elapsed.TotalSeconds, 2),
                 ["warnings"] = warnings,
             };
         }
+
+        private static Mesh MeshOf(Renderer renderer) =>
+            renderer is SkinnedMeshRenderer skinned ? skinned.sharedMesh : renderer.GetComponent<MeshFilter>().sharedMesh;
 
         private static List<string> ClipNames(string asset) =>
             AssetDatabase.LoadAllAssetsAtPath(asset).OfType<AnimationClip>().Select(clip => clip.name).ToList();

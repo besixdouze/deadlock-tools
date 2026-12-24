@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 """A real package, sent over the listener and imported by Unreal. Needs Unreal's Python and
-DEADLOCK_TOOLS_TEST_PACKAGE (the manifest.json of a hero exported by the app); skipped otherwise."""
+DEADLOCK_TOOLS_TEST_PACKAGE (the manifest.json of a hero exported by the app); skipped otherwise.
+DEADLOCK_TOOLS_TEST_PROP: the manifest.json of a prop without a skeleton."""
 
 import http.client
 import json
@@ -17,6 +18,7 @@ except ImportError:
     unreal = None
 
 MANIFEST = os.environ.get("DEADLOCK_TOOLS_TEST_PACKAGE")
+PROP_MANIFEST = os.environ.get("DEADLOCK_TOOLS_TEST_PROP")
 DESTINATION = "/Game/DeadlockToolsTest"
 
 
@@ -120,3 +122,25 @@ class RealImportTests(unittest.TestCase):
         self.assertEqual(again["assets"], self.first["body"]["assets"], "a second set of assets appeared")
         listed = self.assets.list_assets(again["folder"], recursive=True, include_folder=False)
         self.assertEqual(len(listed), again["assets"])
+
+
+@unittest.skipIf(unreal is None, "needs Unreal's Python")
+@unittest.skipIf(not PROP_MANIFEST, "set DEADLOCK_TOOLS_TEST_PROP to the manifest.json of a prop without a skeleton")
+class PropImportTests(unittest.TestCase):
+    def test_a_prop_without_a_skeleton_arrives_as_one_static_mesh(self):
+        from deadlock_tools_unreal import importer, names, package
+        pkg = package.load(PROP_MANIFEST)
+        result = importer.import_package(pkg, DESTINATION)
+        assets = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
+        self.assertIsNone(result["skeletal_mesh"])
+        self.assertIsNone(result["skeleton"])
+        self.assertEqual((result["animations"], result["warnings"]), (0, []))
+        mesh = assets.load_asset(result["static_mesh"])
+        self.assertIsInstance(mesh, unreal.StaticMesh)
+        self.assertEqual(mesh.get_name(), names.plan(pkg, skeleton=False).mesh)
+        self.assertGreater(result["textures"], 0)
+        with open(pkg.gltf_path, encoding="utf-8") as f:
+            gltf = json.load(f)
+        tops = [gltf["accessors"][p["attributes"]["POSITION"]]["max"][1] for m in gltf["meshes"] for p in m["primitives"]]
+        bounds = mesh.get_bounds()
+        self.assertAlmostEqual(bounds.origin.z + bounds.box_extent.z, max(tops) * 100, delta=2)

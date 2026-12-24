@@ -82,6 +82,19 @@ class NameTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 names.clean_destination(bad)
 
+    def test_a_prop_without_a_skeleton_becomes_a_static_mesh(self):
+        data = fixture.manifest()
+        data.update({"kind": "prop", "hero": {"id": "items/item_crate", "name": "Item Crate", "model": "m"}, "clips": [], "start_clip": None})
+        pkg = package.load(fixture.write(os.path.join(self.temp, "Crate_1"), data))
+        self.assertFalse(names.has_skeleton(pkg))
+        self.assertEqual(names.plan(pkg, names.has_skeleton(pkg)).mesh, "SM_Item_Crate")
+        with open(pkg.gltf_path, "w", encoding="utf-8") as f:
+            f.write('{"skins": [{"joints": [0]}]}')
+        self.assertTrue(names.has_skeleton(pkg))
+        self.assertEqual(names.plan(pkg, names.has_skeleton(pkg)).mesh, "SK_Item_Crate")
+        # A hero always has one: what the file says about skins is for Unreal's importer to complain about.
+        self.assertTrue(names.has_skeleton(package.load(fixture.write(os.path.join(self.temp, "Hero_1")))))
+
     def test_a_newer_schema_says_to_update_the_plugin(self):
         data = fixture.manifest()
         data["schema"] = 2

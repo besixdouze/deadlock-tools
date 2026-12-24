@@ -87,11 +87,11 @@ class DEADLOCK_TOOLS_PT_main(Panel):
 
         rig = active_hero(context)
         if rig is None:
-            layout.label(text="No hero in this scene yet.")
+            layout.label(text="Nothing imported in this scene yet.")
         else:
             hero = rig.deadlock_tools
             box = layout.box()
-            box.label(text=hero.hero_name, icon="ARMATURE_DATA")
+            box.label(text=hero.hero_name, icon="ARMATURE_DATA" if rig.type == "ARMATURE" else "OBJECT_DATA")
             build = f"Game build {hero.game_build}"
             if hero.tested_build and hero.tested_build != hero.game_build:
                 build += f" (app tested on {hero.tested_build})"
@@ -114,6 +114,11 @@ class DEADLOCK_TOOLS_PT_main(Panel):
 class DEADLOCK_TOOLS_PT_clips(_HeroPanel, Panel):
     bl_label = "Clips"
     bl_parent_id = "DEADLOCK_TOOLS_PT_main"
+
+    @classmethod
+    def poll(cls, context):
+        rig = active_hero(context)
+        return rig is not None and len(rig.deadlock_tools.clips) > 0
 
     def draw(self, context):
         rig = active_hero(context)
@@ -138,6 +143,12 @@ class DEADLOCK_TOOLS_PT_clips(_HeroPanel, Panel):
 class DEADLOCK_TOOLS_PT_weapon(_HeroPanel, Panel):
     bl_label = "Weapon"
     bl_parent_id = "DEADLOCK_TOOLS_PT_main"
+
+    @classmethod
+    def poll(cls, context):
+        """Props and maps have no weapon to talk about."""
+        rig = active_hero(context)
+        return rig is not None and rig.deadlock_tools.kind == "hero"
 
     def draw(self, context):
         hero = active_hero(context).deadlock_tools

@@ -22,7 +22,7 @@ namespace DeadlockTools.Unity
     /// which also turns the triangles around. glTF counts texture rows from the top, Unity from the bottom.
     /// </summary>
     // After Unity's own types: the materials must be there first when a whole project is imported afresh.
-    [ScriptedImporter(1, Branding.HeroExtension, 2000)]
+    [ScriptedImporter(2, Branding.HeroExtension, 2000)]
     internal sealed class HeroImporter : ScriptedImporter
     {
         private const float SamePosition = 0.005f;   // metres
@@ -40,6 +40,12 @@ namespace DeadlockTools.Unity
 
             var nodes = BuildNodes(gltf, prefab.transform);
             BuildMeshes(context, gltf, package, nodes);
+
+            if (gltf.Skins.Count == 0)
+            {
+                // A crate or a chair: the game gives it no skeleton, so there is nothing to pose or animate.
+                return;
+            }
 
             // The avatar holds the rest pose, so it is made before the prefab is posed.
             var avatar = AvatarBuilder.BuildGenericAvatar(prefab, "");
