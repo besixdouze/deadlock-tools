@@ -26,8 +26,8 @@ public class MapRulesTests
     {
         const float size = MapRules.SquareSize;
         // Whole squares: the edge itself does not add a row of nothing.
-        Assert.That(new MapOverview([], -6 * size, -6 * size, 6 * size, 6 * size).Squares, Is.EqualTo((new MapSquare(-6, -6), new MapSquare(5, 5))));
-        Assert.That(new MapOverview([], -10, 0, size + 1, size).Squares, Is.EqualTo((new MapSquare(-1, 0), new MapSquare(1, 0))));
+        Assert.That(new MapOverview([], -6 * size, -6 * size, 6 * size, 6 * size, InColor: false).Squares, Is.EqualTo((new MapSquare(-6, -6), new MapSquare(5, 5))));
+        Assert.That(new MapOverview([], -10, 0, size + 1, size, InColor: false).Squares, Is.EqualTo((new MapSquare(-1, 0), new MapSquare(1, 0))));
     }
 
     [Test]

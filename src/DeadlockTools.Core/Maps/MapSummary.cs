@@ -8,13 +8,59 @@ namespace DeadlockTools.Core.Maps;
 /// <param name="ArchiveBytes">Size of the archive on disk, a hint of how large the map is.</param>
 public sealed record MapSummary(string Id, string Name, string ArchivePath, long ArchiveBytes);
 
-/// <summary>The game's own picture of a map from above, and the ground it covers in game units. North (y) is up.</summary>
-public sealed record MapOverview(byte[] Png, float West, float South, float East, float North)
+/// <summary>A picture of a map from above, and the ground it covers in game units. North (y) is up.</summary>
+/// <param name="Picture">A PNG or WebP file.</param>
+/// <param name="InColor">Drawn from the map's geometry. Otherwise it is the game's minimap: a plan, black with see-through buildings.</param>
+public sealed record MapOverview(byte[] Picture, float West, float South, float East, float North, bool InColor)
 {
     /// <summary>The squares the picture covers, whole or in part.</summary>
+    public (MapSquare First, MapSquare Last) Squares => new MapGround(West, South, East, North).Squares;
+}
+
+/// <summary>A piece of ground, in game units.</summary>
+public readonly record struct MapGround(float West, float South, float East, float North)
+{
+    /// <summary>The squares it lies on, whole or in part.</summary>
     public (MapSquare First, MapSquare Last) Squares => (
         MapRules.SquareOf(West, South),
         new MapSquare((int)MathF.Ceiling(East / MapRules.SquareSize) - 1, (int)MathF.Ceiling(North / MapRules.SquareSize) - 1));
+
+    /// <summary>The smallest block of whole squares, as many across as up, with all of both in it.</summary>
+    public MapGround With(MapGround other)
+    {
+        var ((first, last), (otherFirst, otherLast)) = (Squares, other.Squares);
+        return Block(
+            new MapSquare(Math.Min(first.X, otherFirst.X), Math.Min(first.Y, otherFirst.Y)),
+            new MapSquare(Math.Max(last.X, otherLast.X), Math.Max(last.Y, otherLast.Y)));
+    }
+
+    /// <summary>The smallest block of whole squares, as many across as up, that has both of these in it.</summary>
+    public static MapGround Block(MapSquare first, MapSquare last)
+    {
+        var side = Math.Max(last.X - first.X, last.Y - first.Y) + 1;
+        return Block(new MapSquare(first.X - ((side - (last.X - first.X + 1)) / 2), first.Y - ((side - (last.Y - first.Y + 1)) / 2)), side);
+    }
+
+    /// <param name="first">The square in the south-west corner.</param>
+    /// <param name="side">How many squares across, and as many up.</param>
+    public static MapGround Block(MapSquare first, int side) =>
+        new(first.X * MapRules.SquareSize, first.Y * MapRules.SquareSize, (first.X + side) * MapRules.SquareSize, (first.Y + side) * MapRules.SquareSize);
+
+    /// <summary>
+    /// The smallest block of whole squares, as many across as up, around every square that holds at least
+    /// <paramref name="share"/> of everything. A few stray pieces far away would otherwise make the map a dot.
+    /// </summary>
+    public static MapGround Around(IReadOnlyDictionary<MapSquare, long> amounts, double share)
+    {
+        var least = amounts.Values.Sum() * share;
+        var kept = amounts.Where(a => a.Value > 0 && a.Value >= least).Select(static a => a.Key).ToList();
+        if (kept.Count == 0)
+        {
+            throw new ArgumentException("There is nothing to go around.", nameof(amounts));
+        }
+
+        return Block(new MapSquare(kept.Min(static s => s.X), kept.Min(static s => s.Y)), new MapSquare(kept.Max(static s => s.X), kept.Max(static s => s.Y)));
+    }
 }
 
 /// <summary>One square of the grid a map is cut into, counted from the map's origin.</summary>

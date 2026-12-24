@@ -3,7 +3,7 @@ namespace DeadlockTools.Cli;
 /// <summary>Command line: a command, positional values, <c>--flags</c> and <c>--option value</c> pairs.</summary>
 internal sealed class CliArgs
 {
-    private static readonly HashSet<string> OptionsWithValue = ["--game", "--out", "--clips", "--db", "--baseline", "--report-file", "--blender", "--fps", "--bones", "--connection", "--to", "--destination", "--texture-size", "--squares"];
+    private static readonly HashSet<string> OptionsWithValue = ["--game", "--out", "--clips", "--db", "--baseline", "--report-file", "--blender", "--fps", "--bones", "--connection", "--to", "--destination", "--texture-size", "--squares", "--picture"];
 
     private readonly Dictionary<string, string> values = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> flags = new(StringComparer.OrdinalIgnoreCase);
@@ -27,6 +27,7 @@ internal sealed class CliArgs
           props [<word> ...] [--all]  List the creatures, troopers, crates and pickups, with their IDs. Words narrow the
                                       list and search the scenery and building pieces as well (--all: list those too).
           maps                        List the game's maps.
+          maps <map> --picture <file> Draw the map in colour from above into a WebP file.
           index [--full]              Scan the game archive into the local index and print what changed since
                                       the last scan. Only heroes touched by a change are read again
                                       (--full: read every hero again).

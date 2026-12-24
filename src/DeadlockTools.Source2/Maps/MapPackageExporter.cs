@@ -54,7 +54,7 @@ public sealed class MapPackageExporter(GameSession session, MapCatalog maps, Ove
         }
 
         var workFolder = Path.Combine(request.OutputFolder, $".{packageName}.partial-{Guid.NewGuid().ToString("N")[..8]}");
-        Directory.CreateDirectory(Path.Combine(workFolder, MapTextures.FolderName));
+        Directory.CreateDirectory(Path.Combine(workFolder, MapPictureFiles.FolderName));
         try
         {
             var manifest = Write(map, request, workFolder, stopwatch, progress, ct);
@@ -96,7 +96,7 @@ public sealed class MapPackageExporter(GameSession session, MapCatalog maps, Ove
         using var archive = MapArchive.Open(map);
         var models = MapReader.Read(archive, warnings, ct);
         var materials = new MapMaterialReader(archive);
-        var textures = new MapTextures(archive, folder, request.TextureSize);
+        var textures = new MapTextures(archive, new MapPictureFiles(folder), request.TextureSize);
 
         // First pass: which surfaces are where, and how large each joined part gets.
         var counted = new List<PartPlace>[models.Count];
@@ -160,7 +160,7 @@ public sealed class MapPackageExporter(GameSession session, MapCatalog maps, Ove
     }
 
     /// <summary>Runs one step over many things on several threads and counts them for the user.</summary>
-    private static void Each<T>(IReadOnlyList<T> items, ParallelOptions options, string step, IProgress<JobProgress> progress, Action<int> run)
+    internal static void Each<T>(IReadOnlyList<T> items, ParallelOptions options, string step, IProgress<JobProgress> progress, Action<int> run)
     {
         var done = 0;
         var counter = new Lock();
@@ -226,8 +226,10 @@ public sealed class MapPackageExporter(GameSession session, MapCatalog maps, Ove
     private sealed record BakedMaterial(MapMaterial Material, MapSurface Surface, BakedColor Color, string? Normal, BakedSurface Rough, BakedGlow? Glow)
     {
         /// <summary>How much of a vertex tint the surface takes: exact per texel is not possible in glTF, so the mask's average stands in.</summary>
-        public float TintAmount => Surface.TintStrength * (Surface.VertexTintIsMasked ? Color.MaskAverage : 1f);
+        public float TintAmount => TintAmountOf(Surface, Color);
     }
+
+    internal static float TintAmountOf(MapSurface surface, BakedColor color) => surface.TintStrength * (surface.VertexTintIsMasked ? color.MaskAverage : 1f);
 
     private static List<PartPlace> Count(MapArchive archive, MapModel model, MapMaterialReader materials, MapTextures textures, IReadOnlySet<MapSquare>? squares, ConcurrentBag<string> missing)
     {
@@ -420,10 +422,7 @@ public sealed class MapPackageExporter(GameSession session, MapCatalog maps, Ove
         var placeInGltf = draw.Transform * ToGltf;
         // Normals of a stretched object do not stretch with it.
         var turn = Matrix4x4.Invert(placeInGltf, out var inverse) ? Matrix4x4.Transpose(inverse) : placeInGltf;
-        var stretch = new Vector3(
-            new Vector3(draw.Transform.M11, draw.Transform.M12, draw.Transform.M13).Length(),
-            new Vector3(draw.Transform.M21, draw.Transform.M22, draw.Transform.M23).Length(),
-            new Vector3(draw.Transform.M31, draw.Transform.M32, draw.Transform.M33).Length());
+        var stretch = StretchOf(draw.Transform);
 
         var low = new Vector3(float.MaxValue);
         var high = new Vector3(float.MinValue);
@@ -470,7 +469,13 @@ public sealed class MapPackageExporter(GameSession session, MapCatalog maps, Ove
         RandomAccess.Write(file, MemoryMarshal.AsBytes(indices.AsSpan()), joined.IndexStart + place.FirstIndex * 4L);
     }
 
-    private static Vector2 MeshUv(Vector2 uv, Vector3 stretch, UvRecipe recipe)
+    /// <summary>How much a transform stretches along each of the thing's own axes.</summary>
+    internal static Vector3 StretchOf(in Matrix4x4 transform) => new(
+        new Vector3(transform.M11, transform.M12, transform.M13).Length(),
+        new Vector3(transform.M21, transform.M22, transform.M23).Length(),
+        new Vector3(transform.M31, transform.M32, transform.M33).Length());
+
+    internal static Vector2 MeshUv(Vector2 uv, Vector3 stretch, UvRecipe recipe)
     {
         static float Stretch(float value, int axis, float origin, Vector3 by) => axis is < 1 or > 3 || value < 0f ? value : (value - origin) * by[axis - 1] + origin;
         uv = new Vector2(Stretch(uv.X, recipe.StretchAxisU, recipe.StretchOriginU, stretch), Stretch(uv.Y, recipe.StretchAxisV, recipe.StretchOriginV, stretch));
@@ -490,7 +495,7 @@ public sealed class MapPackageExporter(GameSession session, MapCatalog maps, Ove
         return scale * new Vector2(cos * uv.X - sin * uv.Y, sin * uv.X + cos * uv.Y);
     }
 
-    private static Vector2 PlanarUv(Vector3 position, int side, UvRecipe recipe) => (side switch
+    internal static Vector2 PlanarUv(Vector3 position, int side, UvRecipe recipe) => (side switch
     {
         1 => new Vector2(position.Y, -position.Z),
         2 => new Vector2(position.X, -position.Z),
@@ -498,7 +503,7 @@ public sealed class MapPackageExporter(GameSession session, MapCatalog maps, Ove
     }) / recipe.PlanarTiling;
 
     /// <summary>The tint of the thing times its paint, as far as the surface takes it: linear, 16 bits per channel.</summary>
-    private static ulong[] Colors(in PlacedDraw draw, VertexStreams vertices, MeshPart part, float amount)
+    internal static ulong[] Colors(in PlacedDraw draw, VertexStreams vertices, MeshPart part, float amount)
     {
         var result = new ulong[part.Vertices.Length];
         for (var i = 0; i < result.Length; i++)
@@ -673,10 +678,14 @@ public sealed class MapPackageExporter(GameSession session, MapCatalog maps, Ove
         if (baked.Color.File is { } color)
         {
             pbr["baseColorTexture"] = Use(texture(color));
+            if (baked.Material.Opacity < 1f)
+            {
+                pbr["baseColorFactor"] = new JsonArray(1f, 1f, 1f, baked.Material.Opacity);
+            }
         }
         else
         {
-            pbr["baseColorFactor"] = new JsonArray(baked.Color.Plain.X, baked.Color.Plain.Y, baked.Color.Plain.Z, baked.Material.Alpha == SurfaceAlpha.Opaque ? 1f : baked.Color.Plain.W);
+            pbr["baseColorFactor"] = new JsonArray(baked.Color.Plain.X, baked.Color.Plain.Y, baked.Color.Plain.Z, baked.Material.Alpha == SurfaceAlpha.Opaque ? 1f : baked.Color.Plain.W * baked.Material.Opacity);
         }
 
         if (baked.Rough.File is { } surface)

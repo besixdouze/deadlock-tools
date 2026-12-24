@@ -115,7 +115,9 @@ try
         case "maps":
         {
             using var session = GameSession.Open(install, loggerFactory.CreateLogger("vrf"));
-            return Commands.Maps(new MapCatalog(session));
+            return options.Value("--picture") is { } file
+                ? Commands.MapPicture(new MapCatalog(session), options.Positional.FirstOrDefault() ?? throw new UsageException("--picture needs a map, e.g. maps midtown --picture midtown.webp"), file, StepPrinter(options.Verbose))
+                : Commands.Maps(new MapCatalog(session));
         }
 
         case "hero":
@@ -409,6 +411,17 @@ internal static class Commands
         Console.WriteLine();
         Console.WriteLine($"{Plural.Of(maps.Count, "map")}. The names are made from the file names; the game's text files have none.");
         return maps.Count > 0 ? ExitCodes.Ok : ExitCodes.Warnings;
+    }
+
+    /// <summary>Draws a map from above into a file.</summary>
+    public static int MapPicture(MapCatalog catalog, string name, string file, IProgress<JobProgress> progress)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        var map = catalog.Find(name);
+        var view = MapCatalog.TopView(map, progress, CancellationToken.None);
+        File.WriteAllBytes(file, view.Picture);
+        Console.WriteLine($"{map.Name} from above in {Path.GetFullPath(file)}: squares {view.Squares.First.X}..{view.Squares.Last.X},{view.Squares.First.Y}..{view.Squares.Last.Y}, {view.Picture.Length / 1024} KB, {stopwatch.Elapsed.TotalSeconds:0} s.");
+        return ExitCodes.Ok;
     }
 
     public static int Clips(Func<HeroDetail> load, bool showUnreferenced, bool verbose = false)

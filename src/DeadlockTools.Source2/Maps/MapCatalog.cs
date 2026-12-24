@@ -1,6 +1,7 @@
 using DeadlockTools.Core;
 using DeadlockTools.Core.Diagnostics;
 using DeadlockTools.Core.Heroes;
+using DeadlockTools.Core.Export;
 using DeadlockTools.Core.Maps;
 using DeadlockTools.Source2.Export;
 using DeadlockTools.Source2.Textures;
@@ -65,7 +66,17 @@ public sealed class MapCatalog(GameSession session)
             return null;
         }
 
-        return new MapOverview(new PanoramaImages(session).ReadPng(picture, maxHeight), corners.Low.X, corners.Low.Y, corners.High.X, corners.High.Y);
+        return new MapOverview(new PanoramaImages(session).ReadPng(picture, maxHeight), corners.Low.X, corners.Low.Y, corners.High.X, corners.High.Y, InColor: false);
+    }
+
+    /// <summary>
+    /// The map in colour from straight above, drawn from its geometry: the game has no such picture. Takes from seconds
+    /// to a minute, so keep the result. It shows the same ground as the minimap where there is one.
+    /// </summary>
+    public static MapOverview TopView(MapSummary map, IProgress<JobProgress> progress, CancellationToken ct, int height = 2048)
+    {
+        using var archive = MapArchive.Open(map);
+        return new MapTopView(archive).Draw(MapReader.MinimapCorners(archive), height, progress, ct);
     }
 
     /// <summary><c>start.vpk</c> is the empty world behind the main menu: a map without built scenery is not worth listing.</summary>

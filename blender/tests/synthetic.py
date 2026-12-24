@@ -265,7 +265,7 @@ def write_map_package(folder, change=None):
         "materials": [
             {"name": "floor", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0.0},
              "extras": {"tint_mask_average": 0.5}},
-            {"name": "decal", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}, "alphaMode": "BLEND"},
+            {"name": "decal", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "baseColorFactor": [1.0, 1.0, 1.0, 0.25]}, "alphaMode": "BLEND"},
             {"name": "cloud", "pbrMetallicRoughness": {"baseColorFactor": [0.5, 0.5, 0.5, 1.0]}, "extensions": {"KHR_materials_unlit": {}}},
         ],
         "textures": [{"source": 0}],

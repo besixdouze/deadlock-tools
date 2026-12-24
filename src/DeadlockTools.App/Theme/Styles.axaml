@@ -129,6 +129,15 @@
   <Style Selector="Border.panel.notice">
     <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
   </Style>
+  <!-- A line of text over a picture. -->
+  <Style Selector="Border.note">
+    <Setter Property="Background" Value="{StaticResource PanelBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="{StaticResource BorderThickness}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius}" />
+    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="Margin" Value="12" />
+  </Style>
   <!-- Text inside a panel, set apart (release notes). -->
   <Style Selector="Border.inset">
     <Setter Property="Background" Value="{StaticResource BackgroundBrush}" />

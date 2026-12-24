@@ -105,6 +105,9 @@ internal sealed record MapMaterial(string Path, string Shader, IReadOnlyList<Map
     public IReadOnlyList<LayerReveal> Reveals { get; init; } = [];
 
     public SurfaceAlpha Alpha { get; init; }
+
+    /// <summary>What a see-through surface's own opacity is multiplied by. Smoke is a quarter of what its texture says.</summary>
+    public float Opacity { get; init; } = 1f;
     public float AlphaCutoff { get; init; } = 0.5f;
     public bool DoubleSided { get; init; }
     public bool Unlit { get; init; }
@@ -182,6 +185,7 @@ internal sealed class MapMaterialReader(MapArchive archive)
         {
             Alpha = alpha,
             AlphaCutoff = values.Number("g_flAlphaTestReference", values.Number("g_flAlphaTestReference1", 0.5f)),
+            Opacity = alpha == SurfaceAlpha.Blend ? Math.Clamp(values.Number("g_flOpacityScale1", values.Number("g_flOpacityScale", 1f)), 0f, 1f) : 1f,
             DoubleSided = values.Flag("F_RENDER_BACKFACES"),
             Unlit = values.Flag("F_UNLIT"),
             IsDecal = isDecal,

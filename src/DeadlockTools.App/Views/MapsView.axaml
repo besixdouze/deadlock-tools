@@ -49,12 +49,15 @@
               <views:MapPicker Overview="{Binding Overview}" Picture="{Binding Picture}" Squares="{Binding Squares}" IsVisible="{Binding HasOverview}"
                                GroundBrush="{StaticResource MapGroundBrush}" LineBrush="{StaticResource MapLineBrush}" PickedBrush="{StaticResource AccentBrush}" ShadeBrush="{StaticResource MapShadeBrush}"
                                AutomationProperties.Name="The map from above, in squares" />
-              <ProgressBar IsIndeterminate="True" Width="200" IsVisible="{Binding LoadingOverview}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-              <StackPanel IsVisible="{Binding ShowNoOverview}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" MaxWidth="360">
+              <StackPanel IsVisible="{Binding !HasOverview}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" MaxWidth="360">
                 <Path Classes="icon placeholder" Data="{StaticResource IconMaps}" HorizontalAlignment="Center" />
-                <TextBlock Classes="secondary" TextWrapping="Wrap" TextAlignment="Center"
-                           Text="The game has no picture of this map from above, so it is exported whole." />
+                <ProgressBar IsIndeterminate="True" Width="200" IsVisible="{Binding LoadingOverview}" />
+                <TextBlock Classes="secondary" TextWrapping="Wrap" TextAlignment="Center" Text="{Binding OverviewNote}" />
               </StackPanel>
+              <!-- Over the minimap, which can be used in the meantime -->
+              <Border Classes="note" IsVisible="{Binding ShowOverviewNote}" HorizontalAlignment="Center" VerticalAlignment="Bottom">
+                <TextBlock Text="{Binding OverviewNote}" TextWrapping="Wrap" />
+              </Border>
             </Panel>
           </Border>
 

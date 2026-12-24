@@ -12,7 +12,7 @@ using DeadlockTools.Core.Maps;
 namespace DeadlockTools.App.Views;
 
 /// <summary>
-/// The game's minimap with the grid the exporter cuts maps into. Click a square to pick it, drag to pick several, or
+/// A map from above with the grid the exporter cuts maps into. Click a square to pick it, drag to pick several, or
 /// move with the arrow keys and press Space. Starting on a picked square clears instead.
 /// </summary>
 public sealed class MapPicker : Control
@@ -61,7 +61,7 @@ public sealed class MapPicker : Control
         set => SetValue(SquaresProperty, value);
     }
 
-    /// <summary>The streets' colour. The game's picture is black with see-through buildings, meant to lie on a lit frame.</summary>
+    /// <summary>The streets' colour on the game's minimap, which is black with see-through buildings, meant to lie on a lit frame.</summary>
     public IBrush? GroundBrush
     {
         get => GetValue(GroundBrushProperty);
@@ -356,31 +356,43 @@ public sealed class MapPicker : Control
         var area = Area;
         using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.HighQuality }))
         {
-            using (context.PushOpacityMask(new ImageBrush(picture) { Stretch = Stretch.Fill }, area))
+            if (map.InColor)
             {
-                context.FillRectangle(GroundBrush ?? Brushes.Gray, area);
+                context.DrawImage(picture, area);
+            }
+            else
+            {
+                using (context.PushOpacityMask(new ImageBrush(picture) { Stretch = Stretch.Fill }, area))
+                {
+                    context.FillRectangle(GroundBrush ?? Brushes.Gray, area);
+                }
             }
         }
 
         var (first, end) = map.Squares;
         var picked = Squares is { Count: > 0 } some ? some : null;
-        var line = new Pen(LineBrush, 1);
         var edge = new Pen(PickedBrush, 2);
-        for (var y = first.Y; y <= end.Y; y++)
+        for (var y = first.Y; y <= end.Y && picked is not null; y++)
         {
             for (var x = first.X; x <= end.X; x++)
             {
-                var square = new MapSquare(x, y);
-                var rect = RectOf(square, map);
-                if (picked is not null && !picked.Contains(square))
+                if (!picked.Contains(new MapSquare(x, y)))
                 {
-                    context.FillRectangle(ShadeBrush ?? Brushes.Transparent, rect);
+                    context.FillRectangle(ShadeBrush ?? Brushes.Transparent, RectOf(new MapSquare(x, y), map));
                 }
-
-                context.DrawRectangle(null, line, rect);
             }
         }
 
+        if (map.InColor)
+        {
+            // A light line does not show on snow or concrete: it gets a faint dark edge.
+            using (context.PushOpacity(0.4))
+            {
+                DrawGrid(context, new Pen(ShadeBrush, 3), map);
+            }
+        }
+
+        DrawGrid(context, new Pen(LineBrush, 1), map);
         foreach (var square in picked ?? new HashSet<MapSquare>())
         {
             // Only the outline of a group: its inner edges would hide the map.
@@ -403,5 +415,21 @@ public sealed class MapPicker : Control
         {
             context.DrawRectangle(null, new Pen(PickedBrush, 1), RectOf(current, map).Deflate(2));
         }
+    }
+
+    private void DrawGrid(DrawingContext context, Pen pen, MapOverview map)
+    {
+        var (first, end) = map.Squares;
+        for (var x = first.X; x < end.X; x++)
+        {
+            context.DrawLine(pen, RectOf(new MapSquare(x, end.Y), map).TopRight, RectOf(new MapSquare(x, first.Y), map).BottomRight);
+        }
+
+        for (var y = first.Y; y < end.Y; y++)
+        {
+            context.DrawLine(pen, RectOf(new MapSquare(first.X, y), map).TopLeft, RectOf(new MapSquare(end.X, y), map).TopRight);
+        }
+
+        context.DrawRectangle(pen, Area);
     }
 }

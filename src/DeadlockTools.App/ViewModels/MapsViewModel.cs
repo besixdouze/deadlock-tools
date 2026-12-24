@@ -13,7 +13,7 @@ using Microsoft.Extensions.Logging;
 namespace DeadlockTools.App.ViewModels;
 
 /// <summary>
-/// The game's maps: choose one, pick squares on its minimap if you do not need all of it, and export it with its
+/// The game's maps: choose one, pick squares on its picture if you do not need all of it, and export it with its
 /// materials. Only Blender takes maps.
 /// </summary>
 public sealed partial class MapsViewModel : ObservableObject
@@ -28,6 +28,7 @@ public sealed partial class MapsViewModel : ObservableObject
     private readonly ILogger logger;
     private CancellationTokenSource? overviewRequest;
     private bool loadingSettings;
+    private bool visible;
 
     public MapsViewModel(AppServices services, MainViewModel main)
     {
@@ -61,17 +62,21 @@ public sealed partial class MapsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowMaps), nameof(ShowError), nameof(ShowEmpty))]
     private string? error;
 
-    /// <summary>The minimap, when the game has one of this map.</summary>
+    /// <summary>The map in colour from above; until that is drawn, the game's minimap if this map has one.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasOverview), nameof(ShowNoOverview), nameof(SelectionText))]
+    [NotifyPropertyChangedFor(nameof(HasOverview), nameof(ShowOverviewNote), nameof(SelectionText))]
     private MapOverview? overview;
 
     [ObservableProperty]
     private Bitmap? picture;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowNoOverview))]
     private bool loadingOverview;
+
+    /// <summary>How far drawing the picture is, or why there is none. Null when all is well.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowOverviewNote))]
+    private string? overviewNote;
 
     /// <summary>The picked squares. None means the whole map.</summary>
     [ObservableProperty]
@@ -101,7 +106,7 @@ public sealed partial class MapsViewModel : ObservableObject
 
     public bool HasOverview => Overview is not null;
 
-    public bool ShowNoOverview => !LoadingOverview && Overview is null;
+    public bool ShowOverviewNote => HasOverview && !string.IsNullOrEmpty(OverviewNote);
 
     public bool HasSelection => Squares.Count > 0;
 
@@ -151,40 +156,83 @@ public sealed partial class MapsViewModel : ObservableObject
         _ = LoadOverviewAsync(value);
     }
 
+    /// <summary>The page came on screen. Pictures that have to be drawn wait for this: drawing one keeps the processor busy for a while.</summary>
+    public void Shown()
+    {
+        visible = true;
+        if (Map is { } chosen && !LoadingOverview && Overview is not { InColor: true } && OverviewNote is null)
+        {
+            _ = LoadOverviewAsync(chosen);
+        }
+    }
+
+    public void Hidden() => visible = false;
+
     private async Task LoadOverviewAsync(MapSummary? value)
     {
         overviewRequest?.Cancel();
         var mine = overviewRequest = new CancellationTokenSource();
-        Overview = null;
-        var old = Picture;
-        Picture = null;
-        old?.Dispose();
+        var ct = mine.Token;
+        Show(null, null);
+        OverviewNote = null;
         if (value is null)
         {
+            LoadingOverview = false;
             return;
         }
 
         LoadingOverview = true;
         try
         {
-            var found = await services.Game.ReadMapOverviewAsync(value, mine.Token);
-            var bitmap = found is null ? null : await Task.Run(() => new Bitmap(new MemoryStream(found.Png)), CancellationToken.None);
-            if (mine.IsCancellationRequested)
+            if (await services.MapViews.TryReadAsync(value, ct) is { } kept)
             {
-                bitmap?.Dispose();
+                await ShowAsync(kept, ct);
                 return;
             }
 
-            Picture = bitmap;
-            Overview = found;
+            if (await ReadMinimapAsync(value, ct) is { } minimap)
+            {
+                await ShowAsync(minimap, ct);
+            }
+
+            if (!visible)
+            {
+                return;
+            }
+
+            // Both take most of the processor and gigabytes of memory.
+            while (services.Exports.IsWorking)
+            {
+                OverviewNote = "The map is drawn from above once the export is done";
+                await Task.Delay(500, ct);
+            }
+
+            // The minimap is there to pick squares on in the meantime; they stay picked.
+            OverviewNote = "Drawing the map from above";
+            var progress = new Progress<JobProgress>(p =>
+            {
+                if (!ct.IsCancellationRequested && LoadingOverview)
+                {
+                    OverviewNote = $"Drawing the map from above{(p is { Current: { } done, Total: { } all } ? $": {done * 100 / all} %" : "")}";
+                }
+            });
+            using (services.PropPictures.Hold())
+            {
+                await ShowAsync(await services.MapViews.DrawAsync(value, progress, ct), ct);
+            }
+
+            LoadingOverview = false;
+            OverviewNote = null;
         }
         catch (OperationCanceledException)
         {
         }
-        catch (AssetFailureException e)
+        catch (Exception e) when (!ct.IsCancellationRequested && e is AssetFailureException or IOException or InvalidDataException or OutOfMemoryException or AggregateException)
         {
-            // The map still exports whole.
-            logger.LogWarning(e, "The minimap of {Map} could not be read", value.Id);
+            // The map still exports, whole or by the squares of its minimap.
+            logger.LogWarning(e, "{Map} could not be drawn from above", value.Id);
+            LoadingOverview = false;
+            OverviewNote = $"The map could not be drawn from above: {e.Message}";
         }
         finally
         {
@@ -193,6 +241,39 @@ public sealed partial class MapsViewModel : ObservableObject
                 LoadingOverview = false;
             }
         }
+    }
+
+    private async Task<MapOverview?> ReadMinimapAsync(MapSummary value, CancellationToken ct)
+    {
+        try
+        {
+            return await services.Game.ReadMapOverviewAsync(value, ct);
+        }
+        catch (AssetFailureException e)
+        {
+            logger.LogWarning(e, "The minimap of {Map} could not be read", value.Id);
+            return null;
+        }
+    }
+
+    private async Task ShowAsync(MapOverview found, CancellationToken ct)
+    {
+        var bitmap = await Task.Run(() => new Bitmap(new MemoryStream(found.Picture)), CancellationToken.None);
+        if (ct.IsCancellationRequested)
+        {
+            bitmap.Dispose();
+            throw new OperationCanceledException(ct);
+        }
+
+        Show(found, bitmap);
+    }
+
+    private void Show(MapOverview? found, Bitmap? bitmap)
+    {
+        var old = Picture;
+        Picture = bitmap;
+        Overview = found;
+        old?.Dispose();
     }
 
     private void LoadSettings()

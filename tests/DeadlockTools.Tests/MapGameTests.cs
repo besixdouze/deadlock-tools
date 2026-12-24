@@ -60,11 +60,26 @@ public class MapGameTests
         Assert.That(overviews, Is.Not.Empty);
         foreach (var (map, overview) in overviews)
         {
-            TestContext.Out.WriteLine($"{map.Name}: {overview!.Squares.First} to {overview.Squares.Last}, {overview.Png.Length / 1024} KB");
+            TestContext.Out.WriteLine($"{map.Name}: {overview!.Squares.First} to {overview.Squares.Last}, {overview.Picture.Length / 1024} KB");
             Assert.That(overview.East, Is.GreaterThan(overview.West));
             Assert.That(overview.North, Is.GreaterThan(overview.South));
-            Assert.That(overview.Png.Take(4), Is.EqualTo(new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G' }));
+            Assert.That(overview.Picture.Take(4), Is.EqualTo(new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G' }));
         }
+    }
+
+    [Test]
+    public void AMapWithoutAMinimapIsDrawnFromAbove()
+    {
+        // The smallest one, for speed.
+        var map = maps!.List().Where(m => maps.Overview(m) is null).MinBy(static m => m.ArchiveBytes)!;
+        var view = MapCatalog.TopView(map, new Progress<JobProgress>(), CancellationToken.None, height: 256);
+
+        TestContext.Out.WriteLine($"{map.Name}: {view.Squares.First} to {view.Squares.Last}, {view.Picture.Length / 1024} KB");
+        Assert.That(view.InColor);
+        Assert.That(view.Picture.Skip(8).Take(4), Is.EqualTo("WEBP"u8.ToArray()));
+        Assert.That(view.Picture, Has.Length.GreaterThan(3000), "something is drawn");
+        Assert.That(view.East - view.West, Is.EqualTo(view.North - view.South));
+        Assert.That(view.West % MapRules.SquareSize, Is.Zero);
     }
 
     [Test]

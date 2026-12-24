@@ -14,7 +14,7 @@ using ValveResourceFormat.Utils;
 namespace DeadlockTools.Source2.Maps;
 
 /// <summary>A colour ready for glTF: a picture, or one plain colour when the picture would be a single shade.</summary>
-/// <param name="File">Relative to the package, or null for a plain colour.</param>
+/// <param name="File">As <see cref="IMapPictures.Save"/> calls it, or null for a plain colour.</param>
 /// <param name="Plain">Linear RGB and opacity. All ones beside a picture.</param>
 /// <param name="MaskAverage">How much of the surface takes the tint, 0 to 1.</param>
 /// <param name="MaskInAlpha">The picture's alpha holds the tint mask.</param>
@@ -30,10 +30,8 @@ internal sealed record BakedGlow(string? File, Vector3 Tint, float Strength);
 /// Writes a map's pictures: colour with the game's correction and tint applied, normals, roughness and metalness, glow.
 /// Every recipe is written once, whatever number of materials use it. Safe to call from several threads.
 /// </summary>
-internal sealed class MapTextures(MapArchive archive, string packageFolder, int sizeLimit)
+internal sealed class MapTextures(MapArchive archive, IMapPictures store, int sizeLimit)
 {
-    public const string FolderName = "textures";
-
     /// <summary>Channels within this many of 255 steps of each other are one shade.</summary>
     private const int Flat = 2;
 
@@ -505,18 +503,8 @@ internal sealed class MapTextures(MapArchive archive, string packageFolder, int 
             name += "_" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(recipe)))[..6];
         }
 
-        var relative = $"{FolderName}/{name}.png";
-        using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, hasAlpha ? SKAlphaType.Unpremul : SKAlphaType.Opaque));
-        Marshal.Copy(rgba, 0, bitmap.GetPixels(), rgba.Length);
-        using var pixels = bitmap.PeekPixels();
-        using var data = pixels.Encode(new SKPngEncoderOptions(SKPngEncoderFilterFlags.Sub | SKPngEncoderFilterFlags.Up, 4))
-            ?? throw new InvalidDataException("the PNG encoder refused the picture.");
-        using (var stream = File.Create(Path.Combine(packageFolder, FolderName, name + ".png")))
-        {
-            data.SaveTo(stream);
-        }
-
+        var file = store.Save(name, width, height, rgba, hasAlpha);
         Interlocked.Increment(ref written);
-        return relative;
+        return file;
     }
 }

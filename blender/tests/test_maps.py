@@ -56,7 +56,9 @@ class MapTests(unittest.TestCase):
         self.assertTrue(any(n.type == "VERTEX_COLOR" and n.layer_name == "Color" for n in nodes))
         self.assertTrue(any(n.type == "MATH" and abs(n.inputs[1].default_value - 0.5) < 1e-6 for n in nodes))
         self.assertFalse(any(n.type == "VERTEX_COLOR" for n in bpy.data.materials["decal"].node_tree.nodes))
-        self.assertEqual(bpy.data.materials["decal"].surface_render_method, "BLENDED")
+        decal = bpy.data.materials["decal"]
+        self.assertEqual(decal.surface_render_method, "BLENDED")
+        self.assertTrue(any(n.type == "MATH" and n.operation == "MULTIPLY" and n.inputs[1].default_value == 0.25 for n in decal.node_tree.nodes), "its own opacity")
 
     def test_the_cursor_places_it(self):
         manifest = synthetic.write_map_package(self.folder)

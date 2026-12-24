@@ -259,6 +259,8 @@ def _material(description, pictures, is_tinted, made):
         see_through = alpha if alpha is not None else float(factor[3])
         if alpha_mode == "MASK" and alpha is not None:
             see_through = math("GREATER_THAN", -400, -50, alpha, description.get("alphaCutoff", 0.5))
+        elif alpha is not None and factor[3] < 1.0:
+            see_through = math("MULTIPLY", -400, -50, alpha, factor[3])
         material.surface_render_method = "BLENDED" if alpha_mode == "BLEND" else "DITHERED"
     material.use_backface_culling = not description.get("doubleSided", False)
 
