@@ -26,7 +26,7 @@ public sealed record PackageCheck(
 }
 
 /// <summary>
-/// Checks a package without Blender: the manifest parses, the glTF has one skin, every mesh is skinned, every clip
+/// Checks a package without Blender: the manifest parses, the glTF has one skin (a prop or map may have none), every mesh is skinned, every clip
 /// has channels, every image file exists, and the manifest agrees with the glTF. Structural, so it
 /// does not break when VRF changes how it rounds a number.
 /// </summary>
@@ -67,7 +67,12 @@ public static class PackageValidator
         var materials = Array(gltf, "materials");
 
         var joints = skins.SelectMany(static s => Array(s, "joints")).Select(static j => (int)j!).ToHashSet();
-        if (skins.Count != 1)
+        var staticProp = manifest.Kind != AssetKind.Hero && skins.Count == 0;
+        if (staticProp)
+        {
+            notes.Add("No skeleton: the game does not give this model one.");
+        }
+        else if (skins.Count != 1)
         {
             problems.Add(skins.Count == 0 ? "The glTF has no skin: nothing is rigged." : $"The glTF has {skins.Count} skins; one armature is expected.");
         }
@@ -90,7 +95,7 @@ public static class PackageValidator
             primitives += meshPrimitives.Count;
             var unweighted = meshPrimitives.Count(static p => p?["attributes"]?["JOINTS_0"] is null || p["attributes"]?["WEIGHTS_0"] is null);
 
-            if (node["skin"] is null || unweighted > 0)
+            if (!staticProp && (node["skin"] is null || unweighted > 0))
             {
                 unskinned.Add(unweighted > 0 ? $"{name} ({unweighted} of {meshPrimitives.Count} primitives without skin weights)" : name);
             }
@@ -127,7 +132,7 @@ public static class PackageValidator
             }
         }
 
-        if (animations.Count == 0)
+        if (animations.Count == 0 && manifest.Kind == AssetKind.Hero)
         {
             problems.Add("The glTF has no animations.");
         }

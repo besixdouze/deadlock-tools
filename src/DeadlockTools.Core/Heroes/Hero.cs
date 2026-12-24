@@ -17,6 +17,10 @@ namespace DeadlockTools.Core.Heroes;
 /// The hero's background art as the game's hero background stylesheet assigns it (its default when the hero has no
 /// rule), e.g. <c>panorama/images/heroes/backgrounds/haze_bg_psd.vtex</c>.
 /// </param>
+/// <param name="Kind">
+/// A prop is shown and exported by the same screens as a hero, so it travels as one: its <see cref="Id"/> is then the
+/// prop's, and the fields about cards, names and weapons are empty.
+/// </param>
 public sealed record HeroSummary(
     string Id,
     string Name,
@@ -28,7 +32,8 @@ public sealed record HeroSummary(
     string? WeaponAbility,
     string? CardImage = null,
     string? NameImage = null,
-    string? BackgroundImage = null)
+    string? BackgroundImage = null,
+    AssetKind Kind = AssetKind.Hero)
 {
     public bool IsReleased => HeroRules.IsReleased(DevelopmentState, Disabled, InDevelopment);
 }

@@ -22,6 +22,10 @@ public sealed record PackageManifest
     /// <summary>The parser library and version, e.g. "ValveResourceFormat 21.2.7894".</summary>
     public string? Parser { get; init; }
 
+    /// <summary>What the package holds. Packages written before this field existed hold a hero.</summary>
+    public AssetKind Kind { get; init; } = AssetKind.Hero;
+
+    /// <summary>The hero, prop or map: the field kept its name so earlier add-ons still read hero packages.</summary>
     public required ManifestHero Hero { get; init; }
 
     /// <summary>The glTF file name, relative to the manifest.</summary>

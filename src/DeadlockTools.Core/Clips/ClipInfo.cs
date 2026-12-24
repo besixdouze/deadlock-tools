@@ -7,8 +7,12 @@ namespace DeadlockTools.Core.Clips;
 /// <param name="Additive">AnimationBase.IsAdditive. Never guessed from the name.</param>
 /// <param name="Skeleton">The skeleton the clip was authored on.</param>
 /// <param name="Loaded">False when the graph references the clip but the file could not be read.</param>
+/// <param name="Shipped">
+/// False when the graph names a clip whose file Valve did not put in the game (<c>ui_hero_reveal</c> of 31 heroes in build
+/// 6956). That is the game's own state, not a reading problem.
+/// </param>
 /// <param name="Loops">True when the game's animation graph lets the clip repeat somewhere it plays it.</param>
-public sealed record ClipInfo(string Path, int Frames, float Fps, float Duration, bool Additive, string Skeleton, bool Loaded, bool Loops = false)
+public sealed record ClipInfo(string Path, int Frames, float Fps, float Duration, bool Additive, string Skeleton, bool Loaded, bool Loops = false, bool Shipped = true)
 {
     public const string Extension = ".vnmclip";
 

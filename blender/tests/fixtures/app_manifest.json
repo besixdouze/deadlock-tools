@@ -4,6 +4,7 @@
   "game_build": 6916,
   "tested_build": 6916,
   "parser": "ValveResourceFormat 21.2.7894",
+  "kind": "hero",
   "hero": {
     "id": "hero_example",
     "name": "Example",

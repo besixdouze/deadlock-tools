@@ -24,17 +24,23 @@ internal sealed class CliArgs
                                       List the clips the hero's animation graphs use.
           hero <hero>                 Show how the hero was read: meshes, material sections, weapon scores
                                       and the reason for each, body groups, materials.
+          props [<word> ...] [--all]  List the creatures, troopers, crates and pickups, with their IDs. Words narrow the
+                                      list and search the scenery and building pieces as well (--all: list those too).
           index [--full]              Scan the game archive into the local index and print what changed since
                                       the last scan. Only heroes touched by a change are read again
                                       (--full: read every hero again).
           changes                     Print what the last index scan found, without scanning.
-          export <hero> --out <folder> [--clips a,b,c] [--include-hidden] [--keep-every-frame] [--overwrite]
+          export <hero> --out <folder> [--clips a,b,c | --no-clips] [--include-hidden] [--keep-every-frame] [--overwrite]
                  [--start-clip] [--rest-weapon] [--send [the options of send]]
                                       Write a glTF package. Without --clips, every graph clip.
                                       Blender shows the hero in the A pose with the weapon hidden until a clip
                                       plays (--rest-weapon: keep the weapon where the game binds it;
                                       --start-clip: play the start clip instead of the A pose).
                                       --send: then send it to the open Blender, Unreal Engine or Unity, as send does.
+          export <prop> --prop --out <folder> [the same options]
+                                      The same for a prop, by the ID or name the props command lists. clips <prop>
+                                      --prop lists its clips. A crate or a chair has no skeleton in the game and
+                                      none in the package.
           send <package folder | manifest.json> [--to blender|unreal|unity] [--fps ask|keep|switch]
                [--bones game|balanced|connected] [--at-cursor] [--keep-timeline] [--destination <folder>]
                                       Send a package to the open Blender (the add-on's listener). It arrives

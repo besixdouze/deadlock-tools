@@ -12,8 +12,10 @@
     "game_build": { "type": "integer", "description": "ClientVersion of steam.inf when the package was written." },
     "tested_build": { "type": ["integer", "null"], "description": "Game build the app had been tested against." },
     "parser": { "type": ["string", "null"], "description": "Parser library and version." },
+    "kind": { "enum": ["hero", "prop", "map"], "description": "What the package holds. prop: one model, which may have no skeleton and no clips. map: a map's geometry in many meshes, without a skeleton or clips. Missing means hero, as before this field existed." },
     "hero": {
       "type": "object",
+      "description": "The hero, or the prop or map when kind says so.",
       "required": ["id", "name", "model"],
       "additionalProperties": false,
       "properties": {

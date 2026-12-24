@@ -80,6 +80,12 @@ public sealed class GameSession : IDisposable
             .Where(e => string.Equals(e.TypeName, extension + GameFileLoader.CompiledFileSuffix, StringComparison.OrdinalIgnoreCase))
             .Select(static e => e.GetFullPath()[..^GameFileLoader.CompiledFileSuffix.Length]);
 
+    /// <summary>Every compiled file of one type in pak01, as paths without the <c>_c</c> suffix.</summary>
+    internal IEnumerable<string> ListAll(string extension) =>
+        package.Entries!.TryGetValue(extension + GameFileLoader.CompiledFileSuffix, out var entries)
+            ? entries.Select(static e => e.GetFullPath()[..^GameFileLoader.CompiledFileSuffix.Length])
+            : [];
+
     internal Stream? OpenRaw(string path) => Loader.GetFileStream(path);
 
     /// <summary>The CRC32 the pak01 directory stores for a compiled file, or null when the file is not in it.</summary>

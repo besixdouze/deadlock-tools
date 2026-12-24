@@ -39,6 +39,9 @@ public sealed record UnrealImportResult : IEditorImportResult
     /// <summary>The content folder the assets are in, e.g. /Game/DeadlockTools/Haze.</summary>
     public string? Folder { get; init; }
     public string? SkeletalMesh { get; init; }
+
+    /// <summary>Instead of a skeletal mesh, for a prop the game gives no skeleton.</summary>
+    public string? StaticMesh { get; init; }
     public string? Skeleton { get; init; }
     public int Animations { get; init; }
     public int Materials { get; init; }
@@ -56,7 +59,7 @@ public sealed record UnrealImportResult : IEditorImportResult
 
     /// <summary>One line for the interface and the command line.</summary>
     public string Describe() =>
-        $"{(Updated ? "Updated" : "Imported")} {Hero} in {Folder}: 1 skeletal mesh, {Animations} animation{(Animations == 1 ? "" : "s")}, " +
+        $"{(Updated ? "Updated" : "Imported")} {Hero} in {Folder}: 1 {(StaticMesh is null ? "skeletal" : "static")} mesh, {Animations} animation{(Animations == 1 ? "" : "s")}, " +
         $"{Materials} material{(Materials == 1 ? "" : "s")}, {Textures} texture{(Textures == 1 ? "" : "s")}";
 }
 

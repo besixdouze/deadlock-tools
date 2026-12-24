@@ -1,7 +1,6 @@
 using DeadlockTools.Core.Diagnostics;
 using DeadlockTools.Core.Heroes;
 using DeadlockTools.Source2.Vpk;
-using ValveKeyValue;
 using ValveResourceFormat.ResourceTypes;
 using ValveResourceFormat.Serialization.KeyValues;
 
@@ -61,27 +60,11 @@ internal static class HeroRecordReader
     internal static Dictionary<string, string> ReadDisplayNames(GameSession session)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
-        using var stream = session.OpenRaw(NamesFile);
-        if (stream is null)
-        {
-            return result;
-        }
-
-        KVObject root = KVSerializer.Create(KVSerializationFormat.KeyValues1Text).Deserialize(stream);
-        if (!root.TryGetValue("Tokens", out var tokens))
-        {
-            return result;
-        }
-
-        foreach (var (key, value) in tokens.Children)
+        foreach (var (key, text) in Localization.Read(session, NamesFile))
         {
             if (key.StartsWith(HeroKeyPrefix, StringComparison.Ordinal) && key.EndsWith(":n", StringComparison.Ordinal))
             {
-                var text = value.ToString();
-                if (!string.IsNullOrWhiteSpace(text))
-                {
-                    result[key[..^2]] = text;
-                }
+                result[key[..^2]] = text;
             }
         }
 

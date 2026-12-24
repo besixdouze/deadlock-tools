@@ -36,7 +36,7 @@ internal static class UnrealCommand
 
             Console.WriteLine($"Sent to {where}.");
             Console.WriteLine($"{result.Describe()}, {result.Seconds:0.0} s.");
-            Console.WriteLine($"Skeletal mesh: {result.SkeletalMesh}");
+            Console.WriteLine(result.StaticMesh is null ? $"Skeletal mesh: {result.SkeletalMesh}" : $"Static mesh: {result.StaticMesh}");
             foreach (var warning in result.Warnings.Where(w => shown is null || !shown.Contains(w)))
             {
                 Console.WriteLine($"Warning: {warning}");

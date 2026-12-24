@@ -29,16 +29,16 @@ internal static class ReportWriter
 
         text.AppendLine("## Contents");
         text.AppendLine();
-        text.AppendLine(inv, $"- Model: `{manifest.Hero.Model}`, {detail.BoneCount} bones, roots {string.Join(" and ", detail.RootBones.Where(static b => !DeadlockTools.Core.Skeletons.SkeletonNames.IsClothBone(b)))}{(detail.RootBones.Any(DeadlockTools.Core.Skeletons.SkeletonNames.IsClothBone) ? $" plus {detail.RootBones.Count(DeadlockTools.Core.Skeletons.SkeletonNames.IsClothBone)} cloth bones, which follow their anchor bones rigidly (no cloth simulation in glTF)" : "")}.");
+        text.AppendLine(detail.BoneCount == 0
+            ? $"- Model: `{manifest.Hero.Model}`. The game gives it no skeleton, so it is a plain mesh."
+            : string.Create(inv, $"- Model: `{manifest.Hero.Model}`, {detail.BoneCount} bones, roots {string.Join(" and ", detail.RootBones.Where(static b => !DeadlockTools.Core.Skeletons.SkeletonNames.IsClothBone(b)))}{(detail.RootBones.Any(DeadlockTools.Core.Skeletons.SkeletonNames.IsClothBone) ? $" plus {detail.RootBones.Count(DeadlockTools.Core.Skeletons.SkeletonNames.IsClothBone)} cloth bones, which follow their anchor bones rigidly (no cloth simulation in glTF)" : "")}."));
         text.AppendLine(inv, $"- Meshes: {string.Join(", ", manifest.Meshes.Select(static m => m.GltfName))}.");
-        text.AppendLine(inv, $"- Clips: {manifest.Clips.Count} of {detail.Clips.Count} in the animation graphs. Start clip: {manifest.StartClip ?? "none"}.");
-        text.AppendLine(manifest.StartPose == StartPose.Rest
-            ? $"- After import: the rest (A) pose, weapon {(manifest.RestPoseWeapon == RestPoseWeapon.Hidden ? "hidden until a clip plays" : "shown where the game binds it")}."
-            : "- After import: the start clip.");
-        text.AppendLine(inv, $"- Weapon: {(manifest.Weapon.Parts.Count > 0 ? string.Join(", ", manifest.Weapon.Parts.Select(static p => p.Material is null ? p.Mesh : $"{p.Mesh} (material {p.Material})")) : "not found")} ({manifest.Weapon.Confidence.ToString().ToLowerInvariant()} confidence). {manifest.Weapon.Explanation}");
-        if (manifest.Weapon.RelatedModels.Count > 0)
+        text.AppendLine(detail.Clips.Count == 0 && manifest.Kind == AssetKind.Prop
+            ? "- Clips: none. The game does not animate this model."
+            : string.Create(inv, $"- Clips: {manifest.Clips.Count} of {detail.Clips.Count}. Start clip: {manifest.StartClip ?? "none"}."));
+        if (manifest.Kind == AssetKind.Hero)
         {
-            text.AppendLine(inv, $"- Separate weapon models beside the hero, not attached: {string.Join(", ", manifest.Weapon.RelatedModels)}.");
+            WriteHeroFacts(text, manifest);
         }
 
         var hidden = detail.Meshes.Where(static m => !m.VisibleByDefault).Select(static m => m.Name).ToList();
@@ -60,12 +60,12 @@ internal static class ReportWriter
         }
 
         text.AppendLine("- Every material keeps all of its shader parameters in `extras.vmat`; Blender shows them as custom properties.");
-        text.AppendLine("- Cloth bones are pinned stiffly to their anchors: there is no cloth simulation in the animation.");
-        text.AppendLine("- Face-shape (morph) animation is not written for animation graph clips.");
-        text.AppendLine("- Additive clips are composed over the bind pose, so they show as full poses.");
-        text.AppendLine(inv, $"- Root motion is baked into the parentless bones ({string.Join(", ", detail.RootBones.Select(static b => $"`{b}`"))}).");
-        text.AppendLine();
+        if (detail.BoneCount > 0)
+        {
+            WriteRigLimits(text, detail);
+        }
 
+        text.AppendLine();
         text.AppendLine("## Warnings");
         text.AppendLine();
         if (manifest.Warnings.Count == 0)
@@ -79,5 +79,26 @@ internal static class ReportWriter
         }
 
         return text.ToString();
+    }
+
+    private static void WriteHeroFacts(StringBuilder text, PackageManifest manifest)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        text.AppendLine(manifest.StartPose == StartPose.Rest
+            ? $"- After import: the rest (A) pose, weapon {(manifest.RestPoseWeapon == RestPoseWeapon.Hidden ? "hidden until a clip plays" : "shown where the game binds it")}."
+            : "- After import: the start clip.");
+        text.AppendLine(inv, $"- Weapon: {(manifest.Weapon.Parts.Count > 0 ? string.Join(", ", manifest.Weapon.Parts.Select(static p => p.Material is null ? p.Mesh : $"{p.Mesh} (material {p.Material})")) : "not found")} ({manifest.Weapon.Confidence.ToString().ToLowerInvariant()} confidence). {manifest.Weapon.Explanation}");
+        if (manifest.Weapon.RelatedModels.Count > 0)
+        {
+            text.AppendLine(inv, $"- Separate weapon models beside the hero, not attached: {string.Join(", ", manifest.Weapon.RelatedModels)}.");
+        }
+    }
+
+    private static void WriteRigLimits(StringBuilder text, HeroDetail detail)
+    {
+        text.AppendLine("- Cloth bones are pinned stiffly to their anchors: there is no cloth simulation in the animation.");
+        text.AppendLine("- Face-shape (morph) animation is not written for animation graph clips.");
+        text.AppendLine("- Additive clips are composed over the bind pose, so they show as full poses.");
+        text.AppendLine(CultureInfo.InvariantCulture, $"- Root motion is baked into the parentless bones ({string.Join(", ", detail.RootBones.Select(static b => $"`{b}`"))}).");
     }
 }

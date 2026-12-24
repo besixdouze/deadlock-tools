@@ -29,13 +29,26 @@ internal static class ClipReader
             }
             else
             {
-                clips.Add(new ClipInfo(name, 0, 0, 0, false, "", Loaded: false));
-                warnings.Add($"The animation graph references {name}, but it could not be loaded.");
+                var shipped = session.ExistsCompiled(name);
+                clips.Add(new ClipInfo(name, 0, 0, 0, false, "", Loaded: false, Shipped: shipped));
+                warnings.Add(shipped
+                    ? $"The animation graph uses {name}, but it could not be read."
+                    : $"The animation graph names {name}, but Valve has not put that file in the game.");
             }
         }
 
         return clips;
     }
+
+    /// <summary>
+    /// The animations stored in the model itself, for props the game moves without an animation graph (the rat king's rats,
+    /// the bounce pad). Each is identified by its name, because there is no clip file.
+    /// </summary>
+    public static List<ClipInfo> ReadSequences(Model model, GameSession session) =>
+        [.. model.GetAllAnimations(session.Loader, includeAnimationGraphClips: false)
+            .Where(static a => a.FrameCount > 0)
+            .DistinctBy(static a => a.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(static a => new ClipInfo(a.Name, a.FrameCount, a.Fps, a.Duration, a.IsAdditive, a.TargetSkeletonName, Loaded: true))];
 
     /// <summary>
     /// The clips the game lets repeat. The graph says so where it plays a clip (<c>m_bAllowLooping</c> on the clip node),

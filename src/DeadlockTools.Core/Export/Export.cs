@@ -6,14 +6,15 @@ public readonly record struct JobProgress(string Step, int? Current = null, int?
     public override string ToString() => Current is { } c && Total is { } t ? $"{Step} {c} of {t}" : Step;
 }
 
-/// <param name="HeroId">e.g. <c>hero_haze</c>.</param>
-/// <param name="Clips">Clip leaf names or full paths. Empty means every graph clip.</param>
+/// <param name="HeroId">e.g. <c>hero_haze</c>, or a prop's ID when <paramref name="Kind"/> says so.</param>
+/// <param name="Clips">Clip leaf names or full paths. Empty means every graph clip, unless <paramref name="NoClips"/> is set.</param>
 /// <param name="OutputFolder">The package is written to a new folder inside this one.</param>
 /// <param name="IncludeHiddenMeshes">Also export body-group alternatives the game hides by default.</param>
 /// <param name="KeepEveryFrame">Turns off keyframe reduction.</param>
 /// <param name="Overwrite">Replace an existing package folder of the same name.</param>
 /// <param name="StartPose">What Blender shows after import: the rest (A) pose, or the start clip playing.</param>
 /// <param name="RestPoseWeapon">The weapon in the rest pose, where the game often binds it at the hero's feet.</param>
+/// <param name="NoClips">Export the model alone, although it may have clips.</param>
 public sealed record ExportRequest(
     string HeroId,
     IReadOnlyList<string> Clips,
@@ -22,7 +23,9 @@ public sealed record ExportRequest(
     bool KeepEveryFrame = false,
     bool Overwrite = false,
     StartPose StartPose = StartPose.Rest,
-    RestPoseWeapon RestPoseWeapon = RestPoseWeapon.Hidden);
+    RestPoseWeapon RestPoseWeapon = RestPoseWeapon.Hidden,
+    AssetKind Kind = AssetKind.Hero,
+    bool NoClips = false);
 
 /// <summary>What the Blender add-on shows right after importing a package.</summary>
 public enum StartPose

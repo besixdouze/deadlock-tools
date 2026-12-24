@@ -6,11 +6,14 @@ using DeadlockTools.Core.Compatibility;
 using DeadlockTools.Core.Diagnostics;
 using DeadlockTools.Core.Export;
 using DeadlockTools.Core.Game;
+using DeadlockTools.Core.Heroes;
 using DeadlockTools.Core.Index;
+using DeadlockTools.Core.Props;
 using DeadlockTools.Core.Skeletons;
 using DeadlockTools.Source2;
 using DeadlockTools.Source2.Export;
 using DeadlockTools.Source2.Heroes;
+using DeadlockTools.Source2.Props;
 using DeadlockTools.Source2.Index;
 using DeadlockTools.Source2.Vpk;
 using Microsoft.Extensions.Logging;
@@ -97,7 +100,14 @@ try
         {
             var hero = options.Positional.FirstOrDefault() ?? throw new UsageException("clips needs a hero, e.g. clips hero_haze");
             using var session = GameSession.Open(install, loggerFactory.CreateLogger("vrf"));
-            return Commands.Clips(new HeroCatalog(session, overrides), hero, options.Has("--unreferenced"), options.Verbose);
+            Func<HeroDetail> load = options.Has("--prop") ? () => new PropCatalog(session).Load(hero) : () => new HeroCatalog(session, overrides).Load(hero);
+            return Commands.Clips(load, options.Has("--unreferenced"), options.Verbose);
+        }
+
+        case "props":
+        {
+            using var session = GameSession.Open(install, loggerFactory.CreateLogger("vrf"));
+            return Commands.Props(new PropCatalog(session), options.Positional, options.Has("--all"));
         }
 
         case "hero":
@@ -139,13 +149,17 @@ try
 
             using var session = GameSession.Open(install, loggerFactory.CreateLogger("vrf"));
             var catalog = new HeroCatalog(session, overrides);
-            var exporter = new GltfPackageExporter(session, catalog, overrides);
+            var isProp = options.Has("--prop");
+            var props = new PropCatalog(session);
+            var exporter = new GltfPackageExporter(session, catalog, overrides, props);
             var request = new ExportRequest(hero, clips, Path.GetFullPath(output),
                 IncludeHiddenMeshes: options.Has("--include-hidden"),
                 KeepEveryFrame: options.Has("--keep-every-frame"),
                 Overwrite: options.Has("--overwrite"),
                 StartPose: options.Has("--start-clip") ? StartPose.Clip : StartPose.Rest,
-                RestPoseWeapon: options.Has("--rest-weapon") ? RestPoseWeapon.Shown : RestPoseWeapon.Hidden);
+                RestPoseWeapon: options.Has("--rest-weapon") ? RestPoseWeapon.Shown : RestPoseWeapon.Hidden,
+                Kind: isProp ? AssetKind.Prop : AssetKind.Hero,
+                NoClips: options.Has("--no-clips"));
 
             var code = Commands.Export(exporter, request, options.Verbose, out var exported);
             if (code == ExitCodes.Failed)
@@ -156,7 +170,7 @@ try
             using (var store = IndexStore.Open(options.Value("--db") ?? IndexStore.DefaultPath))
             {
                 store.Set("last_export_utc", DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture));
-                store.Set("last_export_hero", catalog.Find(hero).Name);
+                store.Set("last_export_hero", isProp ? props.Find(hero).Name : catalog.Find(hero).Name);
             }
 
             if (options.Has("--send"))
@@ -331,10 +345,36 @@ internal static class Commands
         return ExitCodes.Ok;
     }
 
-    public static int Clips(HeroCatalog catalog, string heroId, bool showUnreferenced, bool verbose = false)
+    /// <param name="words">All of them must appear in a prop's name, ID or group.</param>
+    public static int Props(PropCatalog catalog, IReadOnlyList<string> words, bool all)
     {
         var stopwatch = Stopwatch.StartNew();
-        var detail = catalog.Load(heroId);
+        var props = catalog.List();
+        stopwatch.Stop();
+        var shown = props
+            .Where(p => all || words.Count > 0 || p.Kind < PropKind.Scenery)
+            .Where(p => words.All(w => PropRules.Matches(p, w)))
+            .ToList();
+
+        foreach (var group in shown.GroupBy(static p => p.Kind))
+        {
+            Console.WriteLine($"{PropRules.Title(group.Key)} ({group.Count():N0})");
+            foreach (var prop in group)
+            {
+                Console.WriteLine($"  {prop.Name + (prop.NameIsOfficial ? "" : "*"),-44} {prop.Id}");
+            }
+
+            Console.WriteLine();
+        }
+
+        Console.WriteLine($"{shown.Count:N0} shown of {props.Count:N0}, listed in {stopwatch.ElapsedMilliseconds} ms. * the game has no display name; this one is made from the file name.");
+        return shown.Count > 0 ? ExitCodes.Ok : ExitCodes.Warnings;
+    }
+
+    public static int Clips(Func<HeroDetail> load, bool showUnreferenced, bool verbose = false)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        var detail = load();
         stopwatch.Stop();
 
         Console.WriteLine($"{detail.Hero.Name} ({detail.Hero.Id}): {detail.Hero.ModelPath}");
@@ -346,7 +386,7 @@ internal static class Commands
 
         foreach (var clip in detail.Clips.OrderBy(static c => c.Group).ThenBy(static c => c.Name, StringComparer.Ordinal))
         {
-            var flags = !clip.Loaded ? "NOT LOADED" : clip.Additive ? "offset (additive)" : "";
+            var flags = !clip.Shipped ? "not in the game files" : !clip.Loaded ? "NOT READABLE" : clip.Additive ? "offset (additive)" : "";
             Console.WriteLine($"{clip.Group,-14} {clip.Name,-44} {clip.Frames,6} {clip.Fps,5:0.#} {clip.Duration,6:0.000}s  {(verbose ? $"{flags,-21} {clip.Skeleton}" : flags)}");
         }
 
@@ -360,7 +400,7 @@ internal static class Commands
         }
 
         Console.WriteLine();
-        Console.WriteLine($"{detail.Clips.Count} clips from the graphs ({detail.Clips.Count(static c => c.Additive)} additive, {detail.Clips.Count(static c => !c.Loaded)} not loaded), read in {stopwatch.ElapsedMilliseconds} ms.");
+        Console.WriteLine($"{detail.Clips.Count} clips {(detail.AnimationGraphs.Count > 0 ? "from the graphs" : "stored in the model")} ({detail.Clips.Count(static c => c.Additive)} additive, {detail.Clips.Count(static c => !c.Loaded)} not loaded), read in {stopwatch.ElapsedMilliseconds} ms.");
         Console.WriteLine($"{detail.UnreferencedClipPaths.Count} clip files in the same folders are not referenced by any graph{(showUnreferenced ? ":" : " (--unreferenced lists them).")}");
         if (showUnreferenced)
         {

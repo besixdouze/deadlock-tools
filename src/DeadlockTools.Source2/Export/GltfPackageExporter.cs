@@ -9,6 +9,7 @@ using DeadlockTools.Core.Heroes;
 using DeadlockTools.Core.Weapons;
 using DeadlockTools.Source2.Heroes;
 using DeadlockTools.Source2.Models;
+using DeadlockTools.Source2.Props;
 using DeadlockTools.Source2.Textures;
 using DeadlockTools.Source2.Vpk;
 using ValveResourceFormat.IO;
@@ -19,8 +20,10 @@ namespace DeadlockTools.Source2.Export;
 /// Writes an export package: glTF 2.0 with satellite PNGs, the extra NPR textures, manifest.json and report.md.
 /// The package is the destination-independent intermediate: Blender reads it today, another importer can later.
 /// </summary>
-public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog, OverridesFile? overrides = null) : IExportTarget
+public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog, OverridesFile? overrides = null, PropCatalog? props = null) : IExportTarget
 {
+    private readonly PropCatalog props = props ?? new PropCatalog(session);
+
     public string Id => "gltf-package";
 
     public Task<ExportResult> ExportAsync(ExportRequest request, IProgress<JobProgress> progress, CancellationToken ct) =>
@@ -34,10 +37,10 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
     {
         var stopwatch = Stopwatch.StartNew();
 
-        progress.Report(new JobProgress("Reading hero"));
-        var detail = loaded ?? catalog.Load(request.HeroId, ct);
+        progress.Report(new JobProgress(request.Kind == AssetKind.Prop ? "Reading prop" : "Reading hero"));
+        var detail = loaded ?? (request.Kind == AssetKind.Prop ? props.Load(request.HeroId, ct) : catalog.Load(request.HeroId, ct));
         var hero = detail.Hero;
-        var clips = ResolveClips(detail, request.Clips);
+        var clips = request.NoClips ? [] : ResolveClips(detail, request.Clips);
         var warnings = new List<string>(detail.Warnings);
 
         var packageName = PackageFolderName(hero.Name, session.Install.Build);
@@ -280,6 +283,7 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
             GameBuild = session.Install.Build,
             TestedBuild = overrides?.LastTestedBuild,
             Parser = ParserInfo.Description,
+            Kind = hero.Kind,
             Hero = new ManifestHero(hero.Id, hero.Name, hero.ModelPath!),
             Gltf = gltfFileName,
             StartClip = StartClip.Choose(clips, catalog.DefaultClipOverride(hero.Id)) is { } start ? animationNames[start.GltfName] : null,

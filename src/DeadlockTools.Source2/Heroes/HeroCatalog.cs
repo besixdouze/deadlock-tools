@@ -1,11 +1,10 @@
+using DeadlockTools.Core.Clips;
 using DeadlockTools.Core.Compatibility;
 using DeadlockTools.Core.Diagnostics;
 using DeadlockTools.Core.Heroes;
 using DeadlockTools.Core.Weapons;
 using DeadlockTools.Source2.Animations;
-using DeadlockTools.Source2.Materials;
 using DeadlockTools.Source2.Models;
-using DeadlockTools.Source2.Skeletons;
 using DeadlockTools.Source2.Vpk;
 using DeadlockTools.Source2.Weapons;
 
@@ -61,43 +60,31 @@ public sealed class HeroCatalog(GameSession session, OverridesFile? overrides = 
             throw new AssetFailureException(FailureKind.BrokenRelationship, HeroRecordReader.HeroesFile, $"{hero.Id} has no m_strModelName.");
         }
 
-        using var model = LoadedModel.Load(session, hero.ModelPath);
-        ct.ThrowIfCancellationRequested();
+        return AssetReader.Read(session, hero, ReadClips, FindWeapon, FindRelatedModels(hero.ModelPath), ct);
 
-        var warnings = new List<string>(model.Warnings);
-        var bones = SkeletonReader.Bones(model.Model);
-        var clips = ClipReader.ReadGraphClips(model.Model, session, warnings);
-        ct.ThrowIfCancellationRequested();
-
-        var weapon = WeaponDetector.Detect(bones, SkinWeightReader.Read(model), SkinWeightReader.Attachments(model), overrides?.For(hero.Id)?.WeaponMeshes);
-        if (weapon.Confidence == WeaponConfidence.NotFound)
+        IReadOnlyList<ClipInfo> ReadClips(LoadedModel model, List<string> warnings)
         {
-            warnings.Add($"Weapon not found: {weapon.Explanation}");
+            var clips = ClipReader.ReadGraphClips(model.Model, session, warnings);
+            if (clips.Count == 0)
+            {
+                warnings.Add(model.Model.AnimGraph2References.Count == 0
+                    ? "The model references no animation graph, so no clips were found."
+                    : "The animation graphs reference no clips.");
+            }
+
+            return clips;
         }
 
-        var materials = model.Meshes.SelectMany(static m => m.Materials).Distinct(StringComparer.OrdinalIgnoreCase)
-            .Select(path => MaterialReader.Read(session, path, warnings))
-            .ToList();
-
-        if (clips.Count == 0)
+        WeaponResult FindWeapon(LoadedModel model, IReadOnlyList<BoneRef> bones, List<string> warnings)
         {
-            warnings.Add(model.Model.AnimGraph2References.Count == 0
-                ? "The model references no animation graph, so no clips were found."
-                : "The animation graphs reference no clips.");
-        }
+            var weapon = WeaponDetector.Detect(bones, SkinWeightReader.Read(model), SkinWeightReader.Attachments(model), overrides?.For(hero.Id)?.WeaponMeshes);
+            if (weapon.Confidence == WeaponConfidence.NotFound)
+            {
+                warnings.Add($"Weapon not found: {weapon.Explanation}");
+            }
 
-        return new HeroDetail(
-            hero,
-            bones.Count,
-            SkeletonReader.Roots(model.Model),
-            [.. model.Meshes.Select(static m => new MeshSummary(m.Index, m.Name, m.VisibleByDefault, m.Materials, m.BodyGroupChoices))],
-            clips,
-            ClipReader.FindUnreferenced(clips, session),
-            weapon,
-            materials,
-            FindRelatedModels(hero.ModelPath),
-            [.. model.Model.AnimGraph2References.Select(static r => r.GraphPath)],
-            warnings);
+            return weapon;
+        }
     }
 
     /// <summary>

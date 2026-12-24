@@ -55,6 +55,9 @@ public sealed record WeaponResult(
     IReadOnlyList<WeaponBoneSource> BoneSources,
     string Explanation)
 {
+    /// <summary>The result for something that has no weapon to look for.</summary>
+    public static WeaponResult None(string why) => new([], [], WeaponConfidence.NotFound, [], [], why);
+
     /// <summary>Meshes that hold at least one weapon part.</summary>
     public IReadOnlyList<string> Meshes => [.. Parts.Select(static p => p.Mesh).Distinct(StringComparer.OrdinalIgnoreCase)];
 }
