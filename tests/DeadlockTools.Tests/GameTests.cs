@@ -64,6 +64,8 @@ public class GameTests
         Assert.That(detail.BoneCount, Is.GreaterThan(50));
         Assert.That(detail.Clips.Count(static c => c.Loaded), Is.GreaterThan(100));
         Assert.That(detail.Clips.Select(static c => c.Name), Does.Contain("weapon_stand_idle").And.Contain("weapon_run_n").And.Contain("jump_ground"));
+        // The idle repeats by itself, the run as part of a blend, the jump not at all.
+        Assert.That(detail.Clips.Where(static c => c.Name is "weapon_stand_idle" or "weapon_run_n" or "jump_ground").Where(static c => c.Loops).Select(static c => c.Name), Is.EquivalentTo(new[] { "weapon_stand_idle", "weapon_run_n" }));
         Assert.That(detail.Clips.Select(static c => c.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count(), Is.EqualTo(detail.Clips.Count), "clips are unique by path");
         Assert.That(detail.Weapon.Confidence, Is.EqualTo(WeaponConfidence.High));
         Assert.That(detail.Weapon.Meshes, Has.Count.EqualTo(2), "Haze carries two guns");

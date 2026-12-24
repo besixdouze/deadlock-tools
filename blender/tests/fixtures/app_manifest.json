@@ -22,7 +22,8 @@
       "frames": 56,
       "duration": 1.8333,
       "additive": false,
-      "group": "Idle"
+      "group": "Idle",
+      "loops": true
     }
   ],
   "weapon": {

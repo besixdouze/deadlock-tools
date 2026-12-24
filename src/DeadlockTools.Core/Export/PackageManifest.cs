@@ -72,7 +72,8 @@ public sealed record ManifestHero(string Id, string Name, string Model);
 /// <param name="ActionName">Readable name for the Blender action, e.g. "Haze | weapon_stand_idle".</param>
 /// <param name="Frames">Frame samples. The clip spans Frames - 1 intervals, so at 30 fps Blender shows Frames - 1 frames of length.</param>
 /// <param name="Duration">Seconds.</param>
-public sealed record ManifestClip(string GltfName, string ActionName, string Path, float Fps, int Frames, float Duration, bool Additive, string Group);
+/// <param name="Loops">The game's animation graph lets this clip repeat. Null in packages from before this field existed.</param>
+public sealed record ManifestClip(string GltfName, string ActionName, string Path, float Fps, int Frames, float Duration, bool Additive, string Group, bool? Loops = null);
 
 /// <param name="Meshes">glTF mesh names that hold the weapon, wholly or in part.</param>
 /// <param name="Parts">The weapon pieces: a whole mesh, or the primitives of one material inside a mesh.</param>

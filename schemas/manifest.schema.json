@@ -40,7 +40,8 @@
           "frames": { "type": "integer", "description": "Frame samples; the clip spans frames - 1 intervals." },
           "duration": { "type": "number", "description": "Seconds." },
           "additive": { "type": "boolean" },
-          "group": { "type": "string" }
+          "group": { "type": "string" },
+          "loops": { "type": ["boolean", "null"], "description": "True when the game's animation graph lets the clip repeat. Missing or null in packages from before this field existed." }
         }
       }
     },

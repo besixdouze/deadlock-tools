@@ -68,6 +68,7 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
             warnings.AddRange(RemovePhysicsFile(gltfPath));
 
             var gltf = JsonNode.Parse(File.ReadAllText(gltfPath))!;
+            GltfTangents.UseGltfSign(gltf, workFolder);
             var animationNames = (gltf["animations"]?.AsArray() ?? []).Select(static a => (string?)a?["name"]).OfType<string>().ToHashSet(StringComparer.Ordinal);
             var meshNames = (gltf["meshes"]?.AsArray() ?? []).Select(static m => (string?)m?["name"]).OfType<string>().ToHashSet(StringComparer.Ordinal);
 
@@ -242,7 +243,7 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
         string ActionLabel(ClipInfo c) => $"{hero.Name} | {(duplicateLeaves.Contains(c.Name) ? $"{c.Path.Split('/')[^2]}/{c.Name}" : c.Name)}";
         var actionNames = ClipNames.FitForBlender(clips.Select(ActionLabel), dropFolders: false);
         var manifestClips = clips
-            .Select(c => new ManifestClip(animationNames[c.GltfName], actionNames[ActionLabel(c)], c.Path, c.Fps, c.Frames, c.Duration, c.Additive, c.Group))
+            .Select(c => new ManifestClip(animationNames[c.GltfName], actionNames[ActionLabel(c)], c.Path, c.Fps, c.Frames, c.Duration, c.Additive, c.Group, c.Loops))
             .ToList();
 
         var wholeWeaponMeshes = detail.Weapon.Parts.Where(static p => p.Material is null).Select(static p => p.Mesh).ToHashSet(StringComparer.OrdinalIgnoreCase);

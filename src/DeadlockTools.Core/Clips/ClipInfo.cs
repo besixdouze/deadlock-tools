@@ -7,7 +7,8 @@ namespace DeadlockTools.Core.Clips;
 /// <param name="Additive">AnimationBase.IsAdditive. Never guessed from the name.</param>
 /// <param name="Skeleton">The skeleton the clip was authored on.</param>
 /// <param name="Loaded">False when the graph references the clip but the file could not be read.</param>
-public sealed record ClipInfo(string Path, int Frames, float Fps, float Duration, bool Additive, string Skeleton, bool Loaded)
+/// <param name="Loops">True when the game's animation graph lets the clip repeat somewhere it plays it.</param>
+public sealed record ClipInfo(string Path, int Frames, float Fps, float Duration, bool Additive, string Skeleton, bool Loaded, bool Loops = false)
 {
     public const string Extension = ".vnmclip";
 
