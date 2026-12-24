@@ -56,8 +56,17 @@ the same `HeroDetail` a hero does (`AssetReader` reads both), so the preview and
 skeleton. `PackageValidator` still insists on a skeleton for heroes.
 
 - **Pictures.** The game has none, so `HeroViewport.TakePictureAsync` draws each card once and `PropPictures` (App)
-  keeps it in the image cache under the model's checksum. About 75 ms each; a model with a new shader costs up to 1 s
-  the first time ever. A renderer holds on to every model it drew, so it is replaced after 120 and closed when idle.
+  keeps it in the image cache as WebP under the model's checksum (31 MB for all 5,758). `PrepareAsync` draws the missing
+  ones in list order as soon as the game is open, one at a time on a thread of low priority, and rests between them; it
+  stops while an export runs, a 3D preview is open, a map is drawn or Deadlock runs. All took 18 minutes on a PC
+  that was busy for most of it; the last 3,000 took three. Raise `PropPictures.Look` when the pictures themselves change.
+- **What a picture costs.** Mostly shaders: a new variant takes 1 to 5 s to compile the first time on a PC, then the
+  graphics driver keeps it. After that about 55 ms with textures cut to 512 px, which look the same at this size. A
+  renderer holds on to every model it drew, so it is replaced after 600 and closed when idle.
+- **Flat pieces have one side.** End caps and ceilings turn it away from the camera, so an empty picture is tried from
+  three more angles. 14 models draw nothing at all: shapes of effects. An empty file in the cache stands for them.
+- **The list reuses its cards.** `Views/CardList` keeps the rows that scroll out and gives them the next row's cards.
+  Building new ones cost pauses of 400 ms while scrolling, most of it garbage collection.
 - **A clip can move a model out of its box** (creatures that fly, containers on the zipline): the camera frames the
   posed box, then the pixels drawn.
 - **Virtualised lists need their panel passed on.** An `ItemsControl` with its own template must write
@@ -70,7 +79,7 @@ A map is a VPK of its own in `game/citadel/maps`, with its geometry and its own 
 `Source2/Maps` reads it: `MapCatalog` (list, minimap), `MapReader` (placed objects of the world, its entities and the
 skybox), `MapMaterials` (what each shader's textures mean), `MapTextures` (bakes a layer to glTF's pictures),
 `MapGeometry` (vertices, split by layer), `MapPackageExporter` (joins everything by square and material, writes the
-package). `Core/Maps` holds the grid and the names.
+package), `MapTopView` (the picture from above). `Core/Maps` holds the grid, the names and the canvas.
 
 - **Why not VRF's own map export.** It keeps the whole map in memory (13.7 GB for Midtown) and takes only the first
   layer of a blended material. This writer streams the `.bin` files as it goes.
@@ -79,7 +88,14 @@ package). `Core/Maps` holds the grid and the names.
 - **Squares.** The grid is 1792 units (46 m), so Midtown's minimap is exactly 12 x 12. A part takes every object that
   reaches into a picked square, whole, and is named "<Map> part". The skyline and clouds come with the whole map only.
 - **The minimap** is the texture of `materials/minimap/<id>.vmat`; two `citadel_minimap_boundary` entities say what ground
-  it covers. Only `dl_midtown` has both. The picture is black with see-through buildings: the app uses it as a mask.
+  it covers. The hideout has neither. The picture is black with see-through buildings: the app uses it as a mask.
+- **The map from above.** The game has no detailed picture of a map, only that plan. `MapTopView` draws one from the
+  same geometry, baked colours and tints the export uses, on `Core/Maps/TopDownCanvas`: no graphics card, highest surface
+  wins, decals after that, then sun, shadows and sky from the height map. It leaves out the skyline, sheets of plain
+  black (they keep light out of buildings) and what is more see-through than 0.4. `MapViews` (App) keeps the result per
+  game build; the minimap shows meanwhile. Midtown: 20 s on half of 12 threads, up to 3 GB, given back afterwards.
+- **What ground it shows.** The minimap's, and every square with at least 0.5 % of the map's triangles, as a square block.
+  `deadlock-tools maps <map> --picture <file>` writes the same picture.
 - **What is not exported**, and `report.md` says so: lighting, stains that the world shader lays over surfaces, smoke and
   glows, creatures. A triangle shows the layer that covers most of it. Windows are one flat picture.
 - **In Blender** the add-on reads maps itself (`map_import.py`, numpy): 3 s for the hideout, 45 s with Blender's importer.
@@ -411,7 +427,9 @@ installed app. Uninstall with `%LOCALAPPDATA%\DeadlockToolsApp\Update.exe uninst
 | Plain cards, no hand-lettered name or no background | the log's warnings (`fonts:`, `art`, `background`); `GameTests.EveryReleasedHeroHasAHandLetteredNameAndBackgroundArt` says which file moved; fix in `Source2/Heroes` or `Source2/Textures/PanoramaImages` |
 | A prop has the wrong kind or a raw file name | `Core/Props/PropRules.cs` (kinds, tidying) or `Source2/Props/PropCatalog.cs` (the game data that names it) |
 | A map's surface has the wrong colour, or none | `Source2/Maps/MapMaterials.cs` (which channel of which texture), compared with the shader in `reference/vrf/Renderer/Shaders` |
-| The Maps page has no picture | the log's `maps:` line; `MapCatalog.Overview` (the minimap's material or its boundary entities moved) |
+| The Maps page shows a plan instead of a picture, or nothing | the log's `maps:` line; `Source2/Maps/MapTopView.cs`; for the plan `MapCatalog.Overview` (the minimap's material or its boundary entities moved) |
+| Something hides the map from above, or a colour in it is wrong | `MapTopView` (what is left out), `MapMaterials` (colour, opacity); draw it with `deadlock-tools maps <map> --picture` |
+| Props without a picture | the log's `pictures:` lines; Settings, Clear the picture cache draws all again |
 | Interface in the fallback font | the log's `fonts:` line; the game's font folder or file names changed |
 
 Patch day as a whole: `MAINTENANCE.md`.
