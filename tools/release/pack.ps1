@@ -59,7 +59,7 @@ try {
     }
 
     $vpkArgs = @("pack", "--packId", $packId, "--packVersion", $Version, "--packDir", $publish, "--mainExe", $exe,
-        "--packTitle", $title, "--packAuthors", "$title contributors", "--outputDir", $Out)
+        "--packTitle", $title, "--packAuthors", "$title contributors", "--icon", "src/DeadlockTools.App/Assets/deadlock-tools.ico", "--outputDir", $Out)
     if ($Notes) { $vpkArgs += @("--releaseNotes", $Notes) }
     dotnet tool restore
     if ($LASTEXITCODE) { throw "dotnet tool restore failed" }

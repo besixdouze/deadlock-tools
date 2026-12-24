@@ -7,6 +7,8 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Drawn by tools/brand/make_logo.py; the installer uses it too (tools/release/pack.ps1) -->
+    <ApplicationIcon>Assets\deadlock-tools.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" />
@@ -19,6 +21,7 @@
   <ItemGroup>
     <!-- Jost, the bundled fallback font (SIL OFL 1.1), embedded; its licence ships beside the app -->
     <AvaloniaResource Include="Assets\Fonts\**\*.ttf" />
+    <AvaloniaResource Include="Assets\deadlock-tools.ico" />
     <None Include="Assets\Fonts\Jost\OFL.txt" Link="licenses\Jost-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>

@@ -247,7 +247,10 @@ client Unreal Engine and Unity share.
 - The hero page's main button sends to the first that listens of Blender, Unreal Engine and Unity, else exports
   files; each other open program gets a second button. The Plugins page's Unreal Engine and Unity cards install into
   the project chosen there (`UnrealProject`, `UnityProject` in the settings), or the one that is open.
-- `Views/LogoMark` is the logo placeholder; the window icon is drawn from it at start. The real logo replaces it there.
+- The logo is drawn by `tools/brand/make_logo.py` (needs Pillow): it writes the SVGs beside it and
+  `Assets/deadlock-tools.ico`, the icon of the program, its windows and its installer. `Views/LogoMark` shows the same path
+  in the sidebar. The small icon sizes leave out the dial's marks. The icon has no background, only a soft dark edge that
+  keeps it readable on a light taskbar.
 - Home refreshes the asset index after the game opens (`GameService.RefreshIndexAsync`, its own session) and shows
   `IndexStore.LastChangedDiff`.
 - `ResponsivenessMonitor` logs `ui: Interface thread stalled N ms` for any pause over 100 ms, and every 30 s the
