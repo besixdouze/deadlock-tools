@@ -11,6 +11,7 @@
     <DataTemplate DataType="vm:HomeViewModel"><views:HomeView /></DataTemplate>
     <DataTemplate DataType="vm:CharactersViewModel"><views:CharactersView /></DataTemplate>
     <DataTemplate DataType="vm:PropsViewModel"><views:PropsView /></DataTemplate>
+    <DataTemplate DataType="vm:MapsViewModel"><views:MapsView /></DataTemplate>
     <DataTemplate DataType="vm:HeroViewModel"><views:HeroView /></DataTemplate>
     <DataTemplate DataType="vm:ExportsViewModel"><views:ExportsView /></DataTemplate>
     <DataTemplate DataType="vm:ExportOptionsViewModel"><views:ExportOptionsView /></DataTemplate>

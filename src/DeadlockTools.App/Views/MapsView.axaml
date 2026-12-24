@@ -1,0 +1,99 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DeadlockTools.App.ViewModels"
+             xmlns:m="using:DeadlockTools.Core.Maps"
+             xmlns:views="using:DeadlockTools.App.Views"
+             x:Class="DeadlockTools.App.Views.MapsView"
+             x:DataType="vm:MapsViewModel">
+  <DockPanel Margin="24">
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="16" Margin="0,0,0,12">
+      <TextBlock Classes="page" Text="Maps" />
+      <TextBlock Classes="secondary" Text="Scenery, decals and breakable boxes with their materials" VerticalAlignment="Bottom" Margin="0,0,0,3" />
+    </StackPanel>
+
+    <Panel>
+      <StackPanel IsVisible="{Binding Loading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+        <ProgressBar IsIndeterminate="True" Width="200" />
+        <TextBlock Classes="secondary" Text="Listing the game's maps" HorizontalAlignment="Center" />
+      </StackPanel>
+
+      <StackPanel IsVisible="{Binding ShowError}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16" MaxWidth="560">
+        <views:StatusText Tone="Error" Text="{Binding Error}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+          <Button Content="Try again" Command="{Binding RetryCommand}" />
+          <Button Classes="quiet" Content="Choose the game folder" Command="{Binding OpenSettingsCommand}" />
+        </StackPanel>
+      </StackPanel>
+
+      <TextBlock Classes="secondary" IsVisible="{Binding ShowEmpty}" Text="No maps were found in the game's maps folder."
+                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+
+      <DockPanel IsVisible="{Binding ShowMaps}">
+        <ListBox DockPanel.Dock="Top" Classes="chips" ItemsSource="{Binding Maps}" SelectedItem="{Binding Map}" Margin="0,0,0,16"
+                 AutomationProperties.Name="Maps" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel ItemSpacing="6" LineSpacing="6" />
+            </ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBox.ItemTemplate>
+            <DataTemplate DataType="m:MapSummary">
+              <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Id}" />
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <Grid ColumnDefinitions="*,320" ColumnSpacing="16">
+          <Border Classes="panel" Padding="12">
+            <Panel>
+              <views:MapPicker Overview="{Binding Overview}" Picture="{Binding Picture}" Squares="{Binding Squares}" IsVisible="{Binding HasOverview}"
+                               GroundBrush="{StaticResource MapGroundBrush}" LineBrush="{StaticResource MapLineBrush}" PickedBrush="{StaticResource AccentBrush}" ShadeBrush="{StaticResource MapShadeBrush}"
+                               AutomationProperties.Name="The map from above, in squares" />
+              <ProgressBar IsIndeterminate="True" Width="200" IsVisible="{Binding LoadingOverview}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <StackPanel IsVisible="{Binding ShowNoOverview}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" MaxWidth="360">
+                <Path Classes="icon placeholder" Data="{StaticResource IconMaps}" HorizontalAlignment="Center" />
+                <TextBlock Classes="secondary" TextWrapping="Wrap" TextAlignment="Center"
+                           Text="The game has no picture of this map from above, so it is exported whole." />
+              </StackPanel>
+            </Panel>
+          </Border>
+
+          <ScrollViewer Grid.Column="1">
+            <Border Classes="panel" Padding="16">
+              <StackPanel Spacing="12">
+                <TextBlock Classes="title" Text="{Binding Map.Name}" />
+                <TextBlock Text="{Binding SelectionText}" TextWrapping="Wrap" />
+                <Button Classes="quiet" Content="Take the whole map" Command="{Binding ClearSquaresCommand}" IsVisible="{Binding HasSelection}" HorizontalAlignment="Left" />
+                <views:StatusText Tone="Warning" Text="{Binding LargeText}" />
+                <Border Classes="divider" />
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="label" Text="Size of the pictures" />
+                  <ComboBox ItemsSource="{x:Static vm:MapsViewModel.TextureChoices}" SelectedItem="{Binding TextureSize}" HorizontalAlignment="Stretch"
+                            AutomationProperties.Name="Size of the pictures" />
+                  <TextBlock Classes="muted" TextWrapping="Wrap" Text="Smaller pictures need less memory: half the size takes a quarter." />
+                </StackPanel>
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="Lighting is not included, so add your own. Skyline and clouds come hidden, and only with the whole map." />
+                <Border Classes="divider" />
+                <TextBlock Classes="secondary" Text="{Binding ExportNote, Converter={x:Static views:SoftBreaks.Instance}}" TextWrapping="Wrap" />
+                <views:StatusText Tone="Warning" Text="{Binding AddonNote}" />
+                <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ExportCommand}"
+                        AutomationProperties.Name="{Binding MainActionText}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Path Classes="logo small" Data="{StaticResource LogoBlender}" IsVisible="{Binding BlenderConnected}" Fill="{StaticResource TextOnAccentBrush}" />
+                    <Path Classes="icon" Data="{StaticResource IconExports}" IsVisible="{Binding !BlenderConnected}" Stroke="{StaticResource TextOnAccentBrush}" />
+                    <TextBlock Text="{Binding MainActionText}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                  </StackPanel>
+                </Button>
+                <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Export files" Command="{Binding ExportFilesCommand}"
+                        IsVisible="{Binding BlenderConnected}" />
+                <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !BlenderConnected}"
+                           Text="Maps go to Blender: open it with the add-on and this button sends them there." />
+              </StackPanel>
+            </Border>
+          </ScrollViewer>
+        </Grid>
+      </DockPanel>
+    </Panel>
+  </DockPanel>
+</UserControl>

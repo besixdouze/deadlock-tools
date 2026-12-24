@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DeadlockTools.App.Services;
+using DeadlockTools.Core;
 using DeadlockTools.Core.Blender;
 using DeadlockTools.Core.Diagnostics;
 using DeadlockTools.Core.Unity;
@@ -137,6 +138,9 @@ public sealed partial class ExportedPackageViewModel(ExportedPackage package) : 
     public string Detail => $"{package.ContentText} · build {package.GameBuild} · {package.Bytes / 1024.0 / 1024.0:0.0} MB · {package.Written:g}";
 
     public string FolderName => Path.GetFileName(package.Folder);
+
+    /// <summary>Only Blender takes maps.</summary>
+    public bool ForGameEngines => package.Kind != AssetKind.Map;
 
     [ObservableProperty]
     private string? status;

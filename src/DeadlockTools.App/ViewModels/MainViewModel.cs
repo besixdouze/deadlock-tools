@@ -26,6 +26,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Home = new HomeViewModel(services, this);
         Characters = new CharactersViewModel(services, this);
         Props = new PropsViewModel(services, this);
+        Maps = new MapsViewModel(services, this);
         Exports = new ExportsViewModel(services);
         ExportOptions = new ExportOptionsViewModel(services);
         Plugins = new PluginsViewModel(services);
@@ -39,6 +40,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             new NavItem("Home", "IconHome", Home),
             new NavItem("Characters", "IconCharacters", Characters),
             new NavItem("Props", "IconProps", Props),
+            new NavItem("Maps", "IconMaps", Maps),
             // Three groups: what the game has, what you export and where it goes, and the app itself.
             new NavItem("Exports", "IconExports", Exports, StartsGroup: true),
             new NavItem("Export options", "IconOptions", ExportOptions),
@@ -63,6 +65,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Every other model: creatures, crates, pickups, scenery.</summary>
     public PropsViewModel Props { get; }
+
+    public MapsViewModel Maps { get; }
 
     public ExportsViewModel Exports { get; }
 
@@ -147,6 +151,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         await Characters.LoadAsync();
         await Props.LoadAsync();
+        await Maps.LoadAsync();
         Home.RefreshRecentHeroes();
         if (services.Game.State.IsOpen)
         {

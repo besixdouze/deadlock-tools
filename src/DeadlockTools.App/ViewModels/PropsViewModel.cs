@@ -200,6 +200,9 @@ public sealed record PropRowViewModel(IReadOnlyList<PropCardViewModel> Cards) : 
 /// <summary>A prop's card. Its picture is kept only while the card is on screen: there are thousands.</summary>
 public sealed partial class PropCardViewModel(PropSummary prop, int place, AppServices services, ILogger logger) : ObservableObject, ICard
 {
+    /// <summary>A card gone within this time asks for nothing: dragging the scroll bar shows hundreds a second.</summary>
+    private static readonly TimeSpan ScrolledPast = TimeSpan.FromMilliseconds(60);
+
     private CancellationTokenSource? request;
 
     public PropSummary Prop => prop;
@@ -229,6 +232,12 @@ public sealed partial class PropCardViewModel(PropSummary prop, int place, AppSe
         var ct = mine.Token;
         try
         {
+            await Task.Delay(ScrolledPast, CancellationToken.None);
+            if (ct.IsCancellationRequested)
+            {
+                return;
+            }
+
             var png = await services.PropPictures.GetAsync(prop, place, ct);
             if (png is null)
             {

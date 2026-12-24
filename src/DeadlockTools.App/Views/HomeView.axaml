@@ -117,7 +117,7 @@
             <StackPanel Spacing="8">
               <TextBlock Classes="section" Text="RECENT EXPORTS" />
               <TextBlock Classes="secondary" IsVisible="{Binding !HasRecentExports}"
-                         Text="Nothing exported yet. Open something from Characters or Props and export it." />
+                         Text="Nothing exported yet. Open something from Characters, Props or Maps and export it." />
               <ItemsControl ItemsSource="{Binding RecentExports}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate DataType="s:ExportedPackage">

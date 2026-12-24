@@ -139,7 +139,7 @@ public sealed partial class ExportJob : ObservableObject
 
     public bool HasReport => Report is not null;
 
-    public string Title => Clips.Count == 0 ? Hero.Name : $"{Hero.Name}, {Plural.Of(Clips.Count, "clip")}";
+    public string Title => Request.Squares is { } squares ? $"{Hero.Name}, {Plural.Of(squares.Count, "square")}" : Clips.Count == 0 ? Hero.Name : $"{Hero.Name}, {Plural.Of(Clips.Count, "clip")}";
 
     public string StateText => State switch
     {
@@ -298,7 +298,12 @@ public sealed class ExportQueue(GameService game, BlenderService blender, Unreal
                 catch (Exception e)
                 {
                     logger.LogError(e, "Export of {Hero} failed", job.Hero.Id);
-                    await OnUi(() => Fail(job, e, job.Hero.Kind == AssetKind.Hero ? $"export {job.Hero.Id} --clips {string.Join(',', job.Clips)}" : $"export {job.Hero.Id} --prop"));
+                    await OnUi(() => Fail(job, e, job.Hero.Kind switch
+                    {
+                        AssetKind.Hero => $"export {job.Hero.Id} --clips {string.Join(',', job.Clips)}",
+                        AssetKind.Map => $"export {job.Hero.Id} --map",
+                        _ => $"export {job.Hero.Id} --prop",
+                    }));
                     Finished(job);
                     continue;
                 }
@@ -389,7 +394,7 @@ public sealed class ExportQueue(GameService game, BlenderService blender, Unreal
                 else
                 {
                     job.State = ExportJobState.Done;
-                    job.Step = $"In Blender as \"{answer.Collection}\": {answer.Objects} objects, {answer.Actions} clips";
+                    job.Step = $"In Blender as \"{answer.Collection}\": {answer.Describe()}";
                     job.Message = answer.StartAction is null ? null : $"Playing {answer.StartAction} at {answer.Fps:0.###} fps.";
                 }
             });

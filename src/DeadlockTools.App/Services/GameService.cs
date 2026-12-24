@@ -8,10 +8,12 @@ using DeadlockTools.Core.Game;
 using DeadlockTools.Core.Heroes;
 using DeadlockTools.Core.Images;
 using DeadlockTools.Core.Index;
+using DeadlockTools.Core.Maps;
 using DeadlockTools.Core.Props;
 using DeadlockTools.Source2;
 using DeadlockTools.Source2.Heroes;
 using DeadlockTools.Source2.Index;
+using DeadlockTools.Source2.Maps;
 using DeadlockTools.Source2.Props;
 using DeadlockTools.Source2.Textures;
 using DeadlockTools.Source2.Vpk;
@@ -52,6 +54,7 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
     private GameSession? session;
     private HeroCatalog? catalog;
     private PropCatalog? props;
+    private MapCatalog? maps;
     private PanoramaImages? panorama;
 
     public GameState State { get; private set; } = new(null, null, "The game has not been looked for yet.");
@@ -113,6 +116,7 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
             session = GameSession.Open(install!, loggers.CreateLogger("vrf"));
             catalog = new HeroCatalog(session, overrides.File);
             props = new PropCatalog(session);
+            maps = new MapCatalog(session);
             panorama = new PanoramaImages(session);
             logger.LogInformation("Opened {Folder}, build {Build}", install!.InstallFolder, install.Build);
             return new GameState(install, overrides, null);
@@ -190,6 +194,11 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
     public Task<string?> PropPoseAsync(PropSummary prop, CancellationToken ct) => prop.Kind is PropKind.Scenery or PropKind.Buildings
         ? Task.FromResult<string?>(null)
         : RunAsync(() => props, p => StartClip.Choose(p.Load(prop, ct).Clips, null)?.Path, ct);
+
+    public Task<IReadOnlyList<MapSummary>> ListMapsAsync(CancellationToken ct) => RunAsync(() => maps, static m => m.List(), ct);
+
+    /// <summary>The game's minimap of a map, or null when it has none.</summary>
+    public Task<MapOverview?> ReadMapOverviewAsync(MapSummary map, CancellationToken ct) => RunAsync(() => maps, m => m.Overview(map), ct);
 
     /// <summary>The checksum the game's archive holds for a model: a patch that changes the model changes it.</summary>
     public Task<uint?> ModelChecksumAsync(string modelPath, CancellationToken ct) => RunAsync(() => session, s => s.CompiledChecksum(modelPath), ct);
@@ -321,6 +330,7 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
     {
         catalog = null;
         props = null;
+        maps = null;
         panorama = null;
         session?.Dispose();
         session = null;

@@ -58,6 +58,10 @@
        flashes grey. -->
   <SolidColorBrush x:Key="ClearBrush" Color="#00131515" />
   <SolidColorBrush x:Key="PanelVeilBrush" Color="{StaticResource PanelColor}" Opacity="0.9" />
+  <!-- The Maps page: streets, grid, and the squares that are not picked -->
+  <SolidColorBrush x:Key="MapGroundBrush" Color="{StaticResource DimColor}" />
+  <SolidColorBrush x:Key="MapLineBrush" Color="{StaticResource LabelColor}" Opacity="0.22" />
+  <SolidColorBrush x:Key="MapShadeBrush" Color="{StaticResource PanelColor}" Opacity="0.72" />
   <!-- Hero art sits behind the page at this strength and fades into the background towards the bottom -->
   <sys:Double x:Key="HeroArtOpacity">0.7</sys:Double>
   <LinearGradientBrush x:Key="HeroArtFadeBrush" StartPoint="0%,0%" EndPoint="0%,100%">
