@@ -8,11 +8,13 @@ using DeadlockTools.Core.Export;
 using DeadlockTools.Core.Game;
 using DeadlockTools.Core.Heroes;
 using DeadlockTools.Core.Index;
+using DeadlockTools.Core.Maps;
 using DeadlockTools.Core.Props;
 using DeadlockTools.Core.Skeletons;
 using DeadlockTools.Source2;
 using DeadlockTools.Source2.Export;
 using DeadlockTools.Source2.Heroes;
+using DeadlockTools.Source2.Maps;
 using DeadlockTools.Source2.Props;
 using DeadlockTools.Source2.Index;
 using DeadlockTools.Source2.Vpk;
@@ -110,6 +112,12 @@ try
             return Commands.Props(new PropCatalog(session), options.Positional, options.Has("--all"));
         }
 
+        case "maps":
+        {
+            using var session = GameSession.Open(install, loggerFactory.CreateLogger("vrf"));
+            return Commands.Maps(new MapCatalog(session));
+        }
+
         case "hero":
         {
             var hero = options.Positional.FirstOrDefault() ?? throw new UsageException("hero needs a hero, e.g. hero hero_haze");
@@ -149,17 +157,20 @@ try
 
             using var session = GameSession.Open(install, loggerFactory.CreateLogger("vrf"));
             var catalog = new HeroCatalog(session, overrides);
-            var isProp = options.Has("--prop");
+            var kind = options.Has("--map") ? AssetKind.Map : options.Has("--prop") ? AssetKind.Prop : AssetKind.Hero;
             var props = new PropCatalog(session);
-            var exporter = new GltfPackageExporter(session, catalog, overrides, props);
+            var maps = new MapCatalog(session);
+            var exporter = new GltfPackageExporter(session, catalog, overrides, props, maps);
             var request = new ExportRequest(hero, clips, Path.GetFullPath(output),
                 IncludeHiddenMeshes: options.Has("--include-hidden"),
                 KeepEveryFrame: options.Has("--keep-every-frame"),
                 Overwrite: options.Has("--overwrite"),
                 StartPose: options.Has("--start-clip") ? StartPose.Clip : StartPose.Rest,
                 RestPoseWeapon: options.Has("--rest-weapon") ? RestPoseWeapon.Shown : RestPoseWeapon.Hidden,
-                Kind: isProp ? AssetKind.Prop : AssetKind.Hero,
-                NoClips: options.Has("--no-clips"));
+                Kind: kind,
+                NoClips: options.Has("--no-clips"),
+                TextureSize: TextureSize(options),
+                Squares: Squares(options));
 
             var code = Commands.Export(exporter, request, options.Verbose, out var exported);
             if (code == ExitCodes.Failed)
@@ -170,7 +181,12 @@ try
             using (var store = IndexStore.Open(options.Value("--db") ?? IndexStore.DefaultPath))
             {
                 store.Set("last_export_utc", DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture));
-                store.Set("last_export_hero", isProp ? props.Find(hero).Name : catalog.Find(hero).Name);
+                store.Set("last_export_hero", kind switch
+                {
+                    AssetKind.Map => maps.Find(hero).Name,
+                    AssetKind.Prop => props.Find(hero).Name,
+                    _ => catalog.Find(hero).Name,
+                });
             }
 
             if (options.Has("--send"))
@@ -237,6 +253,17 @@ static IProgress<JobProgress> StepPrinter(bool verbose)
         }
     });
 }
+
+static int TextureSize(CliArgs options) => options.Value("--texture-size") switch
+{
+    null => MapRules.DefaultTextureSize,
+    "full" => 0,
+    var text when int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var size) && size >= 16 => size,
+    var text => throw new UsageException($"--texture-size takes a number of pixels from 16, or full; not \"{text}\"."),
+};
+
+static IReadOnlySet<MapSquare>? Squares(CliArgs options) => options.Value("--squares") is not { } text ? null
+    : MapRules.ParseSquares(text) ?? throw new UsageException($"--squares takes columns and rows such as -2..1,0..3; not \"{text}\".");
 
 static GameInstall ResolveInstall(SteamGameLocator locator, CliArgs options)
 {
@@ -369,6 +396,19 @@ internal static class Commands
 
         Console.WriteLine($"{shown.Count:N0} shown of {props.Count:N0}, listed in {stopwatch.ElapsedMilliseconds} ms. * the game has no display name; this one is made from the file name.");
         return shown.Count > 0 ? ExitCodes.Ok : ExitCodes.Warnings;
+    }
+
+    public static int Maps(MapCatalog catalog)
+    {
+        var maps = catalog.List();
+        foreach (var map in maps)
+        {
+            Console.WriteLine($"  {map.Name,-24} {map.Id,-24} {map.ArchiveBytes / 1e6,7:N0} MB in the game");
+        }
+
+        Console.WriteLine();
+        Console.WriteLine($"{Plural.Of(maps.Count, "map")}. The names are made from the file names; the game's text files have none.");
+        return maps.Count > 0 ? ExitCodes.Ok : ExitCodes.Warnings;
     }
 
     public static int Clips(Func<HeroDetail> load, bool showUnreferenced, bool verbose = false)

@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using DeadlockTools.Core.Export;
 
 namespace DeadlockTools.Core.Blender;
 
@@ -44,6 +45,11 @@ public sealed record BlenderImportOptions(
 {
     /// <summary>The first add-on version that knows every option here.</summary>
     public static readonly Version NeedsAddon = new(0, 1, 1);
+
+    private static readonly Version ReadsMaps = new(0, 1, 2);
+
+    /// <summary>Whether an add-on of this version can read a map; an older one takes it for a hero without bones.</summary>
+    public static bool KnowsMaps(string? addonVersion) => Version.TryParse(addonVersion, out var version) && version >= ReadsMaps;
 
     /// <summary>True when an option was chosen that an add-on of this version would leave out.</summary>
     public bool NeedsNewerAddon(string? addonVersion) =>
@@ -142,6 +148,9 @@ public sealed record BlenderImportResult
 
     public bool Imported => Status == "imported";
     public bool NeedsAnswer => Status == "needs_answer";
+
+    /// <summary>What arrived. Crates and maps have no clips to count.</summary>
+    public string Describe() => Plural.Of(Objects, "object") + (Actions > 0 ? $", {Plural.Of(Actions, "clip")}" : "");
 }
 
 /// <summary>Talks to the add-on's listener on 127.0.0.1. The add-on imports on Blender's main thread.</summary>
@@ -177,6 +186,11 @@ public sealed class BlenderLink
     /// <summary>Sends a package's manifest.json and waits until Blender has imported it, or answered why not.</summary>
     public async Task<BlenderImportResult> ImportAsync(string manifestPath, BlenderImportOptions options, IProgress<string>? progress, CancellationToken ct)
     {
+        if (!BlenderImportOptions.KnowsMaps(connection.AddonVersion) && IsMap(manifestPath))
+        {
+            throw new BlenderLinkException($"The add-on in Blender ({connection.AddonVersion}) cannot read maps. Install the one that comes with this app, then restart Blender.");
+        }
+
         var body = new Dictionary<string, object>
         {
             ["manifest"] = Path.GetFullPath(manifestPath),
@@ -221,6 +235,18 @@ public sealed class BlenderLink
         }
 
         return result;
+    }
+
+    private static bool IsMap(string manifestPath)
+    {
+        try
+        {
+            return PackageManifest.FromJson(File.ReadAllText(manifestPath)).Kind == AssetKind.Map;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+        {
+            return false; // the add-on reads it too, and says what is wrong
+        }
     }
 
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body, CancellationToken ct)

@@ -88,10 +88,14 @@ internal static class BlenderCommand
 
         var range = result.FrameRange is { Length: 2 } r ? $"frames {r[0]} to {r[1]}" : "no frame range";
         Console.WriteLine($"Sent to {where}.");
-        Console.WriteLine($"Imported {result.Hero} into collection \"{result.Collection}\": {result.Objects} objects, {result.Actions} clips, {result.Seconds:0.0} s.");
-        Console.WriteLine(result.StartAction is null
-            ? "No start clip: nothing is playing."
-            : $"Playing \"{result.StartAction}\" ({range} at {result.Fps:0.###} fps).");
+        Console.WriteLine($"Imported {result.Hero} into collection \"{result.Collection}\": {result.Describe()}, {result.Seconds:0.0} s.");
+        if (result.Actions > 0)
+        {
+            Console.WriteLine(result.StartAction is null
+                ? "No start clip: nothing is playing."
+                : $"Playing \"{result.StartAction}\" ({range} at {result.Fps:0.###} fps).");
+        }
+
         foreach (var warning in result.Warnings.Where(w => !shown.Contains(w)))
         {
             Console.WriteLine($"Warning: {warning}");

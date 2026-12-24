@@ -3,7 +3,7 @@ namespace DeadlockTools.Cli;
 /// <summary>Command line: a command, positional values, <c>--flags</c> and <c>--option value</c> pairs.</summary>
 internal sealed class CliArgs
 {
-    private static readonly HashSet<string> OptionsWithValue = ["--game", "--out", "--clips", "--db", "--baseline", "--report-file", "--blender", "--fps", "--bones", "--connection", "--to", "--destination"];
+    private static readonly HashSet<string> OptionsWithValue = ["--game", "--out", "--clips", "--db", "--baseline", "--report-file", "--blender", "--fps", "--bones", "--connection", "--to", "--destination", "--texture-size", "--squares"];
 
     private readonly Dictionary<string, string> values = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> flags = new(StringComparer.OrdinalIgnoreCase);
@@ -26,6 +26,7 @@ internal sealed class CliArgs
                                       and the reason for each, body groups, materials.
           props [<word> ...] [--all]  List the creatures, troopers, crates and pickups, with their IDs. Words narrow the
                                       list and search the scenery and building pieces as well (--all: list those too).
+          maps                        List the game's maps.
           index [--full]              Scan the game archive into the local index and print what changed since
                                       the last scan. Only heroes touched by a change are read again
                                       (--full: read every hero again).
@@ -41,6 +42,14 @@ internal sealed class CliArgs
                                       The same for a prop, by the ID or name the props command lists. clips <prop>
                                       --prop lists its clips. A crate or a chair has no skeleton in the game and
                                       none in the package.
+          export <map> --map --out <folder> [--squares -2..1,0..3] [--texture-size 1024|full] [--overwrite]
+               [--send]
+                                      A whole map, by the ID or name the maps command lists: its scenery, decals and
+                                      breakable boxes with their materials, without lighting. The main map is about
+                                      32 million triangles and several gigabytes; it goes to Blender only.
+                                      --squares: only some squares of 46 m, columns from west to east, then rows
+                                      from south to north; 0,0 lies north-east of the map's origin.
+                                      --texture-size: the longest side of its pictures in pixels (default 1024).
           send <package folder | manifest.json> [--to blender|unreal|unity] [--fps ask|keep|switch]
                [--bones game|balanced|connected] [--at-cursor] [--keep-timeline] [--destination <folder>]
                                       Send a package to the open Blender (the add-on's listener). It arrives

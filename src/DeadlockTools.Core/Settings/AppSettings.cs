@@ -68,6 +68,9 @@ public sealed record AppSettings
     /// <summary>Export meshes the default body group hides.</summary>
     public bool IncludeHiddenMeshes { get; init; }
 
+    /// <summary>The longest side of a map's pictures in pixels; 0 keeps the game's own size.</summary>
+    public int MapTextureSize { get; init; } = Maps.MapRules.DefaultTextureSize;
+
     /// <summary>Keep the weapon visible in the rest (A) pose in Blender, where the game binds it.</summary>
     public bool ShowWeaponInRestPose { get; init; }
 

@@ -8,6 +8,7 @@ using DeadlockTools.Core.Export;
 using DeadlockTools.Core.Heroes;
 using DeadlockTools.Core.Weapons;
 using DeadlockTools.Source2.Heroes;
+using DeadlockTools.Source2.Maps;
 using DeadlockTools.Source2.Models;
 using DeadlockTools.Source2.Props;
 using DeadlockTools.Source2.Textures;
@@ -20,9 +21,10 @@ namespace DeadlockTools.Source2.Export;
 /// Writes an export package: glTF 2.0 with satellite PNGs, the extra NPR textures, manifest.json and report.md.
 /// The package is the destination-independent intermediate: Blender reads it today, another importer can later.
 /// </summary>
-public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog, OverridesFile? overrides = null, PropCatalog? props = null) : IExportTarget
+public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog, OverridesFile? overrides = null, PropCatalog? props = null, MapCatalog? maps = null) : IExportTarget
 {
     private readonly PropCatalog props = props ?? new PropCatalog(session);
+    private readonly MapCatalog maps = maps ?? new MapCatalog(session);
 
     public string Id => "gltf-package";
 
@@ -35,6 +37,11 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
     /// <param name="loaded">The hero as the catalog already read it, so doctor does not read it twice.</param>
     internal ExportResult Export(ExportRequest request, HeroDetail? loaded, IProgress<JobProgress> progress, CancellationToken ct)
     {
+        if (request.Kind == AssetKind.Map)
+        {
+            return new MapPackageExporter(session, maps, overrides).Export(request, progress, ct);
+        }
+
         var stopwatch = Stopwatch.StartNew();
 
         progress.Report(new JobProgress(request.Kind == AssetKind.Prop ? "Reading prop" : "Reading hero"));

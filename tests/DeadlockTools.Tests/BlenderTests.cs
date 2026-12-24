@@ -4,7 +4,9 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using DeadlockTools.Core;
 using DeadlockTools.Core.Blender;
+using DeadlockTools.Core.Export;
 using NUnit.Framework;
 
 namespace DeadlockTools.Tests;
@@ -163,6 +165,28 @@ public class BlenderLinkTests
         }));
         var result = await new BlenderLink(http, Connection()).ImportAsync(Path.Combine(folder, "x.gltf"), new BlenderImportOptions(), null, CancellationToken.None);
         Assert.That((result.Status, result.Error), Is.EqualTo(("failed", "Only a manifest.json can be imported, not x.gltf.")));
+    }
+
+    [Test]
+    public void AnAddonFromBeforeMapsIsNotSentOne()
+    {
+        var asked = 0;
+        using var http = new HttpClient(new FakeHandler(_ =>
+        {
+            asked++;
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"status": "imported", "objects": 3}""", Encoding.UTF8, "application/json") };
+        }));
+        var manifest = Path.Combine(folder, PackageManifest.FileName);
+        Task<BlenderImportResult> Send(string addon) =>
+            new BlenderLink(http, Connection() with { AddonVersion = addon }).ImportAsync(manifest, new BlenderImportOptions(), null, CancellationToken.None);
+
+        File.WriteAllText(manifest, (ManifestTests.Sample() with { Kind = AssetKind.Map }).ToJson());
+        Assert.That(Assert.ThrowsAsync<BlenderLinkException>(() => Send("0.1.1"))!.Message, Does.Contain("cannot read maps"));
+        Assert.That(asked, Is.Zero);
+        Assert.That(Send("0.1.2").Result.Describe(), Is.EqualTo("3 objects"));
+
+        File.WriteAllText(manifest, ManifestTests.Sample().ToJson());
+        Assert.That(Send("0.1.1").Result.Imported, Is.True, "heroes still go to an older one");
     }
 
     [Test]
