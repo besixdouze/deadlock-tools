@@ -86,6 +86,36 @@ namespace DeadlockTools.Unity.Tests
             CheckRestPose(hero, prefab, gltf, renderers);
             CheckMotion(hero, path, gltf, package);
             CheckTangents(hero, renderers);
+            CheckPaint(hero, renderers);
+        }
+
+        /// <summary>
+        /// Hair, skin or metal coloured on the mesh itself: the mesh must carry the colours and the shader must show them, or
+        /// the part is white. This project has no render pipeline of its own, so both are the built-in one's.
+        /// </summary>
+        private static void CheckPaint(string hero, SkinnedMeshRenderer[] renderers)
+        {
+            var painted = renderers.Where(r => r.sharedMesh.colors.Length > 0).ToList();
+            if (painted.Count == 0)
+            {
+                return;
+            }
+
+            var bad = new List<string>();
+            foreach (var renderer in painted)
+            {
+                var colors = renderer.sharedMesh.colors;
+                for (var i = 0; i < renderer.sharedMaterials.Length; i++)
+                {
+                    var shows = renderer.sharedMaterials[i].shader.name == "Particles/Standard Surface";
+                    if (shows != renderer.sharedMesh.GetTriangles(i).Any(corner => colors[corner] != Color.white))
+                    {
+                        bad.Add(renderer.sharedMaterials[i].name);
+                    }
+                }
+            }
+
+            Report(bad.Count == 0, $"{hero}: {painted.Count} meshes with painted colours, shown by their materials{(bad.Count == 0 ? "" : ", but not " + string.Join(", ", bad))}");
         }
 
         /// <summary>A prop without a skeleton: plain renderers, and nothing that would try to animate it.</summary>

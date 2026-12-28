@@ -233,6 +233,12 @@ namespace DeadlockTools.Unity
             mesh.SetUVs(0, uvs);
             if (colors.Any(c => c != Color.white))
             {
+                // The file holds light, and shaders use a mesh's colours as they are.
+                if (PlayerSettings.colorSpace == ColorSpace.Gamma)
+                {
+                    colors = colors.ConvertAll(c => c.gamma);
+                }
+
                 mesh.SetColors(colors);
             }
 

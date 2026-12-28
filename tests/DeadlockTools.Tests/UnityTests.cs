@@ -277,6 +277,7 @@ public class UnityPackageTests
     private string project = "";
     private string prop = "";
     private string package = "";
+    private string painted = "";
     private string editor = "";
 
     /// <summary>A small project: only the engine modules the package needs, so it opens fast.</summary>
@@ -310,6 +311,9 @@ public class UnityPackageTests
         {
             var exporter = new GltfPackageExporter(session, new HeroCatalog(session), new OverridesFile { LastTestedBuild = session.Install.Build });
             package = exporter.Export(new ExportRequest("hero_haze", ["weapon_stand_idle", "weapon_run_n", "jump_ground"], Path.Combine(folder, "exports")),
+                new Progress<JobProgress>(), CancellationToken.None).PackageFolder;
+            // Lady Geist's hair and arm get their colour from the mesh itself.
+            painted = exporter.Export(new ExportRequest("hero_ghost", ["weapon_stand_idle"], Path.Combine(folder, "exports")),
                 new Progress<JobProgress>(), CancellationToken.None).PackageFolder;
             prop = PropGameTests.ExportOneWithoutSkeleton(session, exporter, Path.Combine(folder, "exports")).PackageFolder;
         }
@@ -367,12 +371,12 @@ public class UnityPackageTests
     public void TheImportedHeroMatchesTheFile()
     {
         var log = Path.Combine(folder, "import.log");
-        using var process = Start("Import", log, ("DEADLOCK_TOOLS_UNITY_PACKAGES", $"{package};{prop}"));
+        using var process = Start("Import", log, ("DEADLOCK_TOOLS_UNITY_PACKAGES", $"{package};{painted};{prop}"));
         Assert.That(process.WaitForExit(TimeSpan.FromMinutes(10)), Is.True, "Unity did not finish");
         var lines = Read(log).Split('\n').Where(static l => l.StartsWith("TEST ", StringComparison.Ordinal) || l.Contains("error CS", StringComparison.Ordinal)).Select(static l => l.TrimEnd()).ToList();
         TestContext.Out.WriteLine(string.Join('\n', lines));
         Assert.That(lines.Where(static l => !l.StartsWith("TEST ok", StringComparison.Ordinal) && !l.StartsWith("TEST note", StringComparison.Ordinal) && !l.StartsWith("TEST result", StringComparison.Ordinal)), Is.Empty);
-        Assert.That(lines.Count(static l => l.StartsWith("TEST ok", StringComparison.Ordinal)), Is.EqualTo(9 + 5), "every check ran, for the hero and for the prop");
+        Assert.That(lines.Count(static l => l.StartsWith("TEST ok", StringComparison.Ordinal)), Is.EqualTo(9 + 10 + 5), "every check ran, for the heroes and for the prop");
         Assert.That(process.ExitCode, Is.Zero);
     }
 

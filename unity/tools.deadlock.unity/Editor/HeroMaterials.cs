@@ -48,6 +48,9 @@ namespace DeadlockTools.Unity
         /// <summary>Two-sided materials the project's shader draws from the front only.</summary>
         public List<string> OneSided { get; } = new List<string>();
 
+        /// <summary>Materials that show the average of the colours painted on the mesh, because HDRP has no shader for them.</summary>
+        public List<string> Averaged { get; } = new List<string>();
+
         /// <summary>Materials left alone because they were changed in the project.</summary>
         public List<string> Kept { get; } = new List<string>();
 
@@ -65,9 +68,48 @@ namespace DeadlockTools.Unity
             return gltf.Materials.Select(m => Names.Unique(Names.AssetName(Gltf.Text(m, "name"), "material"), taken)).ToList();
         }
 
+        /// <summary>
+        /// The average colour, as light, painted on the parts of every material that has any. The usual shaders leave a
+        /// mesh's own colours out, so hair or metal that gets its colour from them would be white.
+        /// </summary>
+        private static Dictionary<int, Color> PaintOf(Gltf gltf)
+        {
+            var sums = new Dictionary<int, Color>();
+            var counts = new Dictionary<int, int>();
+            foreach (var part in gltf.Meshes.SelectMany(mesh => Gltf.Items(mesh, "primitives")))
+            {
+                var material = Gltf.Int(part, "material", -1);
+                var accessor = Gltf.Int(Gltf.Child(part, "attributes"), "COLOR_0", -1);
+                if (material < 0 || accessor < 0)
+                {
+                    continue;
+                }
+
+                // Parts share one list of corners, so only those this one uses count.
+                var values = gltf.Floats(accessor, 4);
+                var corners = gltf.Wholes(Gltf.Int(part, "indices", -1), 1);
+                sums.TryGetValue(material, out var sum);
+                counts.TryGetValue(material, out var count);
+                foreach (var corner in corners)
+                {
+                    sum += new Color(values[corner * 4], values[corner * 4 + 1], values[corner * 4 + 2], 1);
+                }
+
+                sums[material] = sum;
+                counts[material] = count + corners.Length;
+            }
+
+            return sums.Where(s => counts[s.Key] > 0).ToDictionary(s => s.Key, s => s.Value / counts[s.Key]);
+        }
+
         public void Import()
         {
             var parts = gltf.Materials.Select(m => new Part(gltf, m)).ToList();
+            foreach (var painted in PaintOf(gltf))
+            {
+                parts[painted.Key].Paint = painted.Value;
+            }
+
             Directory.CreateDirectory($"{heroFolder}/{TextureFolder}");
             Directory.CreateDirectory($"{heroFolder}/{Folder}");
 
@@ -99,9 +141,14 @@ namespace DeadlockTools.Unity
             for (var i = 0; i < parts.Count; i++)
             {
                 Save(parts[i], names[i]);
-                if (pipeline == Pipeline.BuiltIn && parts[i].TwoSided)
+                if (pipeline == Pipeline.BuiltIn && parts[i].TwoSided && !parts[i].Paint.HasValue)
                 {
                     OneSided.Add(names[i]);
+                }
+
+                if (pipeline == Pipeline.HighDefinition && parts[i].Paint.HasValue)
+                {
+                    Averaged.Add(names[i]);
                 }
             }
         }
@@ -298,9 +345,10 @@ namespace DeadlockTools.Unity
         {
             var shader = pipeline switch
             {
-                Pipeline.Universal => "Universal Render Pipeline/Lit",
+                // The particle shaders are the same surfaces, but they show the colours painted on the mesh.
+                Pipeline.Universal => part.Paint.HasValue ? "Universal Render Pipeline/Particles/Lit" : "Universal Render Pipeline/Lit",
                 Pipeline.HighDefinition => "HDRP/Lit",
-                _ => "Standard",
+                _ => part.Paint.HasValue ? "Particles/Standard Surface" : "Standard",
             };
             var material = new Material(Shader.Find(shader) ?? throw new InvalidDataException($"The project has no \"{shader}\" shader."));
             var color = Load(part.Color);
@@ -309,6 +357,13 @@ namespace DeadlockTools.Unity
             var glow = Load(part.Glow);
             // glTF's factors are linear; an ordinary colour property is not, an HDR one is.
             var tint = part.Tint.gamma;
+            if (pipeline == Pipeline.HighDefinition && part.Paint.HasValue)
+            {
+                // HDRP has no shader that shows painted colours on a skinned mesh: their average is the closest.
+                tint = (part.Tint * part.Paint.Value).gamma;
+                tint.a = part.Tint.a;
+            }
+
             var glows = part.GlowColor.maxColorComponent > 0;
 
             switch (pipeline)
@@ -320,7 +375,11 @@ namespace DeadlockTools.Unity
                     material.SetFloat("_Smoothness", mask != null ? 1 : 1 - part.Rough);
                     Set(material, "_BumpMap", normal, "_NORMALMAP");
                     Set(material, "_MetallicGlossMap", mask, "_METALLICSPECGLOSSMAP");
-                    Set(material, "_OcclusionMap", part.HasOcclusion ? mask : null, "_OCCLUSIONMAP");
+                    if (!part.Paint.HasValue)
+                    {
+                        Set(material, "_OcclusionMap", part.HasOcclusion ? mask : null, "_OCCLUSIONMAP");
+                    }
+
                     Glow(material, "_EmissionMap", "_EmissionColor", "_EMISSION", glow, glows ? part.GlowColor : Color.black);
                     material.SetFloat("_Cull", (float)(part.TwoSided ? CullMode.Off : CullMode.Back));
                     material.SetFloat("_AlphaClip", part.Cut ? 1 : 0);
@@ -359,13 +418,21 @@ namespace DeadlockTools.Unity
                     material.SetTexture("_MainTex", color);
                     material.SetColor("_Color", tint);
                     material.SetFloat("_Metallic", part.Metal);
-                    material.SetFloat("_Glossiness", 1 - part.Rough);
-                    material.SetFloat("_GlossMapScale", 1);
+                    material.SetFloat("_Glossiness", part.Paint.HasValue && mask != null ? 1 : 1 - part.Rough);
+                    if (part.Paint.HasValue)
+                    {
+                        material.SetFloat("_Cull", (float)(part.TwoSided ? CullMode.Off : CullMode.Back));
+                    }
+                    else
+                    {
+                        material.SetFloat("_GlossMapScale", 1);
+                        material.SetTexture("_OcclusionMap", part.HasOcclusion ? mask : null);
+                    }
+
                     Set(material, "_BumpMap", normal, "_NORMALMAP");
                     Set(material, "_MetallicGlossMap", mask, "_METALLICGLOSSMAP");
-                    material.SetTexture("_OcclusionMap", part.HasOcclusion ? mask : null);
                     Glow(material, "_EmissionMap", "_EmissionColor", "_EMISSION", glow, glows ? part.GlowColor : Color.black);
-                    // Opaque, cutout or fade in the Standard shader's own numbers. It has no two-sided switch.
+                    // Opaque, cutout or fade in both shaders' own numbers. Only the particle shader has a two-sided switch.
                     material.SetFloat("_Mode", part.Blend ? 2 : part.Cut ? 1 : 0);
                     material.SetFloat("_Cutoff", part.CutAt);
                     Keyword(material, "_ALPHATEST_ON", part.Cut);
@@ -433,6 +500,7 @@ namespace DeadlockTools.Unity
             public readonly float Metal, Rough, CutAt;
             public readonly bool HasOcclusion, TwoSided, Cut, Blend, Additive;
             public string Color, Normal, Mask, Glow;   // paths in the project
+            public Color? Paint;                       // the average colour painted on the mesh
 
             public Part(Gltf gltf, Dictionary<string, object> material)
             {

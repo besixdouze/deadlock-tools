@@ -94,10 +94,9 @@ namespace DeadlockTools.Unity
                 warnings.Add($"{Count(materials.OneSided.Count, "two-sided material")} {(materials.OneSided.Count == 1 ? "shows" : "show")} only the front, because the Built-in pipeline's Standard shader has no two-sided switch: {Few(materials.OneSided)}. URP and HDRP show both sides.");
             }
 
-            var painted = renderers.Where(r => MeshOf(r).colors32.Length > 0).Select(r => r.name).ToList();
-            if (painted.Count > 0)
+            if (materials.Averaged.Count > 0)
             {
-                warnings.Add($"{Count(painted.Count, "mesh", "meshes")} {(painted.Count == 1 ? "has" : "have")} colours painted on the vertices, which Unity's Lit shader does not show: {Few(painted)}.");
+                warnings.Add($"{Count(materials.Averaged.Count, "material")} {(materials.Averaged.Count == 1 ? "shows" : "show")} one average colour instead of the colours painted on the mesh, because HDRP has no shader for them: {Few(materials.Averaged)}. The Built-in pipeline and URP show them all.");
             }
 
             return new Dictionary<string, object>
@@ -116,9 +115,6 @@ namespace DeadlockTools.Unity
                 ["warnings"] = warnings,
             };
         }
-
-        private static Mesh MeshOf(Renderer renderer) =>
-            renderer is SkinnedMeshRenderer skinned ? skinned.sharedMesh : renderer.GetComponent<MeshFilter>().sharedMesh;
 
         private static List<string> ClipNames(string asset) =>
             AssetDatabase.LoadAllAssetsAtPath(asset).OfType<AnimationClip>().Select(clip => clip.name).ToList();
