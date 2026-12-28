@@ -47,3 +47,21 @@ jobs:
           dotnet vpk upload github --repoUrl $env:REPO_URL --token $env:GH_TOKEN --outputDir releases `
             --releaseName "Deadlock Tools ${{ github.ref_name }}" --tag "${{ github.ref_name }}"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      # vpk always makes a portable zip and a RELEASES file (for apps from before Velopack); the app's updater reads
+      # neither. The installer, the update packages and releases.win.json stay.
+      - name: Keep only the installer and the update files, and say which one to download
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $release = gh release view $tag --json assets,body | ConvertFrom-Json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($name in $release.assets.name | Where-Object { $_ -eq "RELEASES" -or $_ -like "*-Portable.zip" }) {
+            gh release delete-asset $tag $name --yes
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          $setup = $release.assets.name | Where-Object { $_ -like "*-Setup.exe" }
+          if (-not $setup) { throw "The draft release has no installer" }
+          $first = "**Download ``$setup``.** The app updates itself after that. The other files are for those updates; you do not need them."
+          Set-Content -Path notes.md -Value "$first`n`n$($release.body)" -Encoding utf8
+          gh release edit $tag --notes-file notes.md
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }

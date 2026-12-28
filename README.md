@@ -39,14 +39,12 @@ installer yet: build it from this repository.
 
 ## Download
 
-[The latest release](https://github.com/besixdouze/deadlock-tools/releases/latest) has two files to choose from:
+Get `DeadlockToolsApp-win-Setup.exe` from [the latest release](https://github.com/besixdouze/deadlock-tools/releases/latest).
+It is the only file you need: it brings everything, .NET included, and the app updates itself after that. It installs for
+your Windows user only, without administrator rights.
 
-- `DeadlockToolsApp-win-Setup.exe`, the installer. It installs for your Windows user only, without administrator rights.
-- `DeadlockToolsApp-win-Portable.zip`, a copy to unpack anywhere.
-
-Both bring everything they need, .NET included, and the installed app updates itself. They are not code-signed yet, so
-Windows may warn that it does not recognise them: choose "More info", then "Run anyway". Download them only from this
-repository.
+The installer is not code-signed yet, so Windows may warn that it does not recognise it: choose "More info", then "Run
+anyway". Download it only from this repository.
 
 ## Requirements
 
