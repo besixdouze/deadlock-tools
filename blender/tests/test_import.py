@@ -391,6 +391,41 @@ class ImportTests(unittest.TestCase):
         self.assertIn("update the add-on", str(caught.exception))
 
 
+class SurfaceColorTests(unittest.TestCase):
+    """Solid view shows the picture of the active node: it must be the surface's, not the glow's."""
+
+    def setUp(self):
+        synthetic.reset()
+        self.material = bpy.data.materials.new("body")
+        self.material.use_nodes = True
+        self.nodes, self.links = self.material.node_tree.nodes, self.material.node_tree.links
+        self.shader = next(n for n in self.nodes if n.type == "BSDF_PRINCIPLED")
+
+    def picture(self, socket, through_mix=False):
+        node = self.nodes.new("ShaderNodeTexImage")
+        source = node.outputs["Color"]
+        if through_mix:  # how the importer brings in a colour factor
+            mix = self.nodes.new("ShaderNodeMix")
+            mix.data_type = "RGBA"
+            self.links.new(source, mix.inputs[6])
+            source = mix.outputs[2]
+        self.links.new(source, self.shader.inputs[socket])
+        return node
+
+    def test_the_surface_picture_is_the_active_one(self):
+        for through_mix in (False, True):
+            with self.subTest(through_mix=through_mix):
+                color = self.picture("Base Color", through_mix)
+                self.nodes.active = self.picture("Emission Color")
+                importer._show_surface_color(self.material)
+                self.assertEqual(self.nodes.active, color)
+
+    def test_a_plain_colour_shows_no_other_picture(self):
+        self.nodes.active = self.picture("Emission Color")
+        importer._show_surface_color(self.material)
+        self.assertEqual(self.nodes.active, self.shader)
+
+
 class ClipSearchTests(unittest.TestCase):
     def test_every_word_must_match_in_any_case(self):
         from deadlock_tools_blender.ui import clip_matches

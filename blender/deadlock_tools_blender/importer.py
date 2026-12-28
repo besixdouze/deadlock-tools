@@ -190,7 +190,33 @@ def _import_gltf(pkg, collection, old_objects, bones, warnings):
     rig = _tidy(pkg, collection, objects, warnings)
     if rig not in objects:
         objects.append(rig)
+    for material in {s.material for o in objects for s in getattr(o, "material_slots", ()) if s.material}:
+        _show_surface_color(material)
     return rig, objects
+
+
+def _show_surface_color(material):
+    """Solid view with Texture colours draws the picture of a material's active node. Blender's importer leaves the last
+    one it made there, often the glow or roughness, and such a hero is black. Make it the picture of the surface."""
+    nodes = material.node_tree.nodes if material.node_tree else ()
+    shader = next((n for n in nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if shader is None:
+        return
+    found = shader
+    waiting = [link.from_node for link in shader.inputs["Base Color"].links]
+    seen = set()
+    while waiting:
+        node = waiting.pop(0)
+        if node.name in seen:
+            continue
+        seen.add(node.name)
+        if node.type == "TEX_IMAGE":
+            found = node
+            break
+        waiting += [link.from_node for socket in node.inputs for link in socket.links]
+    for node in nodes:
+        node.select = node == found
+    nodes.active = found
 
 
 def _import_map(pkg, collection, context):

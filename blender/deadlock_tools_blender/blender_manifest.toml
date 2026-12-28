@@ -2,7 +2,7 @@ schema_version = "1.0.0"
 
 # id and name must match DtAddonId and DtProductName in Directory.Build.props (BrandingTests checks this).
 id = "deadlock_tools"
-version = "0.1.3"
+version = "0.1.4"
 name = "Deadlock Tools"
 tagline = "Import Deadlock heroes. Unofficial, not affiliated with Valve"
 maintainer = "Deadlock Tools contributors"
