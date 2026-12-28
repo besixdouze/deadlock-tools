@@ -34,7 +34,19 @@ Free and open source. No ads, no accounts, no paid features.
 - **After a patch:** the app scans the game archive and shows what changed. `deadlock-tools doctor` checks every
   released hero against the last good results.
 
-There is also a command-line tool, `deadlock-tools`, with the same features (`deadlock-tools help`).
+There is also a command-line tool, `deadlock-tools`, with the same features (`deadlock-tools help`). It is not in the
+installer yet: build it from this repository.
+
+## Download
+
+[The latest release](https://github.com/besixdouze/deadlock-tools/releases/latest) has two files to choose from:
+
+- `DeadlockToolsApp-win-Setup.exe`, the installer. It installs for your Windows user only, without administrator rights.
+- `DeadlockToolsApp-win-Portable.zip`, a copy to unpack anywhere.
+
+Both bring everything they need, .NET included, and the installed app updates itself. They are not code-signed yet, so
+Windows may warn that it does not recognise them: choose "More info", then "Run anyway". Download them only from this
+repository.
 
 ## Requirements
 
