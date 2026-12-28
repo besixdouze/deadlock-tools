@@ -5,7 +5,8 @@ what changed in the game and how it was fixed.
 
 ## 0.1.0
 
-First version, tested against Deadlock build 6916.
+First version, tested against Deadlock build 6965: all 42 released heroes with every animation, 7,254 clips, exported and
+opened in Blender one by one.
 
 - Browse every released hero, with the game's own names, portraits and art read from your install.
 - Preview a hero in 3D with any of its animations, the weapon on or off, minimal or studio look.
@@ -20,6 +21,8 @@ First version, tested against Deadlock build 6916.
 - Export options: which clips start ticked, every frame or only the needed ones, and how Blender takes the hero
   (A pose or a clip, bone direction, at the 3D cursor, timeline, frame rate).
 - Animations that the game names but does not have are marked as such.
+- Glowing parts are lit as the game does it, from the surface's own colour: Viscous is green and Mina's umbrella red. In
+  Blender, Solid view with texture colours shows every hero's surface.
 - See what the last game patch changed, and a console with the app's log.
 - Help (F1) with keys, answers and a report to paste into an issue; a Debug section in Settings.
 - Send a hero into an open Unreal Engine project with the plugin: one skeletal mesh, its skeleton, materials,

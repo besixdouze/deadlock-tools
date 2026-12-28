@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "game_build": 6916,
+  "game_build": 6965,
   "app_version": "0.1.0",
   "parser": "ValveResourceFormat 21.2.7894",
-  "created_utc": "2026-12-20T17:42:34.0486876Z",
+  "created_utc": "2026-12-28T16:28:58.3157498Z",
   "known_shaders": [
     "pbr.vfx"
   ],
@@ -296,7 +296,7 @@
       ],
       "weapon": "rider:digger_rider_gun",
       "weapon_confidence": "high",
-      "height_m": 2.297,
+      "height_m": 2.298,
       "weapon_to_hand_m": 0.039
     },
     "hero_lash": {

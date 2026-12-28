@@ -18,7 +18,7 @@ body:
     attributes:
       label: Game build
       description: Shown on the app's Home page.
-      placeholder: "6916"
+      placeholder: "6965"
     validations:
       required: true
   - type: dropdown
