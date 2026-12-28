@@ -79,6 +79,7 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
 
             var gltf = JsonNode.Parse(File.ReadAllText(gltfPath))!;
             GltfTangents.UseGltfSign(gltf, workFolder);
+            var changed = GltfGlow.UseGameLight(gltf, workFolder, warnings, ct) > 0;
             var animationNames = (gltf["animations"]?.AsArray() ?? []).Select(static a => (string?)a?["name"]).OfType<string>().ToHashSet(StringComparer.Ordinal);
             var meshNames = (gltf["meshes"]?.AsArray() ?? []).Select(static m => (string?)m?["name"]).OfType<string>().ToHashSet(StringComparer.Ordinal);
 
@@ -98,6 +99,11 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
                     animation!["name"] = animationNamesInPackage[(string)animation["name"]!];
                 }
 
+                changed = true;
+            }
+
+            if (changed)
+            {
                 File.WriteAllText(gltfPath, gltf.ToJsonString());
             }
 

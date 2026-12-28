@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
-using System.Runtime.InteropServices;
 using DeadlockTools.Core.Maps;
-using SkiaSharp;
+using DeadlockTools.Source2.Textures;
 
 namespace DeadlockTools.Source2.Maps;
 
@@ -20,16 +19,7 @@ internal sealed class MapPictureFiles(string packageFolder) : IMapPictures
 
     public string Save(string name, int width, int height, byte[] rgba, bool hasAlpha)
     {
-        using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, hasAlpha ? SKAlphaType.Unpremul : SKAlphaType.Opaque));
-        Marshal.Copy(rgba, 0, bitmap.GetPixels(), rgba.Length);
-        using var pixels = bitmap.PeekPixels();
-        using var data = pixels.Encode(new SKPngEncoderOptions(SKPngEncoderFilterFlags.Sub | SKPngEncoderFilterFlags.Up, 4))
-            ?? throw new InvalidDataException("the PNG encoder refused the picture.");
-        using (var stream = File.Create(Path.Combine(packageFolder, FolderName, name + ".png")))
-        {
-            data.SaveTo(stream);
-        }
-
+        new PngPicture(width, height, rgba).Save(Path.Combine(packageFolder, FolderName, name + ".png"), hasAlpha);
         return $"{FolderName}/{name}.png";
     }
 }

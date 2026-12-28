@@ -40,7 +40,8 @@ lists every command. The app is `src/DeadlockTools.App/bin/Debug/net11.0-windows
    `weapon_meshes` in overrides.json replaces the result; `[]` means "has no weapon mesh". `deadlock-tools hero <id>`
    prints every score and its reason.
 4. `GltfPackageExporter` (`Source2/Export`) runs VRF's `GltfModelExporter` with the full clip names as the filter,
-   removes the physics glTF, renames animation names the glTF importer would cut (below), writes extra textures, the manifest
+   removes the physics glTF, turns the tangents' sign (`GltfTangents`), works out the light of glowing materials as the
+   game's shader does (`GltfGlow`; VRF writes only the mask), renames animation names the glTF importer would cut (below), writes extra textures, the manifest
    and `report.md` into a `.partial` folder, then moves it into place. A failed or cancelled export leaves no folder
    that looks finished.
 5. The Blender add-on (`blender/deadlock_tools_blender`, below) imports the package: File > Import, or the app's
@@ -414,6 +415,7 @@ installed app. Uninstall with `%LOCALAPPDATA%\DeadlockToolsApp\Update.exe uninst
 | `UnsupportedFormat` or `CorruptedResource` on files that load in the game | newer ValveResourceFormat: update `ValveResourceFormat` and `ValveResourceFormat.Renderer` together in `Directory.Packages.props`, check every VRF call against `reference/vrf` at the new tag, fix compile errors in Source2 (and Viewport) only |
 | `MissingDependency`, `BrokenRelationship` | read the hero with `deadlock-tools hero <id>` and `clips <id> -v`; usually a moved file, a code fix in the Source2 folder for that format |
 | `ExportConversion` | `Source2/Export` or `Source2/Textures` |
+| A part is white, too bright or dark in every program, but right in the app's preview | the material's numbers in the glTF's `extras.vmat`, against VRF's `pbr.frag.slang`; the glow is in `Source2/Export/GltfGlow.cs` |
 | An export says the earlier one "is in use by another program", or a `.<Hero>_<build>.old-…` folder stays behind | `Core/Export/PackageFolders.cs` and `Core/FolderTree.cs`; close the program that holds the files (a sync client, a file window, Blender or Unreal Engine) and export again, which also clears the leftover |
 | `BlenderImport` | `blender/deadlock_tools_blender/importer.py` (a Blender change), `tools/blender/` (the checks) and the package contract (`schemas/manifest.schema.json`, bump `schema` when breaking) |
 | `send` cannot reach Blender | `deadlock-tools blender status`; the add-on panel shows whether it listens |
