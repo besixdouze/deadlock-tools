@@ -162,7 +162,7 @@ public sealed class AppServices : IDisposable
                 ("Unity", Unity.State.Problem is { } unityProblem ? $"{Unity.State.Summary}: {unityProblem}" : Unity.State.Summary),
                 ("Preview", $"{Presentation}, {s.ViewportStyle}"),
                 ("Export options", $"clips {s.ClipsOnOpen?.ToString() ?? "None"}, hidden meshes {s.IncludeHiddenMeshes}, every frame {s.KeepEveryFrame}, " +
-                    $"opens in {s.ExportStartPose}, weapon in the A pose {s.ShowWeaponInRestPose}, bones {s.BoneDirection}, frame rate {s.SendFrameRate}, " +
+                    $"opens in {s.ExportStartPose}, weapon and held items in the A pose {s.ShowWeaponInRestPose}, bones {s.BoneDirection}, frame rate {s.SendFrameRate}, " +
                     $"at the cursor {s.PlaceAtCursor}, fit the timeline {s.FitTimeline}"),
             ],
             [.. Log.Since(0).Where(static e => e.Level >= LogLevel.Warning).Select(static e => $"{e.LevelText} {e.TimeText} {e.Category}: {e.Message}")]);

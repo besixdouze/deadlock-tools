@@ -19,6 +19,8 @@ from . import package as package_module
 
 WEAPON_GROUP = "DT weapon"
 WEAPON_MODIFIER = "DT hide weapon"
+HELD_GROUP = "DT held items"
+HELD_MODIFIER = "DT hide held items"
 FRAME_RATE_CHOICES = ("ask", "keep", "switch")
 # The app's words for the glTF importer's bone directions. It turns the clips' keys with the bones, so the motion is
 # the same in all three.
@@ -342,81 +344,87 @@ def _store(pkg, rig, collection, clips, objects, warnings):
     missing_bones = [b for b in weapon.bones if b not in rig.data.bones] if weapon.bones else []
     if missing_bones:
         warnings.append(f"Weapon bones not in the rig: {', '.join(missing_bones)}.")
-    for part in weapon.parts:
-        targets = by_mesh(part.mesh)
-        if not targets:
-            warnings.append(f"The weapon mesh {part.mesh} was not imported.")
-        for obj in targets:
-            entry = hero.weapon_parts.add()
-            entry.object = obj
-            entry.hidden_by_default = obj in hidden
-            if part.material is not None:
-                if not _add_section(obj, part.material):
-                    warnings.append(f"The weapon material {part.material} is not on {obj.name}.")
-                    hero.weapon_parts.remove(len(hero.weapon_parts) - 1)
+    for parts, stored, what, group, modifier in (
+            (weapon.parts, hero.weapon_parts, "weapon", WEAPON_GROUP, WEAPON_MODIFIER),
+            (pkg.held_items, hero.held_parts, "held item's", HELD_GROUP, HELD_MODIFIER)):
+        for part in parts:
+            targets = by_mesh(part.mesh)
+            if not targets:
+                warnings.append(f"The {what} mesh {part.mesh} was not imported.")
+            for obj in targets:
+                if part.material is not None and not _add_section(obj, part.material, group, modifier):
+                    warnings.append(f"The {what} material {part.material} is not on {obj.name}.")
                     continue
-                entry.material = part.material
+                entry = stored.add()
+                entry.object = obj
+                entry.hidden_by_default = obj in hidden
+                entry.material = part.material or ""
 
     for text in list(pkg.warnings) + warnings:
         hero.warnings.add().text = text
 
 
-def _add_section(obj, material):
-    """A weapon section inside a bigger mesh: a vertex group of its faces, hidden by an inverted Mask modifier."""
+def _add_section(obj, material, group_name, modifier_name):
+    """A section inside a bigger mesh: a vertex group of its faces, hidden by an inverted Mask modifier."""
     slots = [i for i, s in enumerate(obj.material_slots) if s.material and _named(s.material.name, material)]
     if not slots:
         return False
     indices = sorted({v for p in obj.data.polygons if p.material_index in slots for v in p.vertices})
-    group = obj.vertex_groups.get(WEAPON_GROUP) or obj.vertex_groups.new(name=WEAPON_GROUP)
+    group = obj.vertex_groups.get(group_name) or obj.vertex_groups.new(name=group_name)
     group.add(indices, 1.0, "REPLACE")
-    modifier = obj.modifiers.get(WEAPON_MODIFIER)
+    modifier = obj.modifiers.get(modifier_name)
     if modifier is None:
-        modifier = obj.modifiers.new(WEAPON_MODIFIER, "MASK")
+        modifier = obj.modifiers.new(modifier_name, "MASK")
         modifier.mode = "VERTEX_GROUP"
-        modifier.vertex_group = WEAPON_GROUP
+        modifier.vertex_group = group_name
         modifier.invert_vertex_group = True
     modifier.show_viewport = modifier.show_render = False
     return True
 
 
 def set_weapon_visible(hero, visible):
-    for part in hero.weapon_parts:
+    _set_visible(hero.weapon_parts, WEAPON_MODIFIER, visible)
+
+
+def _set_visible(parts, modifier_name, visible):
+    for part in parts:
         obj = part.object
         if obj is None:
             continue
         if part.material:
-            modifier = obj.modifiers.get(WEAPON_MODIFIER)
+            modifier = obj.modifiers.get(modifier_name)
             if modifier is not None:
                 modifier.show_viewport = modifier.show_render = not visible
         else:
-            # Showing the weapon never reveals a mesh the game hides by default; the Meshes panel can.
+            # Showing a part never reveals a mesh the game hides by default; the Meshes panel can.
             obj.hide_viewport = obj.hide_render = not visible or part.hidden_by_default
 
 
 def show_rest_pose(rig):
-    """The bind pose (an A pose for nearly every hero): no action and every pose bone reset. The weapon hides if
-    the package asked for it, since the game binds many weapons at the feet."""
+    """The bind pose (an A pose for nearly every hero): no action and every pose bone reset. The weapon and the
+    other held items hide if the package asked for it, since the game leaves many of them at the feet."""
     hero = rig.deadlock_tools
     if rig.animation_data is not None:
         rig.animation_data.action = None
     for bone in rig.pose.bones if rig.pose is not None else ():
         bone.matrix_basis.identity()
     hero.in_rest_pose = True
-    if hero.hide_weapon_in_rest_pose and hero.weapon_visible and len(hero.weapon_parts):
-        hero.weapon_visible = False
-        hero.weapon_hidden_by_rest_pose = True
+    apply_rest_pose_weapon(hero)
 
 
 def apply_rest_pose_weapon(hero):
-    """The A pose's weapon setting changed: apply it now if the hero stands in the A pose."""
-    if not hero.in_rest_pose or not len(hero.weapon_parts):
-        return
-    if hero.hide_weapon_in_rest_pose and hero.weapon_visible:
+    """Hide the weapon and the other held items while the hero stands in the A pose and its setting says so, and show
+    again what that hid. A weapon the user hid stays hidden."""
+    hide = hero.in_rest_pose and hero.hide_weapon_in_rest_pose
+    if hide and hero.weapon_visible and len(hero.weapon_parts):
         hero.weapon_visible = False
         hero.weapon_hidden_by_rest_pose = True
-    elif not hero.hide_weapon_in_rest_pose and hero.weapon_hidden_by_rest_pose:
+    elif not hide and hero.weapon_hidden_by_rest_pose:
         hero.weapon_hidden_by_rest_pose = False
         hero.weapon_visible = True
+    if hide != hero.held_hidden_by_rest_pose:
+        hero.held_hidden_by_rest_pose = hide
+        _set_visible(hero.held_parts, HELD_MODIFIER, not hide)
 
 
 def play(scene, rig, item):
@@ -427,10 +435,7 @@ def play(scene, rig, item):
         return False
     hero = rig.deadlock_tools
     hero.in_rest_pose = False
-    if hero.weapon_hidden_by_rest_pose:
-        # Leaving the A pose brings back the weapon it hid; a weapon the user hid stays hidden.
-        hero.weapon_hidden_by_rest_pose = False
-        hero.weapon_visible = True
+    apply_rest_pose_weapon(hero)
     anim = rig.animation_data or rig.animation_data_create()
     anim.action = action
     slot = next((s for s in action.slots if s.identifier == item.slot), None)

@@ -164,7 +164,7 @@ namespace DeadlockTools.Unity
                 {
                     // Parts the game hides by default come along switched off.
                     nodes[index].gameObject.SetActive(listed.VisibleByDefault);
-                    renderer.enabled = !(listed.IsWeapon && package.StartPose == "rest" && package.RestPoseWeapon == "hidden");
+                    renderer.enabled = !((listed.IsWeapon || package.HeldMeshes.Contains(listed.GltfName)) && package.StartPose == "rest" && package.RestPoseWeapon == "hidden");
                 }
             }
         }

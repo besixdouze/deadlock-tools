@@ -148,16 +148,24 @@ public class ViewportRenderTests
         });
     }
 
-    /// <summary>The Props page's pictures: one renderer draws model after model, each alone on a clear background.</summary>
     /// <summary>
     /// The game draws a simpler model when a hero is small on screen. The weapon is known by the parts of the full one, so in a small
     /// window the renderer's own choice brought Paige's books back.
     /// </summary>
     [Test]
-    public async Task TheWeaponStaysHiddenInASmallWindow()
+    public Task TheWeaponStaysHiddenInASmallWindow() =>
+        HidingTakesPixelsAway("hero_bookworm", static hide => ViewportOptions.Default with { Weapon = !hide }, atLeast: 0.05);
+
+    /// <summary>Abrams's book is a mesh of its own, Harrow's bag two materials of the body.</summary>
+    [TestCase("hero_atlas")]
+    [TestCase("hero_nurse")]
+    public Task HeldItemsHideAndComeBack(string heroId) =>
+        HidingTakesPixelsAway(heroId, static hide => ViewportOptions.Default with { HeldItems = !hide }, atLeast: 0.005);
+
+    private async Task HidingTakesPixelsAway(string heroId, Func<bool, ViewportOptions> options, double atLeast)
     {
         using var session = GameSession.Open(install!);
-        var detail = new HeroCatalog(session).Load("hero_bookworm");
+        var detail = new HeroCatalog(session).Load(heroId);
 
         using var viewport = new HeroViewport(install!, ViewportPresentation.Offscreen, NullLogger.Instance);
         byte[]? latest = null;
@@ -176,25 +184,26 @@ public class ViewportRenderTests
         viewport.Resize(Width / 2, Height / 2);
         await viewport.LoadAsync(detail, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(60));
 
-        async Task<int> Covered(bool weapon)
+        async Task<int> Covered(bool hide)
         {
-            viewport.SetOptions(ViewportOptions.Default with { Grid = false, Transparent = true, Weapon = weapon });
+            viewport.SetOptions(options(hide) with { Grid = false, Transparent = true });
             await Task.Delay(800);
             var pixels = Volatile.Read(ref latest) ?? throw new AssertionException("No frame arrived.");
             return Enumerable.Range(0, Width * Height / 4).Count(p => pixels[p * 4 + 3] > 128);
         }
 
-        int[] covered = [await Covered(true), await Covered(false), await Covered(true), await Covered(false)];
-        TestContext.Out.WriteLine($"pixels with, without, with, without the books: {string.Join(", ", covered)}");
+        int[] covered = [await Covered(false), await Covered(true), await Covered(false), await Covered(true)];
+        TestContext.Out.WriteLine($"{heroId}: pixels with, without, with, without: {string.Join(", ", covered)}");
 
         Assert.Multiple(() =>
         {
-            Assert.That(covered[1], Is.LessThan(covered[0] * 0.95));
-            Assert.That(covered[2], Is.EqualTo(covered[0]).Within(covered[0] * 0.01));
-            Assert.That(covered[3], Is.EqualTo(covered[1]).Within(covered[0] * 0.01));
+            Assert.That(covered[1], Is.LessThan(covered[0] * (1 - atLeast)));
+            Assert.That(covered[2], Is.EqualTo(covered[0]).Within(covered[0] * atLeast / 5));
+            Assert.That(covered[3], Is.EqualTo(covered[1]).Within(covered[0] * atLeast / 5));
         });
     }
 
+    /// <summary>The Props page's pictures: one renderer draws model after model, each alone on a clear background.</summary>
     [Test]
     public async Task OneRendererTakesPicturesOfManyProps()
     {

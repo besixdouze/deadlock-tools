@@ -44,8 +44,8 @@
             <ComboBox ItemsSource="{x:Static vm:ExportOptionsViewModel.StartPoseChoices}" SelectedItem="{Binding OpensIn}"
                       AutomationProperties.Name="Hero opens in" />
           </views:SettingRow>
-          <views:SettingRow Title="Weapon in the A pose" Description="The game keeps many weapons at the feet in this pose. Off hides the weapon until a clip plays.">
-            <ToggleSwitch IsChecked="{Binding WeaponInRestPose}" AutomationProperties.Name="Weapon in the A pose" />
+          <views:SettingRow Title="Weapon and held items in the A pose" Description="The game leaves weapons, books and bags at the feet in this pose. Off hides them until a clip plays.">
+            <ToggleSwitch IsChecked="{Binding WeaponInRestPose}" AutomationProperties.Name="Weapon and held items in the A pose" />
           </views:SettingRow>
           <views:SettingRow Title="Bone direction" Description="Balanced and Connected turn the bones towards each other, which is easier to pose. The motion stays the same.">
             <ComboBox ItemsSource="{x:Static vm:ExportOptionsViewModel.BoneChoices}" SelectedItem="{Binding Bones}"

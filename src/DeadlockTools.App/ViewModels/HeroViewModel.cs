@@ -306,7 +306,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool includeHidden;
 
-    /// <summary>Keep the weapon in the A pose in Blender. Off by default: many weapons are bound at the feet.</summary>
+    /// <summary>Keep the weapon and the other held items in the A pose. Off by default: the game leaves many at the feet there.</summary>
     [ObservableProperty]
     private bool weaponInRestPose;
 
@@ -526,8 +526,9 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
         }
     });
 
-    /// <summary>The A pose follows the export's own rule for the weapon, so the preview shows what Blender gets.</summary>
-    private void ApplyOptions() => Viewport?.SetOptions(new ViewportOptions(ShowGrid, Wireframe, ShowSkeleton, ShowTextures, InRestPose ? WeaponInRestPose : ShowWeapon, Transparent: !StudioViewport));
+    /// <summary>The A pose follows the export's own rule for the weapon and held items, so the preview shows what Blender gets.</summary>
+    private void ApplyOptions() => Viewport?.SetOptions(new ViewportOptions(ShowGrid, Wireframe, ShowSkeleton, ShowTextures,
+        Weapon: InRestPose ? WeaponInRestPose : ShowWeapon, HeldItems: !InRestPose || WeaponInRestPose, Transparent: !StudioViewport));
 
     [RelayCommand]
     private void ResetView() => Viewport?.ResetCamera();

@@ -55,6 +55,24 @@ public class GameTests
         Assert.That(released.Where(static h => !h.NameIsLocalized).Select(static h => h.Id), Is.Empty, "released heroes without a display name");
     }
 
+    /// <summary>
+    /// What a hero carries besides the weapon lies at the feet in the A pose. Mo and Krill climb apart just as far, and
+    /// Graves's jar is the nearest miss.
+    /// </summary>
+    [TestCase("hero_atlas", "book_model")]
+    [TestCase("hero_vampirebat", "umbrella")]
+    [TestCase("hero_nurse", "nurse_model:nurse_bag, nurse_model:nurse_bag_eye")]
+    [TestCase("hero_ratking", "ratking_minion0_model, ratking_minion1_model, ratking_minion2_model")]
+    [TestCase("hero_krill", "")]
+    [TestCase("hero_necro", "")]
+    [TestCase("hero_haze", "")]
+    public void HeldItemsAreFoundByTheirWayFromTheFeet(string heroId, string expected)
+    {
+        var hero = new HeroCatalog(Session).Load(heroId);
+        var shown = hero.Meshes.Where(static m => m.VisibleByDefault).Select(static m => m.Name).ToHashSet();
+        Assert.That(string.Join(", ", hero.HeldItems.Where(p => shown.Contains(p.Mesh))), Is.EqualTo(expected));
+    }
+
     [Test]
     public void HazeIsTheReferenceHero()
     {

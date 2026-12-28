@@ -48,6 +48,16 @@
     "explanation": "100 % on weapon bones.",
     "related_models": []
   },
+  "held_items": [
+    {
+      "mesh": "example.book",
+      "material": null
+    },
+    {
+      "mesh": "example.body",
+      "material": "example_bag"
+    }
+  ],
   "meshes": [
     {
       "gltf_name": "example.gun",

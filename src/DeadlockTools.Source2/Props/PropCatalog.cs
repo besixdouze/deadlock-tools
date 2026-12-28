@@ -71,7 +71,7 @@ public sealed class PropCatalog(GameSession session)
                 var clips = ClipReader.ReadGraphClips(model.Model, session, warnings);
                 return clips.Count > 0 ? clips : ClipReader.ReadSequences(model.Model, session);
             },
-            static (_, _, _) => WeaponResult.None("Props have no weapon."),
+            static (_, _, _, _) => (WeaponResult.None("Props have no weapon."), []),
             relatedModels: [],
             ct);
 

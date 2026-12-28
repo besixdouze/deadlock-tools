@@ -40,11 +40,15 @@ public sealed record PackageManifest
     /// <summary>What the add-on shows after import. Packages written before this field existed played the start clip.</summary>
     public StartPose StartPose { get; init; } = StartPose.Clip;
 
-    /// <summary>Whether the add-on hides the weapon while the hero is in the rest pose.</summary>
+    /// <summary>Whether the add-on hides the weapon and <see cref="HeldItems"/> while the hero is in the rest pose.</summary>
     public RestPoseWeapon RestPoseWeapon { get; init; } = RestPoseWeapon.Shown;
 
     public List<ManifestClip> Clips { get; init; } = [];
     public required ManifestWeapon Weapon { get; init; }
+
+    /// <summary>What the hero carries besides the weapon and the game leaves at the feet in the rest pose. Packages written before this field existed list none.</summary>
+    public List<ManifestWeaponPart> HeldItems { get; init; } = [];
+
     public List<ManifestMesh> Meshes { get; init; } = [];
     public List<ManifestMaterial> Materials { get; init; } = [];
     public List<string> Warnings { get; init; } = [];
@@ -83,8 +87,9 @@ public sealed record ManifestClip(string GltfName, string ActionName, string Pat
 /// <param name="Parts">The weapon pieces: a whole mesh, or the primitives of one material inside a mesh.</param>
 public sealed record ManifestWeapon(List<string> Meshes, List<ManifestWeaponPart> Parts, List<string> Bones, Weapons.WeaponConfidence Confidence, string Explanation, List<string> RelatedModels);
 
+/// <summary>A piece of the weapon, or another held item.</summary>
 /// <param name="Mesh">glTF mesh name.</param>
-/// <param name="Material">glTF material name of the weapon primitives, or null when the whole mesh is the weapon.</param>
+/// <param name="Material">glTF material name of its primitives, or null when it is the whole mesh.</param>
 public sealed record ManifestWeaponPart(string Mesh, string? Material);
 
 /// <param name="GltfName">Mesh name in the glTF, e.g. "haze.haze_gun_l".</param>

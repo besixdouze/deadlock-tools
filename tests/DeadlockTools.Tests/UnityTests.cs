@@ -95,6 +95,7 @@ public class UnityPackageCodeTests
             Assert.That((package.Clips.Single().Fps, package.Clips.Single().Frames, package.Clips.Single().Loops), Is.EqualTo((30.0, 56L, (bool?)true)));
             Assert.That(Package.Names.Clips(package.Clips).Values.Single(), Is.EqualTo("stand_idle"));
             Assert.That((package.Meshes.Single().GltfName, package.Meshes.Single().IsWeapon), Is.EqualTo(("example.gun", true)));
+            Assert.That(package.HeldMeshes, Is.EqualTo(new[] { "example.book" }), "the bag is only a part of the body, so it is not a mesh to switch off");
         });
 
         var old = JsonNode.Parse(ManifestTests.Sample().ToJson())!;

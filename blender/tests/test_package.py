@@ -99,6 +99,14 @@ class PackageTests(unittest.TestCase):
         self.assertIn("start_pose 'lobby' is not one of rest, clip", self.problem(dict(self.data, start_pose="lobby")))
         self.assertIn("rest_pose_weapon 'gone'", self.problem(dict(self.data, rest_pose_weapon="gone")))
 
+    def test_held_items_are_optional_and_checked(self):
+        self.assertEqual(package.load(self.write()).held_items, [], "older packages list none")
+        parts = [{"mesh": "cape", "material": None}, {"mesh": "body", "material": "holster"}]
+        pkg = package.load(self.write(dict(self.data, held_items=parts)))
+        self.assertEqual([(p.mesh, p.material) for p in pkg.held_items], [("cape", None), ("body", "holster")])
+        self.assertIn("held_items[0] must be an object", self.problem(dict(self.data, held_items=["cape"])))
+        self.assertIn("held_items must be a list", self.problem(dict(self.data, held_items="cape")))
+
     def test_only_an_absolute_path_to_a_manifest_json(self):
         path = self.write()
         other = os.path.join(os.path.dirname(path), "notes.json")

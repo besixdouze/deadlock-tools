@@ -46,7 +46,8 @@ public static class HeroRules
         developmentState == ReleasedState && !disabled && !inDevelopment;
 }
 
-/// <summary>Everything the app shows about one hero, read without decoding any animation frames.</summary>
+/// <summary>Everything the app shows about one hero, read with at most one animation frame decoded.</summary>
+/// <param name="HeldItems">What the hero carries besides the weapon and the game leaves at the feet in the A pose.</param>
 public sealed record HeroDetail(
     HeroSummary Hero,
     int BoneCount,
@@ -58,7 +59,8 @@ public sealed record HeroDetail(
     IReadOnlyList<MaterialSummary> Materials,
     IReadOnlyList<string> RelatedModels,
     IReadOnlyList<string> AnimationGraphs,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    IReadOnlyList<Weapons.WeaponPart> HeldItems);
 
 /// <param name="Name">Mesh name as VRF reports it, e.g. <c>haze_gun_l</c>.</param>
 /// <param name="VisibleByDefault">Whether the default mesh group mask shows it.</param>

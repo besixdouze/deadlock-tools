@@ -155,7 +155,7 @@ class DEADLOCK_TOOLS_OT_stop_clip(Operator):
 
 
 class DEADLOCK_TOOLS_OT_rest_pose(Operator):
-    """Stop playback and show the hero in its bind pose, the A pose (hides the weapon if the export asked for it)"""
+    """Stop playback and show the hero in its bind pose, the A pose (hides the weapon and held items if the export asked for it)"""
     bl_idname = "deadlock_tools.rest_pose"
     bl_label = "A pose"
     bl_options = {"REGISTER", "UNDO"}

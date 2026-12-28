@@ -182,7 +182,7 @@ public static class PackageValidator
             problems.Add($"manifest.json lists clips the glTF lacks: {string.Join(", ", missingClips)}.");
         }
 
-        var missingMeshes = manifest.Meshes.Select(static m => m.GltfName).Concat(manifest.Weapon.Parts.Select(static p => p.Mesh)).Where(m => !meshNames.Contains(m)).Distinct().ToList();
+        var missingMeshes = manifest.Meshes.Select(static m => m.GltfName).Concat(manifest.Weapon.Parts.Concat(manifest.HeldItems).Select(static p => p.Mesh)).Where(m => !meshNames.Contains(m)).Distinct().ToList();
         if (missingMeshes.Count > 0)
         {
             problems.Add($"manifest.json names meshes the glTF lacks: {string.Join(", ", missingMeshes)}.");

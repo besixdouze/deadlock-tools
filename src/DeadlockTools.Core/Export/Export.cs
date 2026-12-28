@@ -13,7 +13,7 @@ public readonly record struct JobProgress(string Step, int? Current = null, int?
 /// <param name="KeepEveryFrame">Turns off keyframe reduction.</param>
 /// <param name="Overwrite">Replace an existing package folder of the same name.</param>
 /// <param name="StartPose">What Blender shows after import: the rest (A) pose, or the start clip playing.</param>
-/// <param name="RestPoseWeapon">The weapon in the rest pose, where the game often binds it at the hero's feet.</param>
+/// <param name="RestPoseWeapon">The weapon and the other held items in the rest pose, where the game often leaves them at the hero's feet.</param>
 /// <param name="NoClips">Export the model alone, although it may have clips.</param>
 /// <param name="TextureSize">Maps only: the longest side of their pictures in pixels, or 0 for the game's own size.</param>
 /// <param name="Squares">Maps only: export what stands in these squares, without the backdrop. Null is the whole map.</param>
@@ -42,8 +42,8 @@ public enum StartPose
 }
 
 /// <summary>
-/// The weapon in the rest pose. Many heroes' weapons are bound at the feet or on the floor, so the add-on hides
-/// them in that pose by default and shows them again when a clip plays.
+/// The weapon and the other held items (Abrams's book, Harrow's bag) in the rest pose. The game leaves many of them at
+/// the feet or on the floor, so the add-on hides them in that pose by default and shows them again when a clip plays.
 /// </summary>
 public enum RestPoseWeapon
 {

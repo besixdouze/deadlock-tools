@@ -155,19 +155,26 @@ class DEADLOCK_TOOLS_PT_weapon(_HeroPanel, Panel):
         layout = self.layout
         if len(hero.weapon_parts):
             layout.prop(hero, "weapon_visible")
-            layout.prop(hero, "hide_weapon_in_rest_pose")
         else:
             layout.label(text="No weapon mesh in this package.")
+        if len(hero.weapon_parts) or len(hero.held_parts):
+            layout.prop(hero, "hide_weapon_in_rest_pose")
         if hero.weapon_confidence:
             layout.label(text=f"Found with {hero.weapon_confidence.replace('_', ' ')} confidence")
         if hero.weapon_explanation:
             wrapped(layout.column(align=True), hero.weapon_explanation)
         if hero.weapon_bones:
             wrapped(layout.column(align=True), f"Bones: {hero.weapon_bones}")
-        for part in hero.weapon_parts:
+        self.list_parts(hero.weapon_parts)
+        if len(hero.held_parts):
+            layout.label(text="Other held items")
+            self.list_parts(hero.held_parts)
+
+    def list_parts(self, parts):
+        for part in parts:
             if part.object is not None:
                 text = part.object.name + (f", faces of {part.material}" if part.material else "")
-                layout.label(text=text, icon="MESH_DATA")
+                self.layout.label(text=text, icon="MESH_DATA")
 
 
 class DEADLOCK_TOOLS_PT_meshes(_HeroPanel, Panel):

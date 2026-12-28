@@ -5,6 +5,7 @@ using DeadlockTools.Core;
 using DeadlockTools.Core.Game;
 using DeadlockTools.Core.Heroes;
 using DeadlockTools.Core.Viewport;
+using DeadlockTools.Core.Weapons;
 using Microsoft.Extensions.Logging;
 using OpenTK.Graphics.OpenGL;
 using OpenTK.Windowing.Common;
@@ -96,8 +97,9 @@ public sealed class HeroViewport : IModelViewport
     private ModelSceneNode? modelNode;
     private SkeletonSceneNode? skeletonNode;
     private HeroDetail? hero;
-    private readonly List<(List<DrawCall> List, DrawCall Call)> hiddenWeaponCalls = [];
-    private readonly List<RenderableMesh> hiddenWeaponMeshes = [];
+    private readonly List<(List<DrawCall> List, DrawCall Call)> hiddenCalls = [];
+    private readonly List<RenderableMesh> hiddenMeshes = [];
+    private IReadOnlyList<WeaponPart> hiddenParts = [];
     private ViewportOptions options = ViewportOptions.Default;
     private (int Width, int Height) size = (0, 0);
     private (int Width, int Height) requestedSize = (640, 480);
@@ -707,6 +709,9 @@ public sealed class HeroViewport : IModelViewport
 
         skeletonNode = null;
         modelNode = null;
+        hiddenCalls.Clear();
+        hiddenMeshes.Clear();
+        hiddenParts = [];
     }
 
     private void FrameCamera()
@@ -870,32 +875,29 @@ public sealed class HeroViewport : IModelViewport
             skeletonNode.ShowBones = value.Skeleton;
         }
 
-        SetWeaponVisible(value.Weapon);
+        HideParts([.. value.Weapon ? [] : hero?.Weapon.Parts ?? [], .. value.HeldItems ? [] : hero?.HeldItems ?? []]);
         dirty = true;
     }
 
-    private void SetWeaponVisible(bool visible)
+    /// <summary>Hides these parts of the hero and shows all others again.</summary>
+    private void HideParts(IReadOnlyList<WeaponPart> parts)
     {
-        if (modelNode is null || hero is null)
+        if (modelNode is null || parts.SequenceEqual(hiddenParts))
         {
             return;
         }
 
-        if (visible)
+        foreach (var (list, call) in hiddenCalls)
         {
-            foreach (var (list, call) in hiddenWeaponCalls)
-            {
-                list.Add(call);
-            }
-
-            modelNode.RenderableMeshes.AddRange(hiddenWeaponMeshes);
-            hiddenWeaponCalls.Clear();
-            hiddenWeaponMeshes.Clear();
-            dirty = true;
-            return;
+            list.Add(call);
         }
 
-        if (hiddenWeaponCalls.Count > 0 || hiddenWeaponMeshes.Count > 0)
+        modelNode.RenderableMeshes.AddRange(hiddenMeshes);
+        hiddenCalls.Clear();
+        hiddenMeshes.Clear();
+        hiddenParts = parts;
+        dirty = true;
+        if (parts.Count == 0)
         {
             return;
         }
@@ -903,38 +905,37 @@ public sealed class HeroViewport : IModelViewport
         foreach (var mesh in modelNode.RenderableMeshes.ToList())
         {
             var calls = mesh.DrawCalls.ToList();
-            var weaponCalls = calls.Where(call => IsWeapon(mesh.Name, call.Material.Material.Name)).ToList();
-            if (weaponCalls.Count == 0)
+            var hidden = calls.Where(call => IsOneOf(parts, mesh.Name, call.Material.Material.Name)).ToList();
+            if (hidden.Count == 0)
             {
                 continue;
             }
 
-            // A whole weapon mesh leaves the visible list, as a body group switch does; a section inside a mesh
+            // A whole mesh leaves the visible list, as a body group switch does; a section inside a mesh
             // loses its draw calls.
-            if (weaponCalls.Count == calls.Count)
+            if (hidden.Count == calls.Count)
             {
                 modelNode.RenderableMeshes.Remove(mesh);
-                hiddenWeaponMeshes.Add(mesh);
+                hiddenMeshes.Add(mesh);
                 continue;
             }
 
             foreach (var list in new[] { mesh.DrawCallsOpaque, mesh.DrawCallsOverlay, mesh.DrawCallsBlended })
             {
-                foreach (var call in list.Where(weaponCalls.Contains).ToList())
+                foreach (var call in list.Where(hidden.Contains).ToList())
                 {
                     list.Remove(call);
-                    hiddenWeaponCalls.Add((list, call));
+                    hiddenCalls.Add((list, call));
                 }
             }
         }
 
-        logger.LogInformation("Weapon hidden: {Meshes} meshes and {Sections} sections; parts {Parts}", hiddenWeaponMeshes.Count, hiddenWeaponCalls.Count,
-            string.Join(", ", hero.Weapon.Parts));
+        logger.LogInformation("Hidden: {Meshes} meshes and {Sections} sections; parts {Parts}", hiddenMeshes.Count, hiddenCalls.Count, string.Join(", ", parts));
     }
 
-    /// <summary>The renderer names meshes <c>models/.../haze.vmdl_c:haze_gun_l</c>; weapon parts by the part after the colon.</summary>
-    private bool IsWeapon(string meshName, string? materialName) =>
-        hero!.Weapon.Parts.Any(part =>
+    /// <summary>The renderer names meshes <c>models/.../haze.vmdl_c:haze_gun_l</c>; the parts by what follows the colon.</summary>
+    private static bool IsOneOf(IReadOnlyList<WeaponPart> parts, string meshName, string? materialName) =>
+        parts.Any(part =>
             string.Equals(part.Mesh, meshName[(meshName.LastIndexOf(':') + 1)..], StringComparison.OrdinalIgnoreCase)
             && (part.Material is null || SameMaterial(part.Material, materialName)));
 

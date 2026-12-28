@@ -152,6 +152,48 @@ class ImportTests(unittest.TestCase):
         self.assertEqual((result["pose"], result["weapon_visible"]), ("rest", True))
         self.assertFalse(self.objects(rig, "gun").hide_viewport)
 
+    def test_held_items_hide_in_the_a_pose_and_come_back_with_a_clip(self):
+        """A whole mesh and a section of the body, on a hero without a weapon."""
+        data = synthetic.manifest()
+        for mesh in data["meshes"]:
+            mesh.update(visible_by_default=True, is_weapon=False)
+        self.load_with("held", start_pose="rest", rest_pose_weapon="hidden", meshes=data["meshes"],
+                       weapon=dict(data["weapon"], meshes=[], parts=[], bones=[], confidence="not_found"),
+                       held_items=[{"mesh": "cape", "material": None}, {"mesh": "body", "material": "holster"}])
+        rig = heroes()[0]
+        hero = rig.deadlock_tools
+        cape, body = self.objects(rig, "cape"), self.objects(rig, "body")
+        total, holster = len(body.data.vertices), section_vertices(body, "holster")
+        self.assertEqual(sorted((p.object.name, p.material) for p in hero.held_parts), [("body", "holster"), ("cape", "")])
+        self.assertTrue(cape.hide_viewport and cape.hide_render)
+        self.assertEqual(len(evaluated_points(body)), total - holster)
+
+        hero.hide_weapon_in_rest_pose = False
+        self.assertFalse(cape.hide_viewport, "turning the setting off shows them at once")
+        self.assertEqual(len(evaluated_points(body)), total)
+        hero.hide_weapon_in_rest_pose = True
+        self.assertTrue(cape.hide_viewport, "and turning it on hides them again")
+
+        importer.play(self.scene, rig, hero.clips[0])
+        self.assertFalse(cape.hide_viewport or cape.hide_render, "playing a clip brings them back")
+        self.assertEqual(len(evaluated_points(body)), total)
+        cape.hide_viewport = True
+        importer.play(self.scene, rig, hero.clips[1])
+        self.assertTrue(cape.hide_viewport, "another clip leaves alone what the user hid")
+        importer.show_rest_pose(rig)
+        self.assertEqual(len(evaluated_points(body)), total - holster)
+
+    def test_the_weapon_and_the_held_items_do_not_mix(self):
+        self.load_with("held_and_weapon", start_pose="rest", rest_pose_weapon="hidden",
+                       held_items=[{"mesh": "body", "material": "skin"}])
+        rig = heroes()[0]
+        body = self.objects(rig, "body")
+        self.assertEqual(len(evaluated_points(body)), 0, "the holster hides as weapon, the rest as held item")
+        importer.play(self.scene, rig, rig.deadlock_tools.clips[0])
+        rig.deadlock_tools.weapon_visible = False
+        self.assertEqual(len(evaluated_points(body)), len(body.data.vertices) - section_vertices(body, "holster"),
+                         "Show weapon hides the weapon alone")
+
     def test_the_weapon_follows_the_weapon_bone(self):
         self.load()
         rig = heroes()[0]

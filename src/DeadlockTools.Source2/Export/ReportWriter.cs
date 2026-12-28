@@ -85,14 +85,21 @@ internal static class ReportWriter
     {
         var inv = CultureInfo.InvariantCulture;
         text.AppendLine(manifest.StartPose == StartPose.Rest
-            ? $"- After import: the rest (A) pose, weapon {(manifest.RestPoseWeapon == RestPoseWeapon.Hidden ? "hidden until a clip plays" : "shown where the game binds it")}."
+            ? $"- After import: the rest (A) pose, weapon and held items {(manifest.RestPoseWeapon == RestPoseWeapon.Hidden ? "hidden until a clip plays" : "shown where the game leaves them")}."
             : "- After import: the start clip.");
-        text.AppendLine(inv, $"- Weapon: {(manifest.Weapon.Parts.Count > 0 ? string.Join(", ", manifest.Weapon.Parts.Select(static p => p.Material is null ? p.Mesh : $"{p.Mesh} (material {p.Material})")) : "not found")} ({manifest.Weapon.Confidence.ToString().ToLowerInvariant()} confidence). {manifest.Weapon.Explanation}");
+        text.AppendLine(inv, $"- Weapon: {(manifest.Weapon.Parts.Count > 0 ? Parts(manifest.Weapon.Parts) : "not found")} ({manifest.Weapon.Confidence.ToString().ToLowerInvariant()} confidence). {manifest.Weapon.Explanation}");
+        if (manifest.HeldItems.Count > 0)
+        {
+            text.AppendLine(inv, $"- Other held items: {Parts(manifest.HeldItems)}.");
+        }
+
         if (manifest.Weapon.RelatedModels.Count > 0)
         {
             text.AppendLine(inv, $"- Separate weapon models beside the hero, not attached: {string.Join(", ", manifest.Weapon.RelatedModels)}.");
         }
     }
+
+    private static string Parts(List<ManifestWeaponPart> parts) => string.Join(", ", parts.Select(static p => p.Material is null ? p.Mesh : $"{p.Mesh} (material {p.Material})"));
 
     private static void WriteRigLimits(StringBuilder text, HeroDetail detail)
     {

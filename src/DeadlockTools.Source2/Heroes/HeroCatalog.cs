@@ -5,6 +5,7 @@ using DeadlockTools.Core.Heroes;
 using DeadlockTools.Core.Weapons;
 using DeadlockTools.Source2.Animations;
 using DeadlockTools.Source2.Models;
+using DeadlockTools.Source2.Skeletons;
 using DeadlockTools.Source2.Vpk;
 using DeadlockTools.Source2.Weapons;
 
@@ -75,15 +76,33 @@ public sealed class HeroCatalog(GameSession session, OverridesFile? overrides = 
             return clips;
         }
 
-        WeaponResult FindWeapon(LoadedModel model, IReadOnlyList<BoneRef> bones, List<string> warnings)
+        (WeaponResult, IReadOnlyList<WeaponPart>) FindWeapon(LoadedModel model, IReadOnlyList<BoneRef> bones, IReadOnlyList<ClipInfo> clips, List<string> warnings)
         {
-            var weapon = WeaponDetector.Detect(bones, SkinWeightReader.Read(model), SkinWeightReader.Attachments(model), overrides?.For(hero.Id)?.WeaponMeshes);
+            var meshes = SkinWeightReader.Read(model);
+            var weapon = WeaponDetector.Detect(bones, meshes, SkinWeightReader.Attachments(model), overrides?.For(hero.Id)?.WeaponMeshes);
             if (weapon.Confidence == WeaponConfidence.NotFound)
             {
                 warnings.Add($"Weapon not found: {weapon.Explanation}");
             }
 
-            return weapon;
+            return (weapon, HeldItems.Find(meshes, weapon.Parts, Rises(model, meshes, clips, warnings), overrides?.For(hero.Id)?.HeldItems));
+        }
+
+        // How far each section climbs from the A pose to the hero's stance: the weapon and other held items lie at the feet in the A pose.
+        List<SectionRise> Rises(LoadedModel model, IReadOnlyList<MeshWeights> meshes, IReadOnlyList<ClipInfo> clips, List<string> warnings)
+        {
+            if (StartClip.Choose(clips, DefaultClipOverride(hero.Id)) is not { } start)
+            {
+                return [];
+            }
+
+            if (PoseReader.FirstFrame(session, model.Model, start.Path) is not { } stance)
+            {
+                warnings.Add($"The pose of {start.Path} could not be read, so items the hero holds besides the weapon were not looked for.");
+                return [];
+            }
+
+            return HeldItems.Rises(meshes, PoseReader.BindPose(model.Model), stance);
         }
     }
 

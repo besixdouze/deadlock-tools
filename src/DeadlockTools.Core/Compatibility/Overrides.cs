@@ -107,6 +107,14 @@ public sealed partial record OverridesFile
                 }
             }
 
+            foreach (var part in hero.HeldItems ?? [])
+            {
+                if (!WeaponPartText().IsMatch(part ?? ""))
+                {
+                    problems.Add($"{id}.held_items has \"{part}\"; use a mesh name or mesh:material.");
+                }
+            }
+
             if (hero.DefaultClip is { } clip && !IsGamePathOrName(clip))
             {
                 problems.Add($"{id}.default_clip \"{clip}\" must be a clip name or a path inside the game files.");
@@ -145,6 +153,9 @@ public sealed record HeroOverride
     /// (confirmed by hand), so detection stops warning about it.
     /// </summary>
     [JsonPropertyName("weapon_meshes")] public List<string>? WeaponMeshes { get; init; }
+
+    /// <summary>What the hero carries besides the weapon, spelled as <see cref="WeaponMeshes"/>. Null: detect. Empty: nothing.</summary>
+    [JsonPropertyName("held_items")] public List<string>? HeldItems { get; init; }
 
     [JsonPropertyName("default_clip")] public string? DefaultClip { get; init; }
     [JsonPropertyName("notes")] public string Notes { get; init; } = "";

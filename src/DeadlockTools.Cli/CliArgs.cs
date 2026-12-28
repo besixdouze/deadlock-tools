@@ -35,8 +35,8 @@ internal sealed class CliArgs
           export <hero> --out <folder> [--clips a,b,c | --no-clips] [--include-hidden] [--keep-every-frame] [--overwrite]
                  [--start-clip] [--rest-weapon] [--send [the options of send]]
                                       Write a glTF package. Without --clips, every graph clip.
-                                      Blender shows the hero in the A pose with the weapon hidden until a clip
-                                      plays (--rest-weapon: keep the weapon where the game binds it;
+                                      Blender shows the hero in the A pose with the weapon and held items hidden
+                                      until a clip plays (--rest-weapon: keep them where the game leaves them;
                                       --start-clip: play the start clip instead of the A pose).
                                       --send: then send it to the open Blender, Unreal Engine or Unity, as send does.
           export <prop> --prop --out <folder> [the same options]

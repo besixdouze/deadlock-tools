@@ -118,17 +118,19 @@ public class PackageValidatorTests
     [TearDown]
     public void Delete() => Directory.Delete(folder, recursive: true);
 
-    /// <summary>Two skinned meshes on one skin, one moving clip, one image: what a good package looks like.</summary>
+    /// <summary>Three skinned meshes on one skin, one moving clip, one image: what a good package looks like.</summary>
     private static JsonObject Gltf() => JsonNode.Parse("""
         {
           "nodes": [
             { "name": "root", "children": [1] }, { "name": "spine" },
-            { "name": "gun", "mesh": 0, "skin": 0 }, { "name": "body", "mesh": 1, "skin": 0 }
+            { "name": "gun", "mesh": 0, "skin": 0 }, { "name": "body", "mesh": 1, "skin": 0 },
+            { "name": "book", "mesh": 2, "skin": 0 }
           ],
           "skins": [ { "joints": [0, 1] } ],
           "meshes": [
             { "name": "example.gun", "primitives": [ { "attributes": { "POSITION": 0, "JOINTS_0": 1, "WEIGHTS_0": 2 } } ] },
-            { "name": "example.body", "primitives": [ { "attributes": { "POSITION": 0, "JOINTS_0": 1, "WEIGHTS_0": 2 } } ] }
+            { "name": "example.body", "primitives": [ { "attributes": { "POSITION": 0, "JOINTS_0": 1, "WEIGHTS_0": 2 } } ] },
+            { "name": "example.book", "primitives": [ { "attributes": { "POSITION": 0, "JOINTS_0": 1, "WEIGHTS_0": 2 } } ] }
           ],
           "accessors": [ { "count": 3 }, { "count": 3 }, { "count": 3 }, { "count": 56 }, { "count": 56 }, { "count": 1 } ],
           "animations": [ {
@@ -196,12 +198,13 @@ public class PackageValidatorTests
         File.Delete(Path.Combine(folder, "example_color.png"));
         var gltf = Gltf();
         gltf["meshes"]![1]!["name"] = "renamed";
+        gltf["meshes"]![2]!["name"] = "renamed too";
         gltf["animations"]![0]!["name"] = "other";
         SaveGltf(gltf);
 
         var problems = PackageValidator.Check(folder).Problems;
         Assert.That(problems, Has.Some.Contains("Missing image files: example_color.png"));
-        Assert.That(problems, Has.Some.Contains("meshes the glTF lacks: example.body"));
+        Assert.That(problems, Has.Some.Contains("meshes the glTF lacks: example.body, example.book"));
         Assert.That(problems, Has.Some.Contains("clips the glTF lacks"));
         Assert.That(problems, Has.Some.Contains("start clip"));
     }

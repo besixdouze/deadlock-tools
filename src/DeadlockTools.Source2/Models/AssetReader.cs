@@ -13,12 +13,12 @@ namespace DeadlockTools.Source2.Models;
 internal static class AssetReader
 {
     /// <param name="clips">Finds the model's clips, and adds a warning when it should have some and has none.</param>
-    /// <param name="weapon">Finds the weapon among the model's meshes, and adds a warning when there should be one.</param>
+    /// <param name="weapon">Finds the weapon and the other held items among the model's meshes, and adds a warning when there should be a weapon.</param>
     public static HeroDetail Read(
         GameSession session,
         HeroSummary asset,
         Func<LoadedModel, List<string>, IReadOnlyList<ClipInfo>> clips,
-        Func<LoadedModel, IReadOnlyList<BoneRef>, List<string>, WeaponResult> weapon,
+        Func<LoadedModel, IReadOnlyList<BoneRef>, IReadOnlyList<ClipInfo>, List<string>, (WeaponResult Weapon, IReadOnlyList<WeaponPart> HeldItems)> weapon,
         IReadOnlyList<string> relatedModels,
         CancellationToken ct)
     {
@@ -31,7 +31,7 @@ internal static class AssetReader
         var found = clips(model, warnings);
         ct.ThrowIfCancellationRequested();
 
-        var weaponResult = weapon(model, bones, warnings);
+        var (weaponResult, heldItems) = weapon(model, bones, found, warnings);
         var materials = model.Meshes.SelectMany(static m => m.Materials).Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(material => MaterialReader.Read(session, material, warnings))
             .ToList();
@@ -47,6 +47,7 @@ internal static class AssetReader
             materials,
             relatedModels,
             [.. model.Model.AnimGraph2References.Select(static r => r.GraphPath).Distinct(StringComparer.OrdinalIgnoreCase)],
-            warnings);
+            warnings,
+            heldItems);
     }
 }

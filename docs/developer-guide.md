@@ -39,6 +39,9 @@ lists every command. The app is `src/DeadlockTools.App/bin/Debug/net11.0-windows
    on, climbed up to the limb. 50% or more is High; a name hint on the mesh or the section's own material is Medium.
    `weapon_meshes` in overrides.json replaces the result; `[]` means "has no weapon mesh". `deadlock-tools hero <id>`
    prints every score and its reason.
+   `HeldItems` (Core, pure) finds what a hero carries besides the weapon, such as Abrams's book: the game leaves it at
+   the feet in the bind pose, so its material sections climb much further than the body from there to the first frame of
+   the start clip (`Skeletons/PoseReader`). `held_items` in overrides.json replaces the result; `[]` means nothing.
 4. `GltfPackageExporter` (`Source2/Export`) runs VRF's `GltfModelExporter` with the full clip names as the filter,
    removes the physics glTF, turns the tangents' sign (`GltfTangents`), works out colours as the game's shader does:
    surfaces and the colours painted on the mesh (`GltfColors`), textures that repeat (`GltfRepeats`), glow and the
@@ -119,9 +122,10 @@ cannot be exported. A file that exists but fails to load stays an error.
 - **Graph clips only.** `GetAllAnimations` also returns legacy sequences with the same leaf names, so the filter uses
   full names.
 - **Clips may drive part of a rig.** Mo & Krill clips share one skeleton, yet 11 move only Krill.
-- **Bind pose is not a clip.** The preview's A pose button shows it. Some weapons lie at the feet in the bind pose; the start clip
+- **Bind pose is not a clip.** The preview's A pose button shows it. Some weapons and held items lie at the feet in it; the start clip
   (`StartClip.Choose`) is never the bind pose. Blender opens on the bind pose (manifest `start_pose: rest`) and hides
-  the weapon there unless the export asked otherwise (`rest_pose_weapon`); the app's viewport opens on the start clip.
+  the weapon and `held_items` there unless the export asked otherwise (`rest_pose_weapon`); the app's viewport opens on
+  the start clip and hides the same parts in its A pose.
 - Booleans in vdata are text "0"/"1"; textures can genuinely be 1 x 1.
 - **Never delete a package to replace it.** The export folder is in Documents by default, and OneDrive marks the
   folders it syncs read-only: Windows then deletes the files and refuses the folder, which once left an export
@@ -139,7 +143,7 @@ A separate program, GPL-3.0-or-later, packaged as a Blender 5.2 extension (`blen
 | File | Job |
 | --- | --- |
 | `package.py` | Reads and checks `manifest.json`; pure Python, names every problem. Unknown keys are ignored within schema 1 |
-| `importer.py` | One collection per hero; every clip one action named `action_name`, with a fake user; the A pose after import (`show_rest_pose`, hiding the weapon if the package asks) or the start clip playing with its slot; weapon toggle; frame-rate rule |
+| `importer.py` | One collection per hero; every clip one action named `action_name`, with a fake user; the A pose after import (`show_rest_pose`, hiding the weapon and held items if the package asks) or the start clip playing with its slot; weapon toggle; frame-rate rule |
 | `map_import.py` | Reads a map's glTF into numpy arrays; one collection per kind of object, the skyline hidden; removes everything again when a file is bad |
 | `listener.py` | HTTP on 127.0.0.1, random port, token in `%LOCALAPPDATA%\DeadlockTools\blender.json`; never touches bpy |
 | `jobs.py` | A `bpy.app.timers` callback takes queued requests and imports them on the main thread |
@@ -351,7 +355,7 @@ The schema version is in `IndexStore`; bump it when the tables change, and the c
 ## Overrides
 
 `data/overrides.json` (schema `schemas/overrides.schema.json`) holds data corrections only: display name, hidden,
-weapon parts, default clip, notes, plus `last_tested_build` and `revision`. `OverridesFile.Validate` rejects
+weapon parts, held items, default clip, notes, plus `last_tested_build` and `revision`. `OverridesFile.Validate` rejects
 anything that is not data (paths outside the game, `..`, odd hero IDs, oversized files).
 
 At startup `OverridesProvider` reads the bundled copy, the last good copy in the data folder and, if a URL is set

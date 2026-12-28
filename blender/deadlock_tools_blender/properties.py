@@ -23,7 +23,7 @@ class DEADLOCK_TOOLS_PG_clip(PropertyGroup):
 
 class DEADLOCK_TOOLS_PG_weapon_part(PropertyGroup):
     object: PointerProperty(type=bpy.types.Object)
-    material: StringProperty(description="Material of the weapon faces inside the mesh; empty for the whole mesh")
+    material: StringProperty(description="Material of the part's faces inside the mesh; empty for the whole mesh")
     hidden_by_default: BoolProperty()
 
 
@@ -57,14 +57,17 @@ class DEADLOCK_TOOLS_PG_hero(PropertyGroup):
     clip_filter: StringProperty(name="Search", description="Show clips whose name or path contains these words",
                                 options={"TEXTEDIT_UPDATE"})
     weapon_parts: CollectionProperty(type=DEADLOCK_TOOLS_PG_weapon_part)
+    # What the hero carries besides the weapon (a book, a bag) and the game leaves at the feet in the A pose.
+    held_parts: CollectionProperty(type=DEADLOCK_TOOLS_PG_weapon_part)
     weapon_visible: BoolProperty(name="Show weapon", default=True, update=_weapon_visible_changed)
-    # The package's choice: hide the weapon while the hero stands in the rest (A) pose, where the game often binds
-    # it at the feet. Playing a clip shows it again.
+    # The package's choice: hide the weapon and held items while the hero stands in the rest (A) pose, where the game
+    # often leaves them at the feet. Playing a clip shows them again.
     hide_weapon_in_rest_pose: BoolProperty(name="Hide in the A pose", default=False, update=_rest_pose_weapon_changed,
-                                           description="Hide the weapon while the hero stands in the A pose, where "
-                                                       "the game binds many weapons at the feet")
+                                           description="Hide the weapon and other held items while the hero stands in "
+                                                       "the A pose, where the game leaves many of them at the feet")
     in_rest_pose: BoolProperty(description="No clip assigned: the hero stands in its bind pose")
     weapon_hidden_by_rest_pose: BoolProperty(description="The A pose hid the weapon; the next clip shows it again")
+    held_hidden_by_rest_pose: BoolProperty(description="The A pose hid the held items; the next clip shows them again")
     weapon_confidence: StringProperty()
     weapon_explanation: StringProperty()
     weapon_bones: StringProperty()

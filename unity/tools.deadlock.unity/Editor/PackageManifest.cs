@@ -52,10 +52,12 @@ namespace DeadlockTools.Unity
         public string StartClip;
         /// <summary>What the prefab shows: "rest" (the A pose) or "clip" (the start clip's first frame).</summary>
         public string StartPose = "clip";
-        /// <summary>The weapon in the rest pose: "shown" or "hidden".</summary>
+        /// <summary>The weapon and the held items in the rest pose: "shown" or "hidden".</summary>
         public string RestPoseWeapon = "shown";
         public List<PackageClip> Clips = new List<PackageClip>();
         public List<PackageMesh> Meshes = new List<PackageMesh>();
+        /// <summary>glTF names of the meshes that are, as a whole, something the hero carries besides the weapon.</summary>
+        public HashSet<string> HeldMeshes = new HashSet<string>();
 
         public static PackageManifest Load(string path)
         {
@@ -171,6 +173,16 @@ namespace DeadlockTools.Unity
                 });
             }
 
+            // Missing in packages from before the app wrote it.
+            foreach (var (item, where) in check.Objects(data, "held_items", optional: true))
+            {
+                var mesh = check.Text(item, "mesh", where);
+                if (mesh != null && check.Text(item, "material", where, optional: true) == null)
+                {
+                    package.HeldMeshes.Add(mesh);
+                }
+            }
+
             if (check.Problems.Count > 0)
             {
                 throw new ManifestException($"{FileName} is not valid: {string.Join(" ", check.Problems)}");
@@ -280,9 +292,9 @@ namespace DeadlockTools.Unity
                 return value as Dictionary<string, object> ?? new Dictionary<string, object>();
             }
 
-            public IEnumerable<(Dictionary<string, object> Item, string Where)> Objects(Dictionary<string, object> from, string key)
+            public IEnumerable<(Dictionary<string, object> Item, string Where)> Objects(Dictionary<string, object> from, string key, bool optional = false)
             {
-                var value = Get(from, key, "", false);
+                var value = Get(from, key, "", optional);
                 if (!(value is List<object> list))
                 {
                     if (value != null)

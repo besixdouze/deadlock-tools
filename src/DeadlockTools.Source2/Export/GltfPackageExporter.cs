@@ -282,11 +282,12 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
             .ToList();
 
         var gltfMaterials = materials.Select(static m => m.Name).ToList();
-        var parts = detail.Weapon.Parts
+        List<ManifestWeaponPart> InGltf(IReadOnlyList<WeaponPart> found) => [.. found
             .Select(p => (Part: p, Mesh: meshes.FirstOrDefault(m => m.SourceName.Equals(p.Mesh, StringComparison.OrdinalIgnoreCase))))
             .Where(static x => x.Mesh is not null)
-            .Select(x => new ManifestWeaponPart(x.Mesh!.GltfName, x.Part.Material is null ? null : MatchGltfMaterial(x.Part.Material, gltfMaterials) ?? x.Part.Material))
-            .ToList();
+            .Select(x => new ManifestWeaponPart(x.Mesh!.GltfName, x.Part.Material is null ? null : MatchGltfMaterial(x.Part.Material, gltfMaterials) ?? x.Part.Material))];
+
+        var parts = InGltf(detail.Weapon.Parts);
 
         var weapon = new ManifestWeapon(
             [.. parts.Select(static p => p.Mesh).Distinct()],
@@ -317,6 +318,7 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
             RestPoseWeapon = request.RestPoseWeapon,
             Clips = manifestClips,
             Weapon = weapon,
+            HeldItems = InGltf(detail.HeldItems),
             Meshes = meshes,
             Materials = materials,
             Warnings = [.. warnings.Distinct()],

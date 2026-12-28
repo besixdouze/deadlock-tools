@@ -74,7 +74,7 @@ public sealed record AppSettings
     /// <summary>The longest side of a map's pictures in pixels; 0 keeps the game's own size.</summary>
     public int MapTextureSize { get; init; } = Maps.MapRules.DefaultTextureSize;
 
-    /// <summary>Keep the weapon visible in the rest (A) pose in Blender, where the game binds it.</summary>
+    /// <summary>Keep the weapon and the other held items visible in the rest (A) pose, where the game leaves many at the feet.</summary>
     public bool ShowWeaponInRestPose { get; init; }
 
     /// <summary>How the hero screen's viewport looks.</summary>

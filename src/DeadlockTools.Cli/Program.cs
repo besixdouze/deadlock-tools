@@ -434,6 +434,7 @@ internal static class Commands
         Console.WriteLine($"Bones: {detail.BoneCount}; roots: {string.Join(", ", detail.RootBones)}");
         Console.WriteLine($"Graphs: {string.Join(", ", detail.AnimationGraphs)}");
         Console.WriteLine($"Weapon: {(detail.Weapon.Parts.Count > 0 ? string.Join(", ", detail.Weapon.Parts) : "not found")} [{detail.Weapon.Confidence}] bones {string.Join(", ", detail.Weapon.Bones)}");
+        Console.WriteLine($"Other held items: {(detail.HeldItems.Count > 0 ? string.Join(", ", detail.HeldItems) : "none")}");
         Console.WriteLine();
         Console.WriteLine($"{"Group",-14} {"Clip",-44} {"Frames",6} {"FPS",5} {"Length",7}  Flags{(verbose ? "                Skeleton" : "")}");
 
@@ -505,6 +506,7 @@ internal static class Commands
         {
             Console.WriteLine($"        weapon bones under {source.Root}: {source.Why}");
         }
+        Console.WriteLine($"Other held items: {(detail.HeldItems.Count > 0 ? string.Join(", ", detail.HeldItems) : "none")}");
         Console.WriteLine($"Related models: {(detail.RelatedModels.Count > 0 ? string.Join(", ", detail.RelatedModels) : "none")}");
         Console.WriteLine();
         foreach (var material in detail.Materials)

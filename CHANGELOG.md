@@ -11,6 +11,8 @@ opened in Blender one by one.
 - Browse every released hero, with the game's own names, portraits and art read from your install.
 - Preview a hero in 3D, in full detail at every size, with any of its animations, the weapon on or off, minimal or
   studio look, or in its A pose without an animation.
+- In the A pose the game leaves weapons and other held items, such as Abrams's book or Harrow's bag, at the feet. They are
+  hidden there, in the preview and in Blender, until an animation plays. One setting shows them.
 - Export a hero with the clips you pick as glTF 2.0 plus a manifest, rigged, into a folder or straight into an
   open Blender with the add-on.
 - Props: about 5,700 other models of the game, such as camp creatures, troopers, crates, pickups, scenery and building

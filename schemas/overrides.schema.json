@@ -22,6 +22,11 @@
             "description": "Weapon parts as mesh or mesh:material. null: detect. []: the hero has no weapon mesh.",
             "items": { "type": "string", "pattern": "^[A-Za-z0-9_.\\- ]{1,128}(:[A-Za-z0-9_.\\- ]{1,128})?$" }
           },
+          "held_items": {
+            "type": ["array", "null"],
+            "description": "What the hero carries besides the weapon and the game leaves at the feet in the A pose, as mesh or mesh:material. null: detect. []: nothing.",
+            "items": { "type": "string", "pattern": "^[A-Za-z0-9_.\\- ]{1,128}(:[A-Za-z0-9_.\\- ]{1,128})?$" }
+          },
           "default_clip": { "type": ["string", "null"], "pattern": "^[A-Za-z0-9_./+\\-]{1,260}$", "description": "Clip name or game path to play first; never '..' or an absolute path." },
           "notes": { "type": "string", "maxLength": 2000 }
         }

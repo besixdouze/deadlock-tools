@@ -50,7 +50,7 @@ class Clip:
 @dataclass(frozen=True)
 class WeaponPart:
     mesh: str
-    material: str | None  # None: the whole mesh is the weapon
+    material: str | None  # None: the whole mesh
 
 
 @dataclass(frozen=True)
@@ -86,10 +86,12 @@ class Package:
     gltf_path: str
     start_clip: str | None
     clips: list = field(default_factory=list)
-    # What to show after import: "rest" (the A pose) or "clip" (the start clip); and the weapon in the rest pose.
+    # What to show after import: "rest" (the A pose) or "clip" (the start clip); and the weapon and held items in the rest pose.
     start_pose: str = "clip"
     rest_pose_weapon: str = "shown"
     weapon: Weapon | None = None
+    # WeaponParts the hero carries besides the weapon and the game leaves at the feet in the rest pose.
+    held_items: list = field(default_factory=list)
     meshes: list = field(default_factory=list)
     materials: list = field(default_factory=list)
     warnings: list = field(default_factory=list)
@@ -195,25 +197,19 @@ def parse(data, manifest_path):
         problems.append(f"rest_pose_weapon {rest_pose_weapon!r} is not one of {', '.join(REST_POSE_WEAPON)}.")
 
     w = check.obj(data, "weapon")
-    parts = []
-    for i, item in enumerate(check.array(w, "parts", where="weapon")):
-        where = f"weapon.parts[{i}]"
-        if not isinstance(item, dict):
-            problems.append(f"{where} must be an object.")
-            continue
-        parts.append(WeaponPart(check.string(item, "mesh", where=where),
-                                check.string(item, "material", where=where, optional=True)))
     confidence = check.string(w, "confidence", where="weapon")
     if confidence is not None and confidence not in CONFIDENCES:
         problems.append(f"weapon.confidence {confidence!r} is not one of {', '.join(CONFIDENCES)}.")
     weapon = Weapon(
         meshes=check.strings(w, "meshes", where="weapon"),
-        parts=parts,
+        parts=_parts(check, check.array(w, "parts", where="weapon"), "weapon.parts"),
         bones=check.strings(w, "bones", where="weapon"),
         confidence=confidence,
         explanation=check.string(w, "explanation", where="weapon", allow_empty=True),
         related_models=check.strings(w, "related_models", where="weapon"),
     )
+    # Optional: packages from before this field list none.
+    held_items = _parts(check, check.array(data, "held_items") if "held_items" in data else [], "held_items")
 
     meshes = []
     for i, item in enumerate(check.array(data, "meshes")):
@@ -234,8 +230,21 @@ def parse(data, manifest_path):
     return Package(manifest_path=os.path.abspath(manifest_path), folder=folder, schema=schema,
                    app_version=app_version, game_build=game_build, tested_build=tested_build, parser=parser,
                    hero_id=hero_id, hero_name=hero_name, hero_model=hero_model, gltf_path=gltf_path,
-                   start_clip=start_clip, clips=clips, weapon=weapon, meshes=meshes, materials=materials,
-                   warnings=warnings, start_pose=start_pose, rest_pose_weapon=rest_pose_weapon, kind=kind)
+                   start_clip=start_clip, clips=clips, weapon=weapon, held_items=held_items, meshes=meshes,
+                   materials=materials, warnings=warnings, start_pose=start_pose, rest_pose_weapon=rest_pose_weapon, kind=kind)
+
+
+def _parts(check, items, name):
+    """Pieces of the weapon or other held items: a whole mesh, or the faces of one material inside it."""
+    parts = []
+    for i, item in enumerate(items):
+        where = f"{name}[{i}]"
+        if not isinstance(item, dict):
+            check.problems.append(f"{where} must be an object.")
+            continue
+        parts.append(WeaponPart(check.string(item, "mesh", where=where),
+                                check.string(item, "material", where=where, optional=True)))
+    return parts
 
 
 def _inside(folder, relative, problems):
