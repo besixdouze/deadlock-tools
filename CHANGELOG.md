@@ -9,7 +9,8 @@ First version, tested against Deadlock build 6965: all 42 released heroes with e
 opened in Blender one by one.
 
 - Browse every released hero, with the game's own names, portraits and art read from your install.
-- Preview a hero in 3D with any of its animations, the weapon on or off, minimal or studio look.
+- Preview a hero in 3D, in full detail at every size, with any of its animations, the weapon on or off, minimal or
+  studio look, or in its A pose without an animation.
 - Export a hero with the clips you pick as glTF 2.0 plus a manifest, rigged, into a folder or straight into an
   open Blender with the add-on.
 - Props: about 5,700 other models of the game, such as camp creatures, troopers, crates, pickups, scenery and building
@@ -21,8 +22,10 @@ opened in Blender one by one.
 - Export options: which clips start ticked, every frame or only the needed ones, and how Blender takes the hero
   (A pose or a clip, bone direction, at the 3D cursor, timeline, frame rate).
 - Animations that the game names but does not have are marked as such.
-- Glowing parts are lit as the game does it, from the surface's own colour: Viscous is green and Mina's umbrella red. In
-  Blender, Solid view with texture colours shows every hero's surface.
+- Colours as the game shows them: its own contrast, saturation, brightness and tint, and the colours painted on hair,
+  skin and metal. Glowing parts are lit from the surface's own colour. In Blender, Solid view with texture colours shows
+  every hero's surface.
+- Glass and lenses are see-through: Paige's glasses, Dynamo's helmet, and Viscous with his skeleton inside.
 - See what the last game patch changed, and a console with the app's log.
 - Help (F1) with keys, answers and a report to paste into an issue; a Debug section in Settings.
 - Send a hero into an open Unreal Engine project with the plugin: one skeletal mesh, its skeleton, materials,

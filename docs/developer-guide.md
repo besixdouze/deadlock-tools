@@ -8,7 +8,7 @@ How Deadlock Tools reads the game, what it writes, and where to fix things when 
 ```
 dotnet build DeadlockTools.slnx
 dotnet test tests/DeadlockTools.Tests                                   # unit + architecture; game tests skip
-$env:DEADLOCK_TOOLS_GAME_DIR="D:\Program Files\Steam Library\steamapps\common\Deadlock"
+$env:DEADLOCK_TOOLS_GAME_DIR="C:\Program Files (x86)\Steam\steamapps\common\Deadlock"
 dotnet test tests/DeadlockTools.Tests --filter Category=RequiresGame    # needs the game, about 10 s
 $env:DEADLOCK_TOOLS_BLENDER="C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
 dotnet test tests/DeadlockTools.Tests --filter Category=RequiresBlender # add-on tests in Blender, about 12 s
@@ -40,10 +40,11 @@ lists every command. The app is `src/DeadlockTools.App/bin/Debug/net11.0-windows
    `weapon_meshes` in overrides.json replaces the result; `[]` means "has no weapon mesh". `deadlock-tools hero <id>`
    prints every score and its reason.
 4. `GltfPackageExporter` (`Source2/Export`) runs VRF's `GltfModelExporter` with the full clip names as the filter,
-   removes the physics glTF, turns the tangents' sign (`GltfTangents`), works out the light of glowing materials as the
-   game's shader does (`GltfGlow`; VRF writes only the mask), renames animation names the glTF importer would cut (below), writes extra textures, the manifest
-   and `report.md` into a `.partial` folder, then moves it into place. A failed or cancelled export leaves no folder
-   that looks finished.
+   removes the physics glTF, turns the tangents' sign (`GltfTangents`), works out colours as the game's shader does:
+   surfaces and the colours painted on the mesh (`GltfColors`), textures that repeat (`GltfRepeats`), glow and the
+   surface under it (`GltfGlow`) and see-through parts (`GltfSeeThrough`). Each starts from the one before. VRF writes the textures as they are. It renames
+   animation names the glTF importer would cut (below), writes extra textures, the manifest and `report.md` into a
+   `.partial` folder, then moves it into place. A failed or cancelled export leaves no folder that looks finished.
 5. The Blender add-on (`blender/deadlock_tools_blender`, below) imports the package: File > Import, or the app's
    `send`. `doctor --blender` imports through it too.
 
@@ -118,7 +119,7 @@ cannot be exported. A file that exists but fails to load stays an error.
 - **Graph clips only.** `GetAllAnimations` also returns legacy sequences with the same leaf names, so the filter uses
   full names.
 - **Clips may drive part of a rig.** Mo & Krill clips share one skeleton, yet 11 move only Krill.
-- **Bind pose is not a clip.** Some weapons lie at the feet in the bind pose; the start clip
+- **Bind pose is not a clip.** The preview's A pose button shows it. Some weapons lie at the feet in the bind pose; the start clip
   (`StartClip.Choose`) is never the bind pose. Blender opens on the bind pose (manifest `start_pose: rest`) and hides
   the weapon there unless the export asked otherwise (`rest_pose_weapon`); the app's viewport opens on the start clip.
 - Booleans in vdata are text "0"/"1"; textures can genuinely be 1 x 1.
@@ -258,7 +259,9 @@ Rules:
   material that changed since the last send is kept (its fingerprint is in the importer's `userData`) and the answer
   names it; delete the file to get the game's version again.
 - **Limits, said in the answer's warnings:** the Built-in pipeline's Standard shader shows two-sided materials from
-  the front only, and the three stock shaders ignore vertex colours.
+  the front only, and in HDRP a part with colours painted on the mesh gets their average, because the Lit shaders ignore
+  a mesh's colours. In the other two pipelines such a part gets the particle shader, which is the same surface and
+  shows them.
 - Raise the version in `[ScriptedImporter(1, ...)]` when a change must re-import heroes already in projects.
 
 `unity/tests/BatchTests.cs` runs inside Unity: `Import` checks clips, skinning, rest pose, materials, avatar, played-back
@@ -295,6 +298,8 @@ client Unreal Engine and Unity share.
 - The hero screen's viewport has two looks (`AppSettings.ViewportStyle`): minimal renders with
   `ViewportOptions.Transparent` (no 2D sky, a zero-alpha clear, premultiplied frames shown over the page's art) and
   studio with the renderer's background and grid. `ViewportRenderTests` checks the alpha off-screen.
+- The preview draws the full model at every size (`SetOverrideLod(0)`), as it is exported. Left alone, VRF swaps in the
+  game's simpler models when a hero is small on screen, and the weapon's parts are not known by name in those.
 - The timeline and the toolbar sit at the bottom in both looks and no button moves between them: what does not apply
   is disabled, not hidden.
 - Layouts follow the window through container queries in `Theme/Styles.axaml`: `page` (a page's `ScrollViewer`;
@@ -415,7 +420,8 @@ installed app. Uninstall with `%LOCALAPPDATA%\DeadlockToolsApp\Update.exe uninst
 | `UnsupportedFormat` or `CorruptedResource` on files that load in the game | newer ValveResourceFormat: update `ValveResourceFormat` and `ValveResourceFormat.Renderer` together in `Directory.Packages.props`, check every VRF call against `reference/vrf` at the new tag, fix compile errors in Source2 (and Viewport) only |
 | `MissingDependency`, `BrokenRelationship` | read the hero with `deadlock-tools hero <id>` and `clips <id> -v`; usually a moved file, a code fix in the Source2 folder for that format |
 | `ExportConversion` | `Source2/Export` or `Source2/Textures` |
-| A part is white, too bright or dark in every program, but right in the app's preview | the material's numbers in the glTF's `extras.vmat`, against VRF's `pbr.frag.slang`; the glow is in `Source2/Export/GltfGlow.cs` |
+| A part is white, too bright or dark in every program, but right in the app's preview | the material's numbers in the glTF's `extras.vmat`, against VRF's `pbr.frag.slang`; the maths is in `Source2/Export/GltfColors.cs`, `GltfRepeats.cs`, `GltfGlow.cs` and `GltfSeeThrough.cs` |
+| Hair, skin or metal is white in Unity only | a shader that ignores the mesh's own colours (`COLOR_0`): `HeroMaterials.Make` picks one that shows them |
 | An export says the earlier one "is in use by another program", or a `.<Hero>_<build>.old-…` folder stays behind | `Core/Export/PackageFolders.cs` and `Core/FolderTree.cs`; close the program that holds the files (a sync client, a file window, Blender or Unreal Engine) and export again, which also clears the leftover |
 | `BlenderImport` | `blender/deadlock_tools_blender/importer.py` (a Blender change), `tools/blender/` (the checks) and the package contract (`schemas/manifest.schema.json`, bump `schema` when breaking) |
 | `send` cannot reach Blender | `deadlock-tools blender status`; the add-on panel shows whether it listens |

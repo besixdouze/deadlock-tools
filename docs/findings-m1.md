@@ -97,7 +97,7 @@ validates, keeps the highest valid revision, and falls back to the last good cop
 
 ```
 dotnet test tests/DeadlockTools.Tests                                         # 135 passed, 6 skipped
-$env:DEADLOCK_TOOLS_GAME_DIR="D:\Program Files\Steam Library\steamapps\common\Deadlock"
+$env:DEADLOCK_TOOLS_GAME_DIR="C:\Program Files (x86)\Steam\steamapps\common\Deadlock"
 dotnet test tests/DeadlockTools.Tests --filter Category=RequiresGame          # 7 passed
 deadlock-tools doctor --offline --blender "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --update-baseline
 deadlock-tools doctor --offline --blender "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"   # clean, exit 0
