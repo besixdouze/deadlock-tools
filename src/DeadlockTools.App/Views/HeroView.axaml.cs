@@ -71,10 +71,13 @@ public sealed partial class HeroView : UserControl
         {
             control.Transparent = !model!.StudioViewport;
         }
-        else if (e.PropertyName == nameof(HeroViewModel.Previewed) && model?.Previewed is { } row && !ReferenceEquals(ClipList.SelectedItem, row))
+        else if (e.PropertyName == nameof(HeroViewModel.Previewed) && !ReferenceEquals(ClipList.SelectedItem, model?.Previewed))
         {
-            ClipList.SelectedItem = row;
-            ClipList.ScrollIntoView(row);
+            ClipList.SelectedItem = model?.Previewed;
+            if (model?.Previewed is { } row)
+            {
+                ClipList.ScrollIntoView(row);
+            }
         }
     }
 
@@ -134,7 +137,7 @@ public sealed partial class HeroView : UserControl
                 ClipSearchBox.Focus();
                 ClipSearchBox.SelectAll();
                 break;
-            case Key.Space when !typing && model.HasClip:
+            case Key.Space when !typing && (model.HasClip || model.InRestPose):
                 model.TogglePlayCommand.Execute(null);
                 break;
             case Key.OemComma when !typing:

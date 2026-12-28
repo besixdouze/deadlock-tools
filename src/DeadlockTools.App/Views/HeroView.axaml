@@ -123,7 +123,11 @@
             <ToggleButton Content="Wireframe" IsChecked="{Binding Wireframe}" />
             <ToggleButton Content="Skeleton" IsVisible="{Binding HasSkeleton}" IsChecked="{Binding ShowSkeleton}" ToolTip.Tip="Draws the bones over the model" />
             <ToggleButton Content="Textures" IsChecked="{Binding ShowTextures}" ToolTip.Tip="Off shows the shading without colour textures" />
-            <ToggleButton Content="Weapon" IsVisible="{Binding IsHero}" IsChecked="{Binding ShowWeapon}" ToolTip.Tip="Shows or hides the meshes found as the weapon" />
+            <ToggleButton Content="Weapon" IsVisible="{Binding IsHero}" IsChecked="{Binding ShowWeapon}" IsEnabled="{Binding !InRestPose}"
+                          ToolTip.Tip="Shows or hides the meshes found as the weapon. In the A pose, the box under Export decides" ToolTip.ShowOnDisabled="True" />
+            <Border Classes="vdivider divider" Margin="4,4" IsVisible="{Binding IsHero}" />
+            <ToggleButton Content="A pose" IsVisible="{Binding IsHero}" IsChecked="{Binding InRestPose}"
+                          ToolTip.Tip="The hero without an animation, as Blender opens it. Click again, or pick a clip, to play" />
             <Border Classes="vdivider divider" Margin="4,4" />
             <ToggleButton Content="Studio" IsChecked="{Binding StudioViewport}"
                           ToolTip.Tip="A framed viewport with a background and floor grid. Off: the model alone over the page" />
@@ -208,7 +212,7 @@
               <CheckBox Content="Include hidden meshes" IsChecked="{Binding IncludeHidden}"
                         ToolTip.Tip="Also exports meshes the default body group hides (alternate heads, effects). They arrive hidden in Blender." />
               <CheckBox Content="Weapon in the A pose" IsVisible="{Binding IsHero}" IsChecked="{Binding WeaponInRestPose}"
-                        ToolTip.Tip="Blender opens the hero in the A pose. The game binds many weapons at the feet there, so by default the weapon stays hidden until a clip plays." />
+                        ToolTip.Tip="For Blender and for the A pose in the preview. The game binds many weapons at the feet there, so by default the weapon stays hidden until a clip plays." />
               <TextBlock Classes="secondary" Text="{Binding ExportNote, Converter={x:Static views:SoftBreaks.Instance}}" TextWrapping="Wrap" />
               <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ExportCommand}"
                       ToolTip.Tip="Writes glTF, textures and manifest.json; sends them to Blender, Unreal Engine or Unity when its add-on or plugin is connected">

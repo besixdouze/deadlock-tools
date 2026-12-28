@@ -95,7 +95,106 @@ public class ViewportRenderTests
         });
     }
 
+    /// <summary>The A pose button: a clip moves the hero, the rest pose brings back exactly what the model showed before any clip.</summary>
+    [Test]
+    public async Task TheRestPoseComesBackAfterAClip()
+    {
+        using var session = GameSession.Open(install!);
+        var detail = new HeroCatalog(session).Load("hero_haze");
+        var idle = StartClip.Choose(detail.Clips, null) ?? throw new AssertionException("Haze has no start clip.");
+
+        using var viewport = new HeroViewport(install!, ViewportPresentation.Offscreen, NullLogger.Instance);
+        byte[]? latest = null;
+        viewport.FrameReady += (_, frame) =>
+        {
+            if (frame.Width == Width && frame.Height == Height)
+            {
+                Volatile.Write(ref latest, (byte[])frame.Pixels.Clone());
+            }
+
+            frame.Release();
+        };
+
+        viewport.Start();
+        await viewport.Ready.WaitAsync(TimeSpan.FromSeconds(30));
+        viewport.Resize(Width, Height);
+        await viewport.LoadAsync(detail, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(60));
+        viewport.SetOptions(ViewportOptions.Default with { Grid = false, Transparent = true });
+
+        async Task<HashSet<int>> Shape()
+        {
+            await Task.Delay(1200);
+            var pixels = Volatile.Read(ref latest) ?? throw new AssertionException("No frame arrived.");
+            return [.. Enumerable.Range(0, Width * Height).Where(p => pixels[p * 4 + 3] > 128)];
+        }
+
+        static double Overlap(HashSet<int> a, HashSet<int> b) => a.Intersect(b).Count() / (double)a.Union(b).Count();
+
+        var before = await Shape();
+        await viewport.PlayAsync(idle.Path, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+        var moving = await Shape();
+        Assert.That(viewport.Playback.FrameCount, Is.GreaterThan(1));
+        await viewport.ShowRestPoseAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+        var after = await Shape();
+        TestContext.Out.WriteLine($"overlap with the first picture: clip {Overlap(before, moving):0.00}, rest pose {Overlap(before, after):0.00}");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewport.Playback.ClipPath, Is.Null);
+            Assert.That(viewport.Playback.FrameCount, Is.Zero);
+            Assert.That(viewport.Playback.Playing, Is.False);
+            Assert.That(Overlap(before, moving), Is.LessThan(0.8), "the clip is another pose");
+            Assert.That(Overlap(before, after), Is.GreaterThan(0.98), "the rest pose is the one the model came with");
+        });
+    }
+
     /// <summary>The Props page's pictures: one renderer draws model after model, each alone on a clear background.</summary>
+    /// <summary>
+    /// The game draws a simpler model when a hero is small on screen. The weapon is known by the parts of the full one, so in a small
+    /// window the renderer's own choice brought Paige's books back.
+    /// </summary>
+    [Test]
+    public async Task TheWeaponStaysHiddenInASmallWindow()
+    {
+        using var session = GameSession.Open(install!);
+        var detail = new HeroCatalog(session).Load("hero_bookworm");
+
+        using var viewport = new HeroViewport(install!, ViewportPresentation.Offscreen, NullLogger.Instance);
+        byte[]? latest = null;
+        viewport.FrameReady += (_, frame) =>
+        {
+            if (frame.Width == Width / 2 && frame.Height == Height / 2)
+            {
+                Volatile.Write(ref latest, (byte[])frame.Pixels.Clone());
+            }
+
+            frame.Release();
+        };
+
+        viewport.Start();
+        await viewport.Ready.WaitAsync(TimeSpan.FromSeconds(30));
+        viewport.Resize(Width / 2, Height / 2);
+        await viewport.LoadAsync(detail, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(60));
+
+        async Task<int> Covered(bool weapon)
+        {
+            viewport.SetOptions(ViewportOptions.Default with { Grid = false, Transparent = true, Weapon = weapon });
+            await Task.Delay(800);
+            var pixels = Volatile.Read(ref latest) ?? throw new AssertionException("No frame arrived.");
+            return Enumerable.Range(0, Width * Height / 4).Count(p => pixels[p * 4 + 3] > 128);
+        }
+
+        int[] covered = [await Covered(true), await Covered(false), await Covered(true), await Covered(false)];
+        TestContext.Out.WriteLine($"pixels with, without, with, without the books: {string.Join(", ", covered)}");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(covered[1], Is.LessThan(covered[0] * 0.95));
+            Assert.That(covered[2], Is.EqualTo(covered[0]).Within(covered[0] * 0.01));
+            Assert.That(covered[3], Is.EqualTo(covered[1]).Within(covered[0] * 0.01));
+        });
+    }
+
     [Test]
     public async Task OneRendererTakesPicturesOfManyProps()
     {

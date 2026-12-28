@@ -36,6 +36,8 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     private IDisposable? drawingAhead;
     private List<ClipRowViewModel> rows = [];
     private bool applyingPlayback;
+    private bool startingClip;
+    private ClipRowViewModel? beforeRestPose;
 
     public HeroViewModel(AppServices services, HeroSummary hero, MainViewModel main)
     {
@@ -143,6 +145,29 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
         if (value is { Clip.Loaded: true })
         {
             _ = PlayAsync(value);
+        }
+    }
+
+    /// <summary>
+    /// The hero without a clip, as the artists bound it to its bones. Playing a clip turns it off; turning it off plays the
+    /// clip that was on before.
+    /// </summary>
+    [ObservableProperty]
+    private bool inRestPose;
+
+    partial void OnInRestPoseChanged(bool value)
+    {
+        ApplyOptions();
+        if (value)
+        {
+            // No clip is the current one now, so a click on any clip plays it, the last one too.
+            beforeRestPose = Previewed;
+            Previewed = null;
+            _ = ShowRestPoseAsync();
+        }
+        else if (!startingClip)
+        {
+            Previewed = beforeRestPose;
         }
     }
 
@@ -333,7 +358,11 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
 
     partial void OnIncludeHiddenChanged(bool value) => services.UpdateSettings(s => s with { IncludeHiddenMeshes = value });
 
-    partial void OnWeaponInRestPoseChanged(bool value) => services.UpdateSettings(s => s with { ShowWeaponInRestPose = value });
+    partial void OnWeaponInRestPoseChanged(bool value)
+    {
+        services.UpdateSettings(s => s with { ShowWeaponInRestPose = value });
+        ApplyOptions();
+    }
 
     public async Task LoadAsync()
     {
@@ -417,12 +446,43 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
         ErrorReport = Core.Diagnostics.ErrorReport.Build(e, services.Game.State.Install?.Build, ParserInfo.Description, $"viewport {Hero.Id}");
     }
 
+    private async Task ShowRestPoseAsync()
+    {
+        if (Viewport is null)
+        {
+            return;
+        }
+
+        foreach (var r in rows)
+        {
+            r.IsPlaying = false;
+        }
+
+        ViewportStatus = null;
+        try
+        {
+            await Viewport.ShowRestPoseAsync(closing.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "The A pose of {Hero} could not be shown", Hero.Id);
+            ViewportStatus = $"The A pose could not be shown: {e.Message}";
+        }
+    }
+
     private async Task PlayAsync(ClipRowViewModel row)
     {
         if (Viewport is null)
         {
             return;
         }
+
+        startingClip = true;
+        InRestPose = false;
+        startingClip = false;
 
         foreach (var r in rows)
         {
@@ -457,7 +517,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
             FrameCount = state.FrameCount;
             Frame = state.Frame;
             Playing = state.Playing;
-            FrameText = state.FrameCount > 0 ? $"{state.Frame + 1} / {state.FrameCount}" : "No clip";
+            FrameText = state.FrameCount > 0 ? $"{state.Frame + 1} / {state.FrameCount}" : InRestPose ? "A pose" : "No clip";
             RateText = state.FrameCount > 0 ? $"{state.Fps:0.##} fps" : "";
         }
         finally
@@ -466,13 +526,24 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
         }
     });
 
-    private void ApplyOptions() => Viewport?.SetOptions(new ViewportOptions(ShowGrid, Wireframe, ShowSkeleton, ShowTextures, ShowWeapon, Transparent: !StudioViewport));
+    /// <summary>The A pose follows the export's own rule for the weapon, so the preview shows what Blender gets.</summary>
+    private void ApplyOptions() => Viewport?.SetOptions(new ViewportOptions(ShowGrid, Wireframe, ShowSkeleton, ShowTextures, InRestPose ? WeaponInRestPose : ShowWeapon, Transparent: !StudioViewport));
 
     [RelayCommand]
     private void ResetView() => Viewport?.ResetCamera();
 
     [RelayCommand]
-    private void TogglePlay() => Playing = !Playing;
+    private void TogglePlay()
+    {
+        if (InRestPose)
+        {
+            InRestPose = false;
+        }
+        else
+        {
+            Playing = !Playing;
+        }
+    }
 
     [RelayCommand]
     private void StepFrame(int delta)

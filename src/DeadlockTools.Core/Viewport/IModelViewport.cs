@@ -43,6 +43,9 @@ public interface IModelViewport : IDisposable
     /// <summary>Decodes the clip the first time, then plays it from its first frame.</summary>
     Task PlayAsync(string clipPath, CancellationToken ct);
 
+    /// <summary>Stops the clip and shows the model in its bind pose, an A pose for nearly every hero, until a clip plays.</summary>
+    Task ShowRestPoseAsync(CancellationToken ct);
+
     /// <summary>Plays or pauses. Playing a clip that stopped at its end starts it over.</summary>
     void SetPlaying(bool playing);
 

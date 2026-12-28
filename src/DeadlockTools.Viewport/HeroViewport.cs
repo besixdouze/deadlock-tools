@@ -329,6 +329,20 @@ public sealed class HeroViewport : IModelViewport
         PlayClip(clipPath);
     });
 
+    public Task ShowRestPoseAsync(CancellationToken ct) => Invoke(() =>
+    {
+        ct.ThrowIfCancellationRequested();
+        if (modelNode is null)
+        {
+            throw new InvalidOperationException("Load a hero before showing its rest pose.");
+        }
+
+        modelNode.SetAnimation(null);
+        playback = playback with { ClipPath = null };
+        dirty = true;
+        ReportPlayback(force: true);
+    });
+
     public void SetPlaying(bool playing) => Post(() =>
     {
         if (modelNode?.AnimationController is not { } controller)
@@ -664,6 +678,9 @@ public sealed class HeroViewport : IModelViewport
 
         var scene = renderer!.Scene;
         modelNode = new ModelSceneNode(scene, model);
+        // The full model at every size, as it is exported. Left alone, the renderer swaps in the game's simpler ones when the
+        // model is small on screen, and those are not in the list of weapon parts.
+        modelNode.SetOverrideLod(0);
         scene.Add(modelNode, true);
         skeletonNode = new SkeletonSceneNode(scene, modelNode.AnimationController.Pose, model.Skeleton, model.Attachments);
         scene.Add(skeletonNode, true);
