@@ -85,6 +85,19 @@ public class OverridesProviderTests
     }
 
     [Test]
+    public async Task ADownloadIsUsedWhenAnotherProgramHoldsTheKeptCopy()
+    {
+        Directory.CreateDirectory(CacheFolder);
+        await using var held = new FileStream(Path.Combine(CacheFolder, "overrides.json"), FileMode.Create, FileAccess.ReadWrite, FileShare.Read);
+        await held.WriteAsync(System.Text.Encoding.UTF8.GetBytes(Json(revision: 1, build: 6916)));
+        await held.FlushAsync();
+
+        var choice = await Provider(_ => Ok(Json(revision: 2, build: 6920))).LoadAsync(allowDownload: true, CancellationToken.None);
+        Assert.That((choice.Source, choice.File!.LastTestedBuild), Is.EqualTo(("downloaded", 6920)));
+        Assert.That(choice.Notes, Has.Some.Contains("no copy was kept"));
+    }
+
+    [Test]
     public async Task BadDownloadNeverReplacesTheLastGoodCopy()
     {
         await Provider(_ => Ok(Json(revision: 2, build: 6920))).LoadAsync(true, CancellationToken.None);

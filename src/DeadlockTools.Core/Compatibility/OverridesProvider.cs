@@ -93,7 +93,7 @@ public sealed class OverridesProvider(HttpClient http, string? url, string cache
             var json = new string(buffer, 0, read);
 
             var file = OverridesFile.Parse(json);
-            SaveLastGood(json);
+            SaveLastGood(json, notes);
             notes.Add($"Downloaded overrides revision {file.Revision} from {uri.Host}.");
             return file;
         }
@@ -113,13 +113,30 @@ public sealed class OverridesProvider(HttpClient http, string? url, string cache
         return null;
     }
 
-    /// <summary>Written to a temporary file first, so a crash never leaves half a file as the last good copy.</summary>
-    private void SaveLastGood(string json)
+    /// <summary>
+    /// Written to a temporary file first, so a crash never leaves half a file as the last good copy. The app and the
+    /// command line may do this at the same moment: each has its own temporary file, and one that loses goes on without.
+    /// </summary>
+    private void SaveLastGood(string json, List<string> notes)
     {
-        Directory.CreateDirectory(cacheFolder);
-        var temp = CachePath + ".tmp";
-        File.WriteAllText(temp, json);
-        File.Move(temp, CachePath, overwrite: true);
+        var temp = $"{CachePath}.{Environment.ProcessId}.tmp";
+        try
+        {
+            Directory.CreateDirectory(cacheFolder);
+            try
+            {
+                File.WriteAllText(temp, json);
+                File.Move(temp, CachePath, overwrite: true);
+            }
+            finally
+            {
+                File.Delete(temp);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            notes.Add($"The downloaded overrides are used now, but no copy was kept: {e.Message}");
+        }
     }
 
     private static OverridesFile? TryLoad(string path, string what, List<string> notes)
