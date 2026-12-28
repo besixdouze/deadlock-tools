@@ -1,54 +1,66 @@
 using System.Numerics;
 using System.Text.Json.Nodes;
 using DeadlockTools.Source2.Textures;
-using ValveResourceFormat.Utils;
+using static DeadlockTools.Source2.Export.GltfPictures;
 
 namespace DeadlockTools.Source2.Export;
 
 /// <summary>
 /// Makes glowing materials glow the way the game's pbr.vfx does. There the light is the surface's own colour, times the
 /// mask, times a strength. The glTF exporter writes the mask and the tint only, at full strength, so Viscous (a white
-/// mask, strength 0.02) came out plain white instead of green. Every glowing material gets a picture of its light.
+/// mask, strength 0.02) came out plain white instead of green. Every glowing material gets a picture of its light. The
+/// glow also takes the place of the surface's own colour: the liquid in Harrow's syringe is orange, but red where it
+/// glows, which is everywhere.
 /// A picture holds light up to 1, so a stronger glow is brought down to 1 in its own hue; the game's strength is in the
-/// material's extras. What changes with the view or with time (fresnel tint, scrolling, detail textures) has no place
-/// in glTF.
+/// material's extras. A glow can have another tint at the edges; here it is the average over all angles. Scrolling and
+/// detail textures have no place in glTF.
 /// </summary>
 internal static class GltfGlow
 {
-    private static readonly float[] Linear = [.. Enumerable.Range(0, 256).Select(static i => ColorSpace.SrgbGammaToLinear(new Vector3(i / 255f)).X)];
-
     /// <summary>Writes the light pictures into the package and points the materials at them. Returns how many changed.</summary>
-    public static int UseGameLight(JsonNode gltf, string folder, List<string> warnings, CancellationToken ct)
+    /// <param name="paint">The average colour painted on a material's parts, which the surface takes; see <see cref="GltfColors"/>.</param>
+    public static int UseGameLight(JsonNode gltf, string folder, IReadOnlyDictionary<int, Vector3> paint, List<string> warnings, CancellationToken ct)
     {
-        var materials = (gltf["materials"]?.AsArray() ?? []).OfType<JsonNode>().ToList();
         var replaced = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var count = 0;
-        for (var i = 0; i < materials.Count; i++)
+        foreach (var (i, name, material, game) in HeroMaterials(gltf))
         {
             ct.ThrowIfCancellationRequested();
-            var material = materials[i];
-            var game = material["extras"]?["vmat"];
-            if (material["emissiveTexture"] is not { } glow || (string?)game?["ShaderName"] != "pbr.vfx")
+            if (material["emissiveTexture"] is not { } glow)
             {
                 continue;
             }
 
-            var name = (string?)material["name"] ?? $"material_{i}";
             try
             {
+                var stem = Path.GetFileNameWithoutExtension(name);
                 var maskFile = PictureFile(gltf, glow);
                 var surface = material["pbrMetallicRoughness"];
-                var color = surface?["baseColorTexture"] is { } baseColor ? PngPicture.Load(Path.Combine(folder, PictureFile(gltf, baseColor))) : null;
-                var light = Light(PngPicture.Load(Path.Combine(folder, maskFile)), color, Vector(surface?["baseColorFactor"], Vector3.One),
-                    ColorSpace.SrgbGammaToLinear(Vector(game["VectorParams"]?["g_vSelfIllumTint1"], Vector3.One)),
-                    (float?)game["FloatParams"]?["g_flSelfIllumScale1"] ?? 0f,
-                    (float?)game["FloatParams"]?["g_flSelfIllumAlbedoFactor1"] ?? 1f);
+                var baseColor = surface?["baseColorTexture"] as JsonObject;
+                var glowing = new Glow(
+                    Vector(game["VectorParams"]?["g_vSelfIllumTint1"], Vector3.One),
+                    Number(game, "g_flSelfIllumScale1", 0f),
+                    Number(game, "g_flSelfIllumAlbedoFactor1", 1f),
+                    AverageEdge(Vector(game["VectorParams"]?["g_vSelfIllumFresnelMaskTint1"], Vector3.One), Number(game, "g_flSelfIllumFresnelMaskExponent1", 5f),
+                        game["VectorParams"]?["g_vSelfIllumFresnelMaskRange1"] is JsonArray { Count: >= 2 } range ? new Vector2((float)range[0]!, (float)range[1]!) : Vector2.UnitY),
+                    IsAdded: Switch(game, "F_ADDITIVE_BLEND"));
+                var (light, lit) = Light(PngPicture.Load(Path.Combine(folder, maskFile)), baseColor is null ? null : PngPicture.Load(Path.Combine(folder, PictureFile(gltf, baseColor))),
+                    Vector(surface?["baseColorFactor"], Vector3.One) * paint.GetValueOrDefault(i, Vector3.One), glowing);
 
-                var file = $"{Path.GetFileNameWithoutExtension(name)}_glow_{i}.png";
+                var file = $"{stem}_glow_{i}.png";
                 light.Save(Path.Combine(folder, file), hasAlpha: false);
                 material["emissiveTexture"] = new JsonObject { ["index"] = AddTexture(gltf, glow, file) };
                 material["emissiveFactor"] = new JsonArray(1f, 1f, 1f);
                 replaced.Add(maskFile);
+                if (lit is not null && baseColor is not null)
+                {
+                    var old = PictureFile(gltf, baseColor);
+                    file = $"{stem}_lit_{i}.png";
+                    lit.Save(Path.Combine(folder, file), hasAlpha: ((string?)material["alphaMode"] ?? "OPAQUE") != "OPAQUE");
+                    baseColor["index"] = AddTexture(gltf, baseColor, file);
+                    replaced.Add(old);
+                }
+
                 count++;
             }
             catch (Exception e) when (e is InvalidDataException or IOException)
@@ -61,129 +73,79 @@ internal static class GltfGlow
         return count;
     }
 
+    /// <summary>What the material says about its glow.</summary>
+    /// <param name="Tint">The glow's colour, as light: the shader reads these numbers as they are.</param>
+    /// <param name="FromSurface">How far the surface colours the tint, 0 to 1.</param>
+    /// <param name="Edge">The tint of the edges, averaged with the plain middle; see <see cref="AverageEdge"/>.</param>
+    /// <param name="IsAdded">Whether the part only adds its light to what lies behind it. The game cuts off what is too bright before
+    /// it adds it, so Infernus's orange flames, ten times as strong, add yellow.</param>
+    internal readonly record struct Glow(Vector3 Tint, float Strength, float FromSurface, Vector3 Edge, bool IsAdded = false);
+
     /// <summary>pbr.vfx: the tint, coloured by the surface as far as the material says, takes the surface's place under the mask.</summary>
-    internal static PngPicture Light(PngPicture mask, PngPicture? color, Vector3 colorFactor, Vector3 tint, float strength, float fromSurface)
+    /// <param name="colorFactor">What every program multiplies the surface's picture with.</param>
+    /// <returns>The light, and the surface where the glow changes it (null when it stays as it is).</returns>
+    internal static (PngPicture Light, PngPicture? Surface) Light(PngPicture mask, PngPicture? color, Vector3 colorFactor, Glow glow)
     {
         var (width, height) = color is null || mask.Width >= color.Width ? (mask.Width, mask.Height) : (color.Width, color.Height);
-        var result = new byte[width * height * 4];
-        var cover = Math.Clamp(strength, 0f, 1f);
+        var light = new byte[width * height * 4];
+        var surface = new byte[light.Length];
+        var cover = Math.Clamp(glow.Strength, 0f, 1f);
+        var without = Vector3.Max(colorFactor, new Vector3(0.001f));
+        var changed = false;
         Parallel.For(0, height, y =>
         {
+            var differs = false;
             for (var x = 0; x < width; x++)
             {
+                var to = (y * width + x) * 4;
                 var m = mask.Rgba[At(mask, x, y)] / 255f;
-                var surface = colorFactor;
+                var from = color is null ? 0 : At(color, x, y);
+                var own = colorFactor * (color?.Linear(from) ?? Vector3.One);
+                var lit = Vector3.Lerp(own * Vector3.Lerp(Vector3.One, glow.Edge, m), Vector3.Lerp(glow.Tint, glow.Tint * own, glow.FromSurface) * glow.Edge, m * cover);
                 if (color is not null)
                 {
-                    var c = At(color, x, y);
-                    surface *= new Vector3(Linear[color.Rgba[c]], Linear[color.Rgba[c + 1]], Linear[color.Rgba[c + 2]]);
+                    if (m > 0f)
+                    {
+                        PngPicture.Store(surface, to, lit / without, color.Rgba[from + 3] / 255f);
+                        differs |= Math.Abs(surface[to] - color.Rgba[from]) > 2 || Math.Abs(surface[to + 1] - color.Rgba[from + 1]) > 2 || Math.Abs(surface[to + 2] - color.Rgba[from + 2]) > 2;
+                    }
+                    else
+                    {
+                        color.Rgba.AsSpan(from, 4).CopyTo(surface.AsSpan(to));
+                    }
                 }
 
-                var lit = Vector3.Lerp(surface, Vector3.Lerp(tint, tint * surface, fromSurface), m * cover) * (m * strength);
-                lit /= MathF.Max(1f, MathF.Max(lit.X, MathF.Max(lit.Y, lit.Z)));
-                var stored = ColorSpace.SrgbLinearToGamma(Vector3.Clamp(lit, Vector3.Zero, Vector3.One));
-                var at = (y * width + x) * 4;
-                result[at] = (byte)MathF.Round(stored.X * 255f);
-                result[at + 1] = (byte)MathF.Round(stored.Y * 255f);
-                result[at + 2] = (byte)MathF.Round(stored.Z * 255f);
-                result[at + 3] = 255;
+                lit *= m * glow.Strength;
+                lit = glow.IsAdded ? Vector3.Min(lit, Vector3.One) : lit / MathF.Max(1f, MathF.Max(lit.X, MathF.Max(lit.Y, lit.Z)));
+                PngPicture.Store(light, to, lit, 1f);
+            }
+
+            if (differs)
+            {
+                Volatile.Write(ref changed, true);
             }
         });
 
-        return new PngPicture(width, height, result);
+        return (new PngPicture(width, height, light), changed ? new PngPicture(width, height, surface) : null);
 
         int At(PngPicture picture, int x, int y) => (y * picture.Height / height * picture.Width + x * picture.Width / width) * 4;
     }
 
-    private static string PictureFile(JsonNode gltf, JsonNode use)
-    {
-        var image = gltf["images"]![(int)gltf["textures"]![(int)use["index"]!]!["source"]!]!;
-        return Uri.UnescapeDataString((string?)image["uri"] ?? throw new InvalidDataException("its picture is not a file."));
-    }
-
-    private static Vector3 Vector(JsonNode? numbers, Vector3 missing) =>
-        numbers is JsonArray { Count: >= 3 } list ? new Vector3((float)list[0]!, (float)list[1]!, (float)list[2]!) : missing;
-
-    /// <summary>A texture for the new file, sampled like the one it replaces.</summary>
-    private static int AddTexture(JsonNode gltf, JsonNode old, string file)
-    {
-        var images = gltf["images"]!.AsArray();
-        var textures = gltf["textures"]!.AsArray();
-        images.Add(new JsonObject { ["name"] = Path.GetFileNameWithoutExtension(file), ["uri"] = Uri.EscapeDataString(file) });
-        var texture = textures[(int)old["index"]!]!.DeepClone().AsObject();
-        texture["name"] = Path.GetFileNameWithoutExtension(file);
-        texture["source"] = images.Count - 1;
-        textures.Add(texture);
-        return textures.Count - 1;
-    }
-
     /// <summary>
-    /// Deletes masks no material uses any more, and takes them out of the lists. Everything behind them moves up, so
-    /// the numbers that point into the lists change too.
+    /// pbr.vfx: glow keeps its colour where the surface faces the camera and takes this tint at the edges, by the cosine to a
+    /// power, between the two ends of a range. The average over a round shape, by the area each angle takes up in the picture.
     /// </summary>
-    private static void RemoveUnused(JsonNode gltf, string folder, HashSet<string> files)
+    internal static Vector3 AverageEdge(Vector3 tint, float power, Vector2 range)
     {
-        if (files.Count == 0)
+        const int Steps = 256;
+        var facing = 0f;
+        for (var i = 0; tint != Vector3.One && i < Steps; i++)
         {
-            return;
+            var cosine = (i + 0.5f) / Steps;
+            var place = MathF.Pow(cosine, power);
+            facing += 2f * cosine / Steps * (range.Y == range.X ? (place > range.X ? 1f : 0f) : Math.Clamp((place - range.X) / (range.Y - range.X), 0f, 1f));
         }
 
-        var uses = new List<JsonObject>();
-        foreach (var material in gltf["materials"]!.AsArray())
-        {
-            Collect(material, uses);
-        }
-
-        var images = gltf["images"]!.AsArray();
-        var textures = gltf["textures"]!.AsArray();
-        var used = uses.Select(static u => (int)u["index"]!).ToHashSet();
-        for (var i = textures.Count - 1; i >= 0; i--)
-        {
-            var source = (int)textures[i]!["source"]!;
-            if (used.Contains(i) || !files.Contains(Uri.UnescapeDataString((string?)images[source]!["uri"] ?? "")))
-            {
-                continue;
-            }
-
-            textures.RemoveAt(i);
-            foreach (var use in uses.Where(u => (int)u["index"]! > i))
-            {
-                use["index"] = (int)use["index"]! - 1;
-            }
-
-            used = [.. uses.Select(static u => (int)u["index"]!)];
-            if (textures.Any(t => (int)t!["source"]! == source))
-            {
-                continue;
-            }
-
-            File.Delete(Path.Combine(folder, Uri.UnescapeDataString((string)images[source]!["uri"]!)));
-            images.RemoveAt(source);
-            foreach (var texture in textures.Where(t => (int)t!["source"]! > source))
-            {
-                texture!["source"] = (int)texture["source"]! - 1;
-            }
-        }
-    }
-
-    /// <summary>Every "...Texture" of a material, those inside its extensions included.</summary>
-    private static void Collect(JsonNode? node, List<JsonObject> uses)
-    {
-        foreach (var (key, value) in node as JsonObject ?? [])
-        {
-            if (key == "extras")
-            {
-                continue;
-            }
-
-            if (key.EndsWith("Texture", StringComparison.Ordinal) && value is JsonObject use && use["index"] is not null)
-            {
-                uses.Add(use);
-            }
-            else
-            {
-                Collect(value, uses);
-            }
-        }
+        return Vector3.Lerp(tint, Vector3.One, tint == Vector3.One ? 1f : Math.Clamp(facing, 0f, 1f));
     }
 }

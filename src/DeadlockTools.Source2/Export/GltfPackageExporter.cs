@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Numerics;
 using System.Text.Json.Nodes;
 using DeadlockTools.Core;
 using DeadlockTools.Core.Clips;
@@ -14,6 +15,7 @@ using DeadlockTools.Source2.Props;
 using DeadlockTools.Source2.Textures;
 using DeadlockTools.Source2.Vpk;
 using ValveResourceFormat.IO;
+using ValveResourceFormat.ResourceTypes;
 
 namespace DeadlockTools.Source2.Export;
 
@@ -79,7 +81,10 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
 
             var gltf = JsonNode.Parse(File.ReadAllText(gltfPath))!;
             GltfTangents.UseGltfSign(gltf, workFolder);
-            var changed = GltfGlow.UseGameLight(gltf, workFolder, warnings, ct) > 0;
+            var changed = GltfColors.UseGameColors(gltf, workFolder, ReadTexture, warnings, ct, out var paint);
+            changed |= GltfRepeats.UseGameRepeats(gltf, workFolder, warnings, ct);
+            changed |= GltfGlow.UseGameLight(gltf, workFolder, paint, warnings, ct) > 0;
+            changed |= GltfSeeThrough.UseGameOpacity(gltf, workFolder, ReadTexture, warnings, ct);
             var animationNames = (gltf["animations"]?.AsArray() ?? []).Select(static a => (string?)a?["name"]).OfType<string>().ToHashSet(StringComparer.Ordinal);
             var meshNames = (gltf["meshes"]?.AsArray() ?? []).Select(static m => (string?)m?["name"]).OfType<string>().ToHashSet(StringComparer.Ordinal);
 
@@ -125,6 +130,14 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
             TryDelete(workFolder);
             throw;
         }
+    }
+
+    private GameTexture ReadTexture(string path)
+    {
+        using var resource = session.LoadCompiled(path);
+        return resource.DataBlock is Texture texture
+            ? new GameTexture(PngPicture.Decode(texture), texture.Reflectivity.AsVector3())
+            : throw new InvalidDataException($"{path} did not load as a texture.");
     }
 
     private void RunGltfExport(LoadedModel model, IReadOnlyList<ClipInfo> clips, ExportRequest request, string gltfPath,
