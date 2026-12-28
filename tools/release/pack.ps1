@@ -54,7 +54,9 @@ try {
         $section = [regex]::Match((Get-Content -Raw CHANGELOG.md), "(?ms)^## \[?$([regex]::Escape($Version))\]?[^\n]*\n(.*?)(?=^## |\z)")
         if ($section.Success -and $section.Groups[1].Value.Trim()) {
             $Notes = Join-Path $publish "..\notes-$Version.md"
-            Set-Content -Path $Notes -Value $section.Groups[1].Value.Trim() -Encoding utf8
+            # One line per paragraph and item: GitHub and the website show every line break in the notes.
+            $text = [regex]::Replace($section.Groups[1].Value.Trim(), "(?<=\S)[ ]*\r?\n[ ]*(?![-*#\s])", " ")
+            Set-Content -Path $Notes -Value $text -Encoding utf8
         }
     }
 
