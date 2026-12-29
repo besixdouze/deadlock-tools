@@ -113,7 +113,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        // A hero or prop page belongs to its list: choosing the list again goes back to it.
         CloseHero();
         CurrentPage = value.Page;
         if (value.Page is ExportsViewModel exports)
@@ -203,6 +202,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         object list = hero is { IsHero: false } ? Props : Characters;
         CloseHero();
         CurrentPage = list;
+    }
+
+    /// <summary>
+    /// A click on a row of the sidebar. An open hero or prop has its list's row highlighted, so choosing that row changes
+    /// no selection: it goes back to the list.
+    /// </summary>
+    public void ChoosePage(NavItem item)
+    {
+        if (SelectedNav == item && hero is not null)
+        {
+            BackToList();
+        }
+        else
+        {
+            SelectedNav = item;
+        }
     }
 
     public void ShowPage(object page) => SelectedNav = NavItems.First(n => n.Page == page);

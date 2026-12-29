@@ -6,10 +6,11 @@ what changed in the game and how it was fixed.
 ## Unreleased
 
 - Props has a new group, Abilities and old models: what heroes throw, build and summon, such as Paige's dragon, McGinnis's
-  turret and Graves's gravestones, and earlier models of heroes that are still in the game. About 230 models, each under
-  its hero's name.
+  turret and Graves's gravestones, and earlier models of heroes that are still in the game. About 230 models, nearly all under
+  their hero's name.
 - A model whose parts are all switched off by default, like Rat King's armor, shows them all instead of nothing, in the
   preview and in the export.
+- With a hero or prop open, a click on the highlighted Characters or Props in the sidebar goes back to the list.
 
 ## 0.1.0
 

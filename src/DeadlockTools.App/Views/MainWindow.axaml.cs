@@ -1,5 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using DeadlockTools.App.Services;
 using DeadlockTools.App.Theme;
 using DeadlockTools.App.ViewModels;
@@ -15,6 +17,13 @@ public sealed partial class MainWindow : Window
         // A row that starts a group of pages shows a line above it (Styles.axaml, ListBox.nav).
         Nav.ContainerPrepared += (_, e) =>
             e.Container.Classes.Set("groupstart", Nav.Items[e.Index] is NavItem { StartsGroup: true });
+        Nav.Tapped += (_, e) =>
+        {
+            if (DataContext is MainViewModel main && (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is NavItem item)
+            {
+                main.ChoosePage(item);
+            }
+        };
         ClipboardService.Attach(this);
         DialogService.Attach(this);
     }
@@ -32,7 +41,7 @@ public sealed partial class MainWindow : Window
         var place = e.Key == Key.D0 ? 9 : e.Key - Key.D1;
         if (e.KeyModifiers == KeyModifiers.Control && place >= 0 && place < main.NavItems.Count && place <= 9 && !main.IsFirstRun)
         {
-            main.SelectedNav = main.NavItems[place];
+            main.ChoosePage(main.NavItems[place]);
             e.Handled = true;
         }
         else if (e.Key == Key.F1 && !main.IsFirstRun)
