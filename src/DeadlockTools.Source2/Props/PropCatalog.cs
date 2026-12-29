@@ -4,6 +4,7 @@ using DeadlockTools.Core.Heroes;
 using DeadlockTools.Core.Props;
 using DeadlockTools.Core.Weapons;
 using DeadlockTools.Source2.Animations;
+using DeadlockTools.Source2.Heroes;
 using DeadlockTools.Source2.Models;
 using DeadlockTools.Source2.Vpk;
 using ValveResourceFormat.ResourceTypes;
@@ -13,7 +14,8 @@ namespace DeadlockTools.Source2.Props;
 
 /// <summary>
 /// Every model the game has besides the heroes. The unit and item lists (scripts/npc_units.vdata, scripts/misc.vdata)
-/// say which are creatures, troopers, crates and pickups, and what the game calls them; the rest is scenery.
+/// say which are creatures, troopers, crates and pickups, and what the game calls them; the hero list says whose the
+/// models in the ability, effect and hero folders are; the rest is scenery.
 /// </summary>
 public sealed class PropCatalog(GameSession session)
 {
@@ -31,20 +33,17 @@ public sealed class PropCatalog(GameSession session)
         }
 
         var text = Localization.Read(session, Localization.MainFile);
+        var owners = new HeroOwners(new HeroCatalog(session).List());
         var records = new List<PropRecord>();
         foreach (var file in new[] { UnitsFile, ItemsFile })
         {
-            records.AddRange(ReadRecords(file, text));
+            records.AddRange(ReadRecords(file, text).Select(r => PropRules.Listed(r, owners)));
         }
 
         var listed = records.Select(static r => r.ModelPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var path in session.ListAll("vmdl").Where(p => !listed.Contains(p)))
-        {
-            if (PropRules.KindOfUnlisted(path) is { } kind)
-            {
-                records.Add(new PropRecord(path, kind));
-            }
-        }
+        var models = session.ListAll("vmdl").ToList();
+        var ids = models.Select(PropRules.IdOf).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        records.AddRange(models.Where(p => !listed.Contains(p)).Select(p => PropRules.Unlisted(p, owners, ids)).OfType<PropRecord>());
 
         cached = PropRules.Name(records);
         return cached;

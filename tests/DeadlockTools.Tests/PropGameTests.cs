@@ -54,6 +54,19 @@ public class PropGameTests
     }
 
     [Test]
+    public void AbilitiesAndOldModelsCarryTheirHeroesNames()
+    {
+        var heroes = new HeroCatalog(session!).List();
+        var items = props!.List().Where(static p => p.Kind == PropKind.HeroItems).ToList();
+        var named = items.Where(i => heroes.Any(h => i.Name.StartsWith(h.Name + " ", StringComparison.Ordinal))).ToList();
+        TestContext.Out.WriteLine($"{items.Count} things of heroes, {named.Count} with a hero's name");
+        Assert.That(named, Has.Count.GreaterThan(items.Count / 2));
+
+        var models = heroes.Select(static h => h.ModelPath).ToHashSet();
+        Assert.That(items.Where(i => models.Contains(i.ModelPath)), Is.Empty, "heroes stay on their own page");
+    }
+
+    [Test]
     public void ACreatureExportsRiggedWithItsClips()
     {
         // The first creature with an official name: which ones exist is the game's business.

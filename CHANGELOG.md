@@ -3,6 +3,12 @@
 Each version's section is the "what's new" text the app shows before updating. Patch days add the Deadlock build,
 what changed in the game and how it was fixed.
 
+## Unreleased
+
+- Props has a new group, Abilities and old models: what heroes throw, build and summon, such as Paige's dragon, McGinnis's
+  turret and Graves's gravestones, and earlier models of heroes that are still in the game. About 230 models, each under
+  its hero's name.
+
 ## 0.1.0
 
 First version, tested against Deadlock build 6965: all 42 released heroes with every animation, 7,254 clips, exported and

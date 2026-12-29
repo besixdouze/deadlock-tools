@@ -10,6 +10,8 @@ public static partial class PropRules
 {
     private const string ModelsFolder = "models/";
 
+    private static readonly HashSet<string> MenuWords = new(["picker", "pickscreen", "ui", "bg"], StringComparer.Ordinal);
+
     public static string IdOf(string modelPath)
     {
         var id = modelPath.StartsWith(ModelsFolder, StringComparison.OrdinalIgnoreCase) ? modelPath[ModelsFolder.Length..] : modelPath;
@@ -40,27 +42,68 @@ public static partial class PropRules
             : PropKind.Other;
     }
 
-    /// <summary>The group of a model no list names, or null when it is not worth offering.</summary>
-    public static PropKind? KindOfUnlisted(string modelPath)
+    public static bool IsHeroFolder(string folder) => folder.StartsWith("heroes", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsEffectFolder(string folder) => folder.Equals("particle", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsAbilityFolder(string folder) => folder.Equals("abilities", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// A record of the unit or item list, moved to its hero: turrets, minions and leeches are listed there among the
+    /// creatures and troopers. One the game itself gives a name keeps its name and group.
+    /// </summary>
+    public static PropRecord Listed(PropRecord record, HeroOwners owners)
     {
-        var parts = IdOf(modelPath).Split('/');
+        var folder = IdOf(record.ModelPath).Split('/')[0];
+        if (record.OfficialName is not null || owners.IsHeroModel(record.ModelPath) || !(IsEffectFolder(folder) || IsHeroFolder(folder) || IsAbilityFolder(folder)))
+        {
+            return record;
+        }
+
+        var owner = owners.Of(record.ModelPath);
+        return owner is null && !IsAbilityFolder(folder) ? record : record with { Kind = PropKind.HeroItems, Owner = owner };
+    }
+
+    /// <summary>A model no list names, sorted into its group, or null when it is not worth offering.</summary>
+    /// <param name="modelIds">The IDs of all models of the game.</param>
+    public static PropRecord? Unlisted(string modelPath, HeroOwners owners, IReadOnlySet<string> modelIds)
+    {
+        var id = IdOf(modelPath);
+        var parts = id.Split('/');
         var folder = parts[0];
         var leaf = parts[^1];
 
-        // Heroes have their own page. Effect meshes only make sense inside their particle effect, and the pieces a
-        // crate breaks into are named piece, piece1, piece_01 beside it.
-        if (folder.StartsWith("heroes", StringComparison.OrdinalIgnoreCase) || folder is "particle" or "dev" or "editor" or "tools" ||
-            BreakPiece().IsMatch(leaf) || leaf is "null" or "error")
+        // The pieces a crate breaks into are named piece, piece1, piece_01 beside it.
+        if (folder is "dev" or "editor" or "tools" || BreakPiece().IsMatch(leaf) || leaf is "null" or "error")
         {
             return null;
         }
 
-        return folder is "architecture" or "railings" or "pipes" or "backdrop" ? PropKind.Buildings : PropKind.Scenery;
+        var effect = IsEffectFolder(folder);
+        if (effect || IsHeroFolder(folder) || IsAbilityFolder(folder))
+        {
+            // Heroes have their own page. Pieces of a hero or a summon lie in a folder with its name, whatever they are
+            // called, and the menus have theirs: feathers and papers that fly past on the screen where a hero is picked.
+            if (owners.IsHeroModel(modelPath) || modelIds.Contains(string.Join('/', parts[..^1])) || parts.Any(static p => p.StartsWith('_') || Words(p).Overlaps(MenuWords)))
+            {
+                return null;
+            }
+
+            // Most effect meshes are shapes that only make sense inside their particle effect: swirls, tubes, dust. The
+            // things among them are named after a hero.
+            var owner = owners.Of(modelPath);
+            var words = Words(leaf);
+            var shape = effect ? owner is null || words.Contains("fx") : owner is null && (words.Contains("fx") || words.Contains("debug"));
+            return shape ? null : new PropRecord(modelPath, PropKind.HeroItems, Owner: owner);
+        }
+
+        return new PropRecord(modelPath, folder is "architecture" or "railings" or "pipes" or "backdrop" ? PropKind.Buildings : PropKind.Scenery);
     }
 
     public static string Title(PropKind kind) => kind switch
     {
         PropKind.TroopersAndBosses => "Troopers and bosses",
+        PropKind.HeroItems => "Abilities and old models",
         PropKind.Breakables => "Boxes and breakables",
         PropKind.Buildings => "Building pieces",
         _ => kind.ToString(),
@@ -96,7 +139,7 @@ public static partial class PropRules
         }
 
         var named = new List<(PropRecord Record, string Name)>(distinct.Count);
-        foreach (var group in distinct.Values.GroupBy(static r => r.OfficialName is { } n ? WithoutRank(n) : TidyName(r.ModelPath), StringComparer.OrdinalIgnoreCase))
+        foreach (var group in distinct.Values.GroupBy(BaseName, StringComparer.OrdinalIgnoreCase))
         {
             var members = group.ToList();
             var differences = members.Count == 1 ? [""] : Differences([.. members.Select(static m => IdOf(m.ModelPath).Split('/')[^1])]);
@@ -119,8 +162,14 @@ public static partial class PropRules
     private static List<(PropRecord Record, string Name)> Separate(List<(PropRecord Record, string Name)> named, Func<PropRecord, string> detail)
     {
         var clashing = named.GroupBy(static n => n.Name, StringComparer.OrdinalIgnoreCase).Where(static g => g.Count() > 1).Select(static g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return clashing.Count == 0 ? named : [.. named.Select(n => clashing.Contains(n.Name) ? (n.Record, $"{TidyName(n.Record.ModelPath)} ({detail(n.Record)})") : n)];
+        return clashing.Count == 0 ? named : [.. named.Select(n => clashing.Contains(n.Name) ? (n.Record, $"{(n.Record.Owner is null ? TidyName(n.Record.ModelPath) : BaseName(n.Record))} ({detail(n.Record)})") : n)];
     }
+
+    private static string BaseName(PropRecord record) =>
+        record.OfficialName is { } official ? WithoutRank(official)
+        : record.Owner is not { } owner ? TidyName(record.ModelPath)
+        : owner.Rest.Length > 0 ? $"{owner.Hero} {Tidy(owner.Rest)}"
+        : $"{owner.Hero} (other model)";
 
     /// <summary>What is left of each file name once the words they all have are taken out.</summary>
     private static List<string> Differences(List<string> leaves)

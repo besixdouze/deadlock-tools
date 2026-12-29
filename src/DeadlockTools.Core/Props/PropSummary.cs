@@ -9,6 +9,9 @@ public enum PropKind
     /// <summary>Troopers, guardians, walkers, patrons, shrines and the mid boss.</summary>
     TroopersAndBosses,
 
+    /// <summary>What heroes throw, summon, build and hold, and hero models no hero uses any more.</summary>
+    HeroItems,
+
     /// <summary>Crates, vases, jars and other things that break and drop something.</summary>
     Breakables,
 
@@ -32,4 +35,5 @@ public sealed record PropSummary(string Id, string Name, bool NameIsOfficial, st
 
 /// <summary>A model as the game's files name it, before it has a display name.</summary>
 /// <param name="OfficialName">The localized unit name, e.g. <c>Barrel Mimic II</c>, or null.</param>
-public sealed record PropRecord(string ModelPath, PropKind Kind, string? OfficialName = null);
+/// <param name="Owner">The hero the file is named after, or null.</param>
+public sealed record PropRecord(string ModelPath, PropKind Kind, string? OfficialName = null, HeroOwner? Owner = null);

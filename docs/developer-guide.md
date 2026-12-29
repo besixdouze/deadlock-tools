@@ -53,13 +53,19 @@ lists every command. The app is `src/DeadlockTools.App/bin/Debug/net11.0-windows
 
 ### Props
 
-Every model outside the hero folders is a prop. `PropCatalog` (`Source2/Props`) lists the archive's `.vmdl_c` files and
+Every model that is not a hero's own is a prop. `PropCatalog` (`Source2/Props`) lists the archive's `.vmdl_c` files and
 names the ones the game's own data knows: `npc_units.vdata`, `misc.vdata` and the localized names. `PropRules` (Core,
 pure) sorts them into kinds and tidies the file names of the rest; nothing is a fixed list. `PropCatalog.Load` returns
 the same `HeroDetail` a hero does (`AssetReader` reads both), so the preview and the export are shared.
 `HeroSummary.Kind` and the manifest's `kind` tell them apart: a prop has no weapon, may have no clips and may have no
 skeleton. `PackageValidator` still insists on a skeleton for heroes.
 
+- **Whose ability it is.** The game has no list of which hero a turret or a dragon belongs to, but names the files after
+  the hero: by ID (`bookworm`), by the hero's model (`mcginnis`) or by the name players see (`calico`). `HeroOwners`
+  (Core, pure) reads those three from the hero list. Outside the hero folders an ID alone does not count: `ghost_pigeon`
+  is not Lady Geist's, whose ID is `hero_ghost`. A file named after the hero alone is an earlier model, "(other model)".
+- **What stays out.** Heroes themselves, the pieces a model breaks into, pieces of the menus, and effect meshes no hero is
+  named in: swirls, tubes and dust that only make sense inside their particle effect (`PropRules.Unlisted`).
 - **Pictures.** The game has none, so `HeroViewport.TakePictureAsync` draws each card once and `PropPictures` (App)
   keeps it in the image cache as WebP under the model's checksum (31 MB for all 5,758). `PrepareAsync` draws the missing
   ones in list order as soon as the game is open, one at a time on a thread of low priority, and rests between them; it
