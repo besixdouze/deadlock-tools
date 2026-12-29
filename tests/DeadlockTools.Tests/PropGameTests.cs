@@ -66,6 +66,15 @@ public class PropGameTests
         Assert.That(items.Where(i => models.Contains(i.ModelPath)), Is.Empty, "heroes stay on their own page");
     }
 
+    /// <summary>Rat King's armour has every piece off by default: the game puts them on one by one.</summary>
+    [Test]
+    public void AModelWithAllPartsOffShowsThemAll()
+    {
+        var details = props!.List().Where(static p => p.Kind == PropKind.HeroItems).Select(p => props.Load(p)).ToList();
+        // A few shapes of effects have no mesh in the game at all.
+        Assert.That(details.Where(static d => d.Meshes.Count > 0 && !d.Meshes.Any(static m => m.VisibleByDefault)).Select(static d => d.Hero.Id), Is.Empty);
+    }
+
     [Test]
     public void ACreatureExportsRiggedWithItsClips()
     {

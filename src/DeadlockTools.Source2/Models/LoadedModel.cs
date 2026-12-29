@@ -88,6 +88,16 @@ internal sealed class LoadedModel : IDisposable
             Meshes.Add(Entry(m.MeshIndex, name, name, (VMesh)meshResource.DataBlock!));
         }
 
+        // The game puts Rat King's armour on piece by piece, so all of it is off by default. A model that would show
+        // nothing shows everything instead; the viewport does the same.
+        if (Meshes.All(static m => !m.VisibleByDefault))
+        {
+            for (var i = 0; i < Meshes.Count; i++)
+            {
+                Meshes[i] = Meshes[i] with { VisibleByDefault = true };
+            }
+        }
+
         ModelMeshEntry Entry(int index, string name, string gltfName, VMesh mesh)
         {
             var mask = groups.GetMeshMask(index);
