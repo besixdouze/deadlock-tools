@@ -4,6 +4,8 @@ Browse, preview and export the heroes, creatures and props of Valve's Deadlock t
 the real model, its skeleton, every animation the game uses, the weapon and the textures, rigged and aligned. Its maps
 go to Blender.
 
+**Website: [deadlock.tools](https://deadlock.tools)**, with the download, Deadlock's status and its patch notes.
+
 **Unofficial, not affiliated with Valve.** Deadlock and everything in it belong to Valve Corporation. Deadlock Tools
 reads the copy of the game installed on your own computer, read-only. It ships no game files, textures, models,
 fonts or art; the app shows the game's own fonts and hero art by reading them from your install while it runs.
