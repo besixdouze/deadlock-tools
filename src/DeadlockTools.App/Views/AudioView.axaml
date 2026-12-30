@@ -1,0 +1,182 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DeadlockTools.App.ViewModels"
+             xmlns:views="using:DeadlockTools.App.Views"
+             x:Class="DeadlockTools.App.Views.AudioView"
+             x:DataType="vm:AudioViewModel">
+  <DockPanel>
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="24,24,24,12">
+      <TextBlock Classes="page" Text="Audio" />
+      <TextBox x:Name="SearchBox" Grid.Column="2" Classes="pageactions" Width="280" PlaceholderText="Search lines (Ctrl+F)" Text="{Binding Search}"
+               IsVisible="{Binding ShowPage}" AutomationProperties.Name="Search lines">
+        <TextBox.InnerLeftContent>
+          <Path Classes="icon secondary" Data="{StaticResource IconSearch}" Margin="10,0,0,0" />
+        </TextBox.InnerLeftContent>
+      </TextBox>
+    </Grid>
+
+    <Panel>
+      <StackPanel IsVisible="{Binding Loading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+        <ProgressBar IsIndeterminate="True" Width="200" />
+        <TextBlock Classes="secondary" Text="Listing the sounds in the game files" HorizontalAlignment="Center" />
+      </StackPanel>
+
+      <StackPanel IsVisible="{Binding ShowError}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16" MaxWidth="560">
+        <views:StatusText Tone="Error" Text="{Binding Error}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+          <Button Content="Try again" Command="{Binding RetryCommand}" />
+          <Button Classes="quiet" Content="Choose the game folder" Command="{Binding OpenSettingsCommand}" />
+        </StackPanel>
+      </StackPanel>
+
+      <Grid IsVisible="{Binding ShowPage}" ColumnDefinitions="Auto,*" RowDefinitions="*,Auto">
+        <!-- Who -->
+        <ListBox x:Name="SpeakerList" Classes="speakers" ItemsSource="{Binding Speakers}" SelectedItem="{Binding Speaker}"
+                 Width="{StaticResource SpeakerListWidth}" Padding="16,0,8,16" AutomationProperties.Name="Speakers"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListBox.DataTemplates>
+            <DataTemplate DataType="vm:SpeakerHeading">
+              <TextBlock Classes="section" Text="{Binding Title}" Margin="0,12,0,4" />
+            </DataTemplate>
+            <DataTemplate DataType="vm:SpeakerViewModel">
+              <Grid ColumnDefinitions="Auto,*">
+                <Border Classes="speakerface" IsVisible="{Binding IsHero}">
+                  <Border.Background>
+                    <ImageBrush Source="{Binding Card.Portrait}" Stretch="UniformToFill" AlignmentY="Top" />
+                  </Border.Background>
+                </Border>
+                <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.DataTemplates>
+        </ListBox>
+
+        <!-- What they say -->
+        <DockPanel Grid.Column="1" Margin="16,0,0,0">
+          <ListBox DockPanel.Dock="Top" Classes="chips" ItemsSource="{Binding Groups}" SelectedItem="{Binding Group}" Margin="0,0,24,12"
+                   IsVisible="{Binding ShowGroups}" AutomationProperties.Name="Kinds of lines" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel ItemSpacing="6" LineSpacing="6" />
+              </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+              <DataTemplate DataType="vm:SoundGroupViewModel">
+                <StackPanel Orientation="Horizontal" Spacing="7" Classes.none="{Binding !HasAny}">
+                  <TextBlock Text="{Binding Title}" />
+                  <TextBlock Classes="count" Text="{Binding CountText}" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+
+          <Panel>
+            <StackPanel IsVisible="{Binding ShowEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+              <TextBlock Classes="secondary" Text="{Binding EmptyText}" HorizontalAlignment="Center" TextWrapping="Wrap" />
+              <Button Content="Clear the search" Command="{Binding ClearSearchCommand}" HorizontalAlignment="Center" />
+            </StackPanel>
+
+            <!-- Only the rows on screen exist: a hero has up to 2,400 -->
+            <ListBox x:Name="LineList" Classes="lines" ItemsSource="{Binding Rows}" IsVisible="{Binding !ShowEmpty}" Padding="0,0,16,16"
+                     AutomationProperties.Name="Lines" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBox.DataTemplates>
+                <DataTemplate DataType="vm:SoundHeading">
+                  <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,14,0,6">
+                    <TextBlock Classes="title" Text="{Binding Title}" />
+                    <TextBlock Classes="secondary" Text="{Binding CountText}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </DataTemplate>
+                <DataTemplate DataType="vm:ConversationHeading">
+                  <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,8,0,2">
+                    <TextBlock Classes="section" Text="{Binding Title}" VerticalAlignment="Center" />
+                    <Button Classes="quiet linebutton" Command="{Binding $parent[views:AudioView].((vm:AudioViewModel)DataContext).PlayConversationCommand}"
+                            CommandParameter="{Binding}" ToolTip.Tip="Play the whole conversation"
+                            AutomationProperties.Name="{Binding Title, StringFormat='Play the conversation {0}'}">
+                      <Path Classes="icon filled small" Data="{StaticResource IconPlay}" />
+                    </Button>
+                  </StackPanel>
+                </DataTemplate>
+                <DataTemplate DataType="vm:SoundRowViewModel">
+                  <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" ToolTip.Tip="{Binding ToolTipText}" Classes="line" Classes.current="{Binding IsCurrent}">
+                    <!-- A click anywhere on the line does the same (AudioView.axaml.cs) -->
+                    <Button Classes="quiet linebutton" Margin="0,0,6,0" Focusable="False"
+                            Command="{Binding $parent[views:AudioView].((vm:AudioViewModel)DataContext).PlayCommand}" CommandParameter="{Binding}"
+                            AutomationProperties.Name="{Binding Text, StringFormat='Play {0}'}">
+                      <Panel>
+                        <Path Classes="icon filled small" Data="{StaticResource IconPlay}" IsVisible="{Binding !IsPlaying}" />
+                        <Path Classes="icon small" Data="{StaticResource IconPause}" IsVisible="{Binding IsPlaying}" StrokeThickness="3" />
+                      </Panel>
+                    </Button>
+                    <TextBlock Grid.Column="1" Classes="label who" Text="{Binding Who}" VerticalAlignment="Center"
+                               IsVisible="{Binding Who, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Grid.Column="2" Classes="what" Classes.secondary="{Binding HasNoText}" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="3" Classes="muted about" Text="{Binding About}" TextTrimming="CharacterEllipsis" Margin="16,0,0,0" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="4" Classes="secondary" Text="{Binding LengthText}" Width="56" TextAlignment="Right" VerticalAlignment="Center" />
+                    <Button Grid.Column="5" Classes="quiet linebutton export" Margin="8,0,0,0" Focusable="False"
+                            Command="{Binding $parent[views:AudioView].((vm:AudioViewModel)DataContext).ExportLineCommand}" CommandParameter="{Binding}"
+                            ToolTip.Tip="Export this sound" AutomationProperties.Name="{Binding Text, StringFormat='Export {0}'}">
+                      <Path Classes="icon" Data="{StaticResource IconExports}" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.DataTemplates>
+            </ListBox>
+          </Panel>
+        </DockPanel>
+
+        <!-- The player, and the export of what the list shows -->
+        <Border Grid.Row="1" Grid.ColumnSpan="2" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,8">
+          <StackPanel Spacing="8">
+            <!-- The same height with and without a line in the player, so the list never jumps -->
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" Height="44">
+              <Button x:Name="PlayButton" Command="{Binding TogglePlayCommand}" IsEnabled="{Binding HasNow}" ToolTip.Tip="Play or pause (Space)" AutomationProperties.Name="Play or pause">
+                <Panel>
+                  <Path Classes="icon filled" Data="{StaticResource IconPlay}" IsVisible="{Binding !IsPlaying}" />
+                  <Path Classes="icon" Data="{StaticResource IconPause}" IsVisible="{Binding IsPlaying}" StrokeThickness="2.5" />
+                </Panel>
+              </Button>
+              <Panel Grid.Column="1" Margin="12,0">
+                <TextBlock Classes="muted" Text="Click a line to hear it." IsVisible="{Binding !HasNow}" VerticalAlignment="Center" />
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" IsVisible="{Binding HasNow}" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Now.PlayerText}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding TimeText}" Margin="12,0,0,0" />
+                  <Slider Grid.Row="1" Grid.ColumnSpan="2" Classes="player" Margin="0,-3,0,0" Minimum="0" Maximum="{Binding Length}" Value="{Binding Position}"
+                          SmallChange="0.5" LargeChange="2" AutomationProperties.Name="Position" />
+                </Grid>
+              </Panel>
+              <Path Grid.Column="2" Classes="icon secondary" Data="{StaticResource IconAudio}" />
+              <Slider Grid.Column="3" Classes="player" Width="84" Margin="8,0,0,0" Minimum="0" Maximum="1" SmallChange="0.05" LargeChange="0.1" Value="{Binding Volume}"
+                      VerticalAlignment="Center" ToolTip.Tip="Volume" AutomationProperties.Name="Volume" />
+              <Border Grid.Column="4" Classes="vdivider" Margin="16,2" />
+              <ComboBox Grid.Column="5" ItemsSource="{x:Static vm:AudioViewModel.FormatChoices}" SelectedItem="{Binding Format}" VerticalAlignment="Center"
+                        ToolTip.Tip="MP3 is the game's own file, untouched. WAV is the same sound unpacked, for programs that do not open MP3." AutomationProperties.Name="Format" />
+              <Panel Grid.Column="6" Margin="8,0,0,0" VerticalAlignment="Center">
+                <Button Classes="primary" Command="{Binding ExportShownCommand}" IsVisible="{Binding !IsExporting}" MinWidth="164" HorizontalContentAlignment="Center"
+                        ToolTip.Tip="Exports every sound in the list, with a list of what is said">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Path Classes="icon" Data="{StaticResource IconExports}" />
+                    <TextBlock Text="{Binding ExportText}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Command="{Binding StopExportCommand}" IsVisible="{Binding IsExporting}" MinWidth="164" HorizontalContentAlignment="Stretch" ToolTip.Tip="Stop the export">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="Stop" Margin="10,0,0,0" VerticalAlignment="Center" />
+                    <ProgressBar Value="{Binding ExportProgress}" MinWidth="60" VerticalAlignment="Center" />
+                  </DockPanel>
+                </Button>
+              </Panel>
+            </Grid>
+            <views:StatusText Tone="Error" Text="{Binding PlayProblem}" />
+            <Grid ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding ShowResult}">
+              <views:StatusText Tone="{Binding ExportTone}" Text="{Binding ExportResult}" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Content="Open folder" Command="{Binding OpenExportedCommand}" Margin="12,0,0,0" />
+              <Button Grid.Column="2" Classes="quiet" Command="{Binding CloseResultCommand}" ToolTip.Tip="Close" AutomationProperties.Name="Close the message">
+                <Path Classes="icon" Data="{StaticResource IconClose}" />
+              </Button>
+            </Grid>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Panel>
+  </DockPanel>
+</UserControl>

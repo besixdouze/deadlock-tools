@@ -87,6 +87,11 @@
   <Style Selector="Path.icon.secondary">
     <Setter Property="Stroke" Value="{StaticResource TextSecondaryBrush}" />
   </Style>
+  <Style Selector="Path.icon.small">
+    <Setter Property="Width" Value="10" />
+    <Setter Property="Height" Value="10" />
+    <Setter Property="Stretch" Value="Uniform" />
+  </Style>
   <Style Selector="Path.icon.filled">
     <Setter Property="Fill" Value="{Binding $self.Stroke}" />
   </Style>
@@ -320,6 +325,15 @@
   <Style Selector="ListBox.nav > ListBoxItem.groupstart /template/ Border#PART_GroupLine">
     <Setter Property="IsVisible" Value="True" />
   </Style>
+  <ContainerQuery Name="sidebar" Query="max-height:660">
+    <Style Selector="ListBox.nav > ListBoxItem">
+      <Setter Property="Padding" Value="12,5" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="ListBox.nav > ListBoxItem.groupstart">
+      <Setter Property="Margin" Value="0,13,0,2" />
+    </Style>
+  </ContainerQuery>
   <Style Selector="ListBox.nav > ListBoxItem:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{StaticResource HoverBrush}" />
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
@@ -398,6 +412,57 @@
   <Style Selector="ListBox.chips > ListBoxItem:selected /template/ ContentPresenter, ListBox.chips > ListBoxItem:selected:pointerover /template/ ContentPresenter, ListBox.chips > ListBoxItem:selected:focus /template/ ContentPresenter">
     <Setter Property="Background" Value="{StaticResource AccentBrush}" />
     <Setter Property="Foreground" Value="{StaticResource TextOnAccentBrush}" />
+  </Style>
+
+  <!-- Audio: the characters, and their lines. A heading in either list is no choice, so it has no hover. -->
+  <Style Selector="ListBox.speakers > ListBoxItem">
+    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="MinHeight" Value="40" />
+  </Style>
+  <Style Selector="ListBox.speakers > ListBoxItem.heading, ListBox.lines > ListBoxItem.heading">
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+  <Style Selector="Border.speakerface">
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Margin" Value="0,0,10,0" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
+  </Style>
+  <Style Selector="ListBox.lines > ListBoxItem">
+    <Setter Property="Padding" Value="4,3" />
+  </Style>
+  <Style Selector="ListBox.lines > ListBoxItem.heading:pointerover /template/ ContentPresenter, ListBox.lines > ListBoxItem.heading:selected /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource ClearBrush}" />
+  </Style>
+  <Style Selector="Grid.line Path.icon.small">
+    <Setter Property="Stroke" Value="{StaticResource DimBrush}" />
+  </Style>
+  <Style Selector="ListBoxItem:pointerover Grid.line Path.icon.small, Grid.line.current Path.icon.small">
+    <Setter Property="Stroke" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <Style Selector="Grid.line.current TextBlock.what">
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <!-- Wide enough for most names, so both speakers' words start at one line -->
+  <Style Selector="TextBlock.who">
+    <Setter Property="MinWidth" Value="64" />
+    <Setter Property="Margin" Value="0,0,12,0" />
+  </Style>
+  <Style Selector="TextBlock.about">
+    <Setter Property="MaxWidth" Value="220" />
+  </Style>
+  <Style Selector="Button.linebutton">
+    <Setter Property="Padding" Value="6,4" />
+    <Setter Property="MinHeight" Value="26" />
+  </Style>
+  <!-- The export button of a line is quiet until the pointer or the keys are on the line -->
+  <Style Selector="Grid.line Button.export">
+    <Setter Property="Opacity" Value="0.35" />
+  </Style>
+  <Style Selector="ListBoxItem:pointerover Grid.line Button.export, ListBoxItem:selected Grid.line Button.export">
+    <Setter Property="Opacity" Value="1" />
   </Style>
 
   <!-- Hero viewport. The timeline and the toolbar float at the bottom in both looks, at the same place, so switching
@@ -557,6 +622,19 @@
     <Setter Property="Padding" Value="8,3" />
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <!-- Sliders: the part up to the thumb in the accent. The track is two repeat buttons, which the button style above
+       paints like buttons. That style depends on a class, so only one that depends on a state (:horizontal) beats it. -->
+  <Style Selector="Slider:horizontal /template/ RepeatButton#PART_DecreaseButton">
+    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <Style Selector="Slider:horizontal /template/ RepeatButton#PART_IncreaseButton">
+    <Setter Property="Background" Value="{StaticResource DimBrush}" />
+  </Style>
+  <!-- The player's: smaller thumbs, in a low bar -->
+  <Style Selector="Slider.player /template/ Thumb">
+    <Setter Property="Width" Value="12" />
+    <Setter Property="Height" Value="12" />
   </Style>
   <!-- The timeline's frame slider: its column is set here, not on the element, so the query below can move it -->
   <Style Selector="Slider.scrub">

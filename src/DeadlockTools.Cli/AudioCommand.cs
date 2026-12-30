@@ -48,7 +48,7 @@ internal static class AudioCommand
             return ExitCodes.Failed;
         }
 
-        var result = new SoundExporter(session, catalog).Export(speaker, lines, Path.GetFullPath(output), options.Has("--wav") ? SoundFormat.Wav : SoundFormat.Original, progress);
+        var result = new SoundExporter(session).Export(speaker, lines, catalog.LinesWithReplies(speaker), Path.GetFullPath(output), options.Has("--wav") ? SoundFormat.Wav : SoundFormat.Original, progress);
         foreach (var problem in result.Problems)
         {
             Console.Error.WriteLine($"  {problem}");

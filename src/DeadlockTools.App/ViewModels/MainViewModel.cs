@@ -12,7 +12,11 @@ namespace DeadlockTools.App.ViewModels;
 
 /// <summary>A sidebar entry.</summary>
 /// <summary>A page in the sidebar. <paramref name="StartsGroup"/> puts a dividing line above its row.</summary>
-public sealed record NavItem(string Label, string IconKey, object Page, bool StartsGroup = false);
+public sealed record NavItem(string Label, string IconKey, object Page, bool StartsGroup = false)
+{
+    /// <summary>What a screen reader says for the row.</summary>
+    public override string ToString() => Label;
+}
 
 /// <summary>The window: sidebar, the page in view, and the export bar along the bottom.</summary>
 public sealed partial class MainViewModel : ObservableObject, IDisposable
@@ -27,6 +31,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Characters = new CharactersViewModel(services, this);
         Props = new PropsViewModel(services, this);
         Maps = new MapsViewModel(services, this);
+        Audio = new AudioViewModel(services, this);
         Exports = new ExportsViewModel(services);
         ExportOptions = new ExportOptionsViewModel(services);
         Plugins = new PluginsViewModel(services);
@@ -41,6 +46,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             new NavItem("Characters", "IconCharacters", Characters),
             new NavItem("Props", "IconProps", Props),
             new NavItem("Maps", "IconMaps", Maps),
+            new NavItem("Audio", "IconAudio", Audio),
             // Three groups: what the game has, what you export and where it goes, and the app itself.
             new NavItem("Exports", "IconExports", Exports, StartsGroup: true),
             new NavItem("Export options", "IconOptions", ExportOptions),
@@ -67,6 +73,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public PropsViewModel Props { get; }
 
     public MapsViewModel Maps { get; }
+
+    /// <summary>Voice lines and hero sounds.</summary>
+    public AudioViewModel Audio { get; }
 
     public ExportsViewModel Exports { get; }
 
@@ -105,6 +114,20 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private HeroViewModel? hero;
     private bool highlightOnly;
+
+    /// <summary>The Audio page reads its list when it is first in view, and falls silent when it is not.</summary>
+    partial void OnCurrentPageChanged(object? oldValue, object newValue)
+    {
+        if (oldValue == Audio)
+        {
+            Audio.Leave();
+        }
+
+        if (newValue == Audio)
+        {
+            Audio.Enter();
+        }
+    }
 
     partial void OnSelectedNavChanged(NavItem? value)
     {
@@ -151,6 +174,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         await Characters.LoadAsync();
         await Props.LoadAsync();
         await Maps.LoadAsync();
+        await Audio.ResetAsync();
         Home.RefreshRecentHeroes();
         if (services.Game.State.IsOpen)
         {
@@ -229,6 +253,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         ShowPage(Settings);
     }
 
+    /// <summary>The Audio page, at one hero.</summary>
+    public void ShowAudio(string heroId)
+    {
+        Audio.Choose(heroId);
+        ShowPage(Audio);
+    }
+
     private void CloseHero()
     {
         if (hero is null)
@@ -245,6 +276,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         CloseHero();
+        Audio.Dispose();
         Home.Dispose();
         ExportBar.Dispose();
         Console.Dispose();

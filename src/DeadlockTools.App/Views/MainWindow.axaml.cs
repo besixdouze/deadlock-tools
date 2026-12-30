@@ -36,12 +36,17 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        // Ctrl+1 to Ctrl+9 and Ctrl+0 switch pages, F1 opens Help, Escape leaves a hero or prop for its list. Help lists them.
+        // Ctrl+1 to Ctrl+9 and Ctrl+0 switch pages, Ctrl+comma opens Settings, F1 opens Help, Escape leaves a hero or prop for its list. Help lists them.
         // 0 stands after 9 on the keyboard: it is the tenth page.
         var place = e.Key == Key.D0 ? 9 : e.Key - Key.D1;
         if (e.KeyModifiers == KeyModifiers.Control && place >= 0 && place < main.NavItems.Count && place <= 9 && !main.IsFirstRun)
         {
             main.ChoosePage(main.NavItems[place]);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.OemComma && e.KeyModifiers == KeyModifiers.Control && !main.IsFirstRun)
+        {
+            main.ShowPage(main.Settings);
             e.Handled = true;
         }
         else if (e.Key == Key.F1 && !main.IsFirstRun)

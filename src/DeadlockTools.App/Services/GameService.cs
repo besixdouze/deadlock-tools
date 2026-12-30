@@ -1,4 +1,5 @@
 using DeadlockTools.Core;
+using DeadlockTools.Core.Audio;
 using DeadlockTools.Core.Cache;
 using DeadlockTools.Core.Clips;
 using DeadlockTools.Core.Compatibility;
@@ -11,6 +12,7 @@ using DeadlockTools.Core.Index;
 using DeadlockTools.Core.Maps;
 using DeadlockTools.Core.Props;
 using DeadlockTools.Source2;
+using DeadlockTools.Source2.Audio;
 using DeadlockTools.Source2.Heroes;
 using DeadlockTools.Source2.Index;
 using DeadlockTools.Source2.Maps;
@@ -29,6 +31,12 @@ public sealed record GameState(GameInstall? Install, OverridesChoice? Overrides,
     public BuildStatus? Build => Install is not null && Overrides?.File is { LastTestedBuild: > 0 } file
         ? Compatibility.Compare(Install.Build, file.LastTestedBuild)
         : null;
+}
+
+/// <summary>Everything one speaker has to say, and the conversations with what the others say in them.</summary>
+public sealed record SpeakerSounds(Speaker Speaker, IReadOnlyList<SoundLine> Lines, IReadOnlyList<SoundConversation> Conversations)
+{
+    public IReadOnlyList<SoundLine> WithReplies => [.. Lines, .. Conversations.SelectMany(static c => c.Lines).Where(l => l.Speaker != Speaker.Id)];
 }
 
 /// <summary>What a scan of the game files found.</summary>
@@ -55,6 +63,7 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
     private HeroCatalog? catalog;
     private PropCatalog? props;
     private MapCatalog? maps;
+    private SoundCatalog? sounds;
     private PanoramaImages? panorama;
 
     public GameState State { get; private set; } = new(null, null, "The game has not been looked for yet.");
@@ -117,6 +126,7 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
             catalog = new HeroCatalog(session, overrides.File);
             props = new PropCatalog(session);
             maps = new MapCatalog(session);
+            sounds = new SoundCatalog(session, overrides.File);
             panorama = new PanoramaImages(session);
             logger.LogInformation("Opened {Folder}, build {Build}", install!.InstallFolder, install.Build);
             return new GameState(install, overrides, null);
@@ -199,6 +209,61 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
 
     /// <summary>The game's minimap of a map, or null when it has none.</summary>
     public Task<MapOverview?> ReadMapOverviewAsync(MapSummary map, CancellationToken ct) => RunAsync(() => maps, m => m.Overview(map), ct);
+
+    /// <summary>Who has voice lines and sounds. The first call reads their names and the subtitles, about a second.</summary>
+    public Task<IReadOnlyList<Speaker>> ListSpeakersAsync(CancellationToken ct) => RunAsync(() => sounds, s =>
+    {
+        var speakers = s.Speakers();
+        if (!s.HasText)
+        {
+            logger.LogWarning("The game's subtitles ({File}) were not found: voice lines show no text", SoundCatalog.TextFile);
+        }
+
+        return speakers;
+    }, ct);
+
+    public Task<SpeakerSounds> LoadSpeakerAsync(Speaker speaker, CancellationToken ct) =>
+        RunAsync(() => sounds, s => new SpeakerSounds(speaker, s.Lines(speaker), s.Conversations(speaker)), ct);
+
+    /// <summary>How long sounds are, in their order. 0 for one that holds nothing to play, or cannot be read.</summary>
+    public Task<double[]> ReadSoundSecondsAsync(IReadOnlyList<string> paths, CancellationToken ct) => RunAsync(() => session, s => paths.Select(path =>
+    {
+        ct.ThrowIfCancellationRequested();
+        try
+        {
+            return SoundReader.ReadSeconds(s, path);
+        }
+        catch (AssetFailureException e)
+        {
+            logger.LogWarning("{Problem}", e.Message);
+            return 0;
+        }
+    }).ToArray(), ct);
+
+    /// <summary>A sound ready to play.</summary>
+    public async Task<PcmSound> ReadSoundAsync(string path, CancellationToken ct)
+    {
+        var stored = await RunAsync(() => session, s => SoundReader.Read(s, path), ct).ConfigureAwait(false);
+        return await Task.Run(() => SoundReader.Decode(stored, path), ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Writes sounds into the export folder. It opens its own read-only session, so listening goes on meanwhile.</summary>
+    public Task<SoundExportResult> ExportSoundsAsync(SpeakerSounds of, IReadOnlyList<SoundLine> lines, string exportFolder, SoundFormat format, IProgress<JobProgress> progress, CancellationToken ct)
+    {
+        var install = State.IsOpen ? State.Install! : throw new InvalidOperationException(State.Problem ?? "The game is not open.");
+        return Task.Run(() =>
+        {
+            using var own = GameSession.Open(install, loggers.CreateLogger("vrf"));
+            var result = new SoundExporter(own).Export(of.Speaker, lines, of.WithReplies, exportFolder, format, progress, ct);
+            foreach (var problem in result.Problems)
+            {
+                logger.LogWarning("{Problem}", problem);
+            }
+
+            logger.LogInformation("Exported {Count} sounds of {Speaker} to {Folder}", result.Written, of.Speaker.Name, result.Folder);
+            return result;
+        }, ct);
+    }
 
     /// <summary>The checksum the game's archive holds for a model: a patch that changes the model changes it.</summary>
     public Task<uint?> ModelChecksumAsync(string modelPath, CancellationToken ct) => RunAsync(() => session, s => s.CompiledChecksum(modelPath), ct);
@@ -347,6 +412,7 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
         catalog = null;
         props = null;
         maps = null;
+        sounds = null;
         panorama = null;
         session?.Dispose();
         session = null;

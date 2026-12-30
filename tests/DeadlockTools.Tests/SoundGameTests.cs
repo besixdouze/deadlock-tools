@@ -118,15 +118,15 @@ public class SoundGameTests
     {
         var speaker = catalog!.Speakers().First(static s => s.Hero?.IsReleased == true);
         var lines = catalog.Lines(speaker).Where(static l => l is { Group: SoundGroup.Kills, Text: not null }).Take(5).ToList();
-        var exporter = new SoundExporter(session!, catalog);
+        var exporter = new SoundExporter(session!);
 
-        var mp3 = exporter.Export(speaker, lines, temp, SoundFormat.Original);
+        var mp3 = exporter.Export(speaker, lines, catalog.LinesWithReplies(speaker), temp, SoundFormat.Original);
         Assert.That((mp3.Written, mp3.Problems.Count), Is.EqualTo((5, 0)));
         Assert.That(mp3.Folder, Is.EqualTo(Path.Combine(temp, "Audio", speaker.Name)));
         var file = Path.Combine(mp3.Folder, "Kills", lines[0].FileName + ".mp3");
         Assert.That(File.ReadAllBytes(file), Is.EqualTo(SoundReader.Read(session!, lines[0].Path).Bytes), "the game's own bytes");
 
-        var wav = exporter.Export(speaker, lines[..1], temp, SoundFormat.Wav);
+        var wav = exporter.Export(speaker, lines[..1], catalog.LinesWithReplies(speaker), temp, SoundFormat.Wav);
         Assert.That(wav.Written, Is.EqualTo(1));
         var bytes = File.ReadAllBytes(Path.ChangeExtension(file, ".wav"));
         Assert.That(System.Text.Encoding.ASCII.GetString(bytes, 0, 4), Is.EqualTo("RIFF"));

@@ -28,6 +28,7 @@ public sealed partial class HelpViewModel(AppServices services, MainViewModel ma
     public IReadOnlyList<string> Steps { get; } =
     [
         "Open Characters and choose a hero, Props for creatures, crates, pickups and scenery, or Maps for the places. The preview uses the game's own models and clips, read from your install.",
+        "Audio has what every hero says, with the text: click a line to hear it, and export one line, a search or everything as MP3 or WAV.",
         "Click a clip's name to play it. Tick the clips you want to export, or use a preset such as Essentials.",
         "Press Export to write the files, or Send to Blender when Blender is open with the add-on. The add-on is under Plugins.",
         "For Unreal Engine or Unity, install the plugin into your project from Plugins and open the project: the button then sends the model there.",
@@ -39,7 +40,8 @@ public sealed partial class HelpViewModel(AppServices services, MainViewModel ma
     [
         new("Anywhere",
         [
-            new(main.NavItems.Count < 10 ? $"Ctrl+1 to Ctrl+{main.NavItems.Count}" : "Ctrl+1 to Ctrl+9, Ctrl+0", "The pages of the sidebar, from the top"),
+            new(main.NavItems.Count < 10 ? $"Ctrl+1 to Ctrl+{main.NavItems.Count}" : "Ctrl+1 to Ctrl+9, Ctrl+0", main.NavItems.Count > 10 ? "The first ten pages of the sidebar, from the top" : "The pages of the sidebar, from the top"),
+            new("Ctrl+comma", "Settings"),
             new("F1", "This page"),
         ]),
         new("Characters",
@@ -56,6 +58,12 @@ public sealed partial class HelpViewModel(AppServices services, MainViewModel ma
         [
             new("Click, drag", "Pick squares on the picture; starting on a picked one clears"),
             new("Arrow keys, Space", "Move between squares, pick one"),
+        ]),
+        new("Audio",
+        [
+            new("Ctrl+F", "Search what is said, and what it is for"),
+            new("Arrow keys", "Move between lines"),
+            new("Space, Enter", "Play or pause the line"),
         ]),
         new("Hero or prop page",
         [
@@ -84,6 +92,7 @@ public sealed partial class HelpViewModel(AppServices services, MainViewModel ma
         new("A hero stopped working after a game update", "The game's files changed. Check Updates in the sidebar, then send a report if there is no new version yet."),
         new("A clip says it is not in the game", "The game's animation data names that clip, but Valve has not put its file in the game. ui_hero_reveal is one: 31 heroes name it and none has it. If a patch adds it, it appears here by itself."),
         new("A prop has no animations or bones", "Then the game gives it none: a crate is one still mesh. Creatures, troopers and bosses have both."),
+        new("A line on the Audio page has no text", "The game has no subtitle for it: grunts, pain and other sounds without words, and a few lines Valve has not written out."),
         new("Blender runs out of memory with a map", "Pick only the squares you need on the Maps page, and choose smaller pictures. The whole of Midtown with its materials needs more than 32 GB; without them, in solid view, it runs well."),
         new("A map looks flat in Blender", "The game's lighting is not in the export. Add a sun or a sky picture to the scene; signs, lamps and windows glow by themselves."),
         new("The preview is black or does not start", "Update the graphics driver. If that does not help, turn on Preview in its own window under Settings, Debug."),

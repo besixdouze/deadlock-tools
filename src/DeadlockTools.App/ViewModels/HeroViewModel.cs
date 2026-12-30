@@ -698,6 +698,10 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
         return text.ToString();
     }
 
+    /// <summary>What this hero says, on the Audio page.</summary>
+    [RelayCommand]
+    private void ShowAudio() => main.ShowAudio(Hero.Id);
+
     [RelayCommand]
     private Task CopyReport() => ClipboardService.SetTextAsync(BuildReport());
 

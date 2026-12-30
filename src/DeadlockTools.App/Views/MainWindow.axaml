@@ -12,6 +12,7 @@
     <DataTemplate DataType="vm:CharactersViewModel"><views:CharactersView /></DataTemplate>
     <DataTemplate DataType="vm:PropsViewModel"><views:PropsView /></DataTemplate>
     <DataTemplate DataType="vm:MapsViewModel"><views:MapsView /></DataTemplate>
+    <DataTemplate DataType="vm:AudioViewModel"><views:AudioView /></DataTemplate>
     <DataTemplate DataType="vm:HeroViewModel"><views:HeroView /></DataTemplate>
     <DataTemplate DataType="vm:ExportsViewModel"><views:ExportsView /></DataTemplate>
     <DataTemplate DataType="vm:ExportOptionsViewModel"><views:ExportOptionsView /></DataTemplate>
@@ -28,6 +29,8 @@
         <!-- Sidebar -->
         <Border Width="{StaticResource SidebarWidth}" Background="{StaticResource PanelBrush}"
                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
+          <!-- A named container: in a low window the rows move closer, so every page stays in view (Styles.axaml) -->
+          <Panel Container.Name="sidebar" Container.Sizing="Height">
           <DockPanel Margin="12,20,12,16">
             <Grid DockPanel.Dock="Top" Margin="8,0,8,24" ColumnDefinitions="Auto,*">
               <views:LogoMark VerticalAlignment="Center" />
@@ -61,6 +64,7 @@
               </ListBox.ItemTemplate>
             </ListBox>
           </DockPanel>
+          </Panel>
         </Border>
 
         <!-- Page -->

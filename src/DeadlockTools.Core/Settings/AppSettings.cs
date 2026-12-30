@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using DeadlockTools.Core.Audio;
 using DeadlockTools.Core.Blender;
 using DeadlockTools.Core.Cache;
 using DeadlockTools.Core.Clips;
@@ -73,6 +74,13 @@ public sealed record AppSettings
 
     /// <summary>The longest side of a map's pictures in pixels; 0 keeps the game's own size.</summary>
     public int MapTextureSize { get; init; } = Maps.MapRules.DefaultTextureSize;
+
+    /// <summary>How loud the Audio page plays, from 0 to 1.</summary>
+    public double SoundVolume { get; init; } = 0.7;
+
+    /// <summary>What the Audio page writes: the game's MP3, or WAV.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<SoundFormat>))]
+    public SoundFormat SoundFormat { get; init; } = SoundFormat.Original;
 
     /// <summary>Keep the weapon and the other held items visible in the rest (A) pose, where the game leaves many at the feet.</summary>
     public bool ShowWeaponInRestPose { get; init; }

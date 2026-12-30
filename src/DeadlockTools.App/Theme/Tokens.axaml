@@ -95,6 +95,8 @@
   <sys:Double x:Key="ControlHeight">32</sys:Double>
   <sys:Double x:Key="SidebarWidth">200</sys:Double>
   <sys:Double x:Key="ClipPanelWidth">320</sys:Double>
+  <!-- Audio: the characters on the left -->
+  <sys:Double x:Key="SpeakerListWidth">208</sys:Double>
   <sys:Double x:Key="DetailPanelWidth">320</sys:Double>
   <!-- Both side panels of the hero page when the page is narrower than 1000 (1080p at 175% scaling, a 1024 window) -->
   <sys:Double x:Key="NarrowPanelWidth">256</sys:Double>

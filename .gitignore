@@ -29,6 +29,9 @@ reference/
 *.vnmgraph
 *.vnmskel
 *.vtex_c
+*.vsnd
+*.mp3
+*.wav
 # Not game content: the CC0 Poly Haven sky VRF ships for its viewer (see THIRD_PARTY_NOTICES.md).
 !src/DeadlockTools.Viewport/Resources/industrial_sunset_puresky.vtex_c
 patch-report.md
