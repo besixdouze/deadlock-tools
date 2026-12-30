@@ -3,6 +3,15 @@
 Each version's section is the "what's new" text the app shows before updating. Patch days add the Deadlock build,
 what changed in the game and how it was fixed.
 
+## Unreleased
+
+- New page, Audio: the voice lines of every hero, and of the patrons, shopkeepers and announcers, with what they say.
+  Listen to a line or to a whole conversation, search the words, and export one line, what you searched for or everything
+  as MP3 or WAV, with a list of the texts. The sounds of a hero's abilities, weapon and steps are there too.
+- A hero's page has a Voice lines button that opens them.
+- In a low window the pages in the sidebar move closer together, so Settings stays in view.
+- Sliders show how far they are.
+
 ## 0.1.1
 
 - Props has a new group, Abilities and old models: what heroes throw, build and summon, such as Paige's dragon, McGinnis's

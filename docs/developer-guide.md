@@ -113,6 +113,23 @@ package), `MapTopView` (the picture from above). `Core/Maps` holds the grid, the
   It refuses any layout but the one this app writes. A 1024 px picture costs Blender about 9 MB.
 - **Unreal Engine and Unity** refuse a map with a message.
 
+### Audio
+
+`SoundCatalog` (`Source2/Audio`) lists who has sounds and which: voice lines in `sounds/vo/<hero>`, and the sounds of
+abilities, weapons and steps in folders named after the hero (`HeroOwners` tells whose). `SoundRules` (Core, pure) reads
+the file names: who speaks, about whom, when, which group, which conversation. No line or hero is listed in the code.
+`SoundReader` gives a sound's length, its file and its samples; `SoundExporter` writes files and the list of texts.
+
+- **What is said** comes from the game's subtitles, `citadel_generated_vo_english.txt`. About 2,000 of 80,000 spoken lines
+  have none, mostly breaths and shouts: those show a name made from the file's, and `SoundLine.Text` stays null.
+- **Conversations** are lines whose names share a key (`..._convo01_02`); the number after it is the order. A page shows
+  what the others say in them; the list of an export has those lines only when they were exported.
+- **Format.** Every sound of build 6965 is MP3 at 44.1 kHz inside its `.vsnd_c`. An MP3 export copies those bytes; WAV and
+  the player decode them with NLayer. Four effect files are empty in the game: length 0, "empty".
+- **What stays out:** ambience, music, items and physics, which belong to nobody.
+- **Cost.** 57 speakers with 91,376 sounds are listed in about 2 s, on the first visit to the page only. Lengths need each
+  file's header, so they are read afterwards in blocks, from the top of the list.
+
 ### Clips the game names but does not have
 
 Graphs reference clips whose files Valve has not shipped (`ui_hero_reveal` in 31 heroes; searched in build 6956 in every
@@ -318,6 +335,10 @@ client Unreal Engine and Unity share.
   `WidePanelWidth` from 1600) and `timeline` (the frame slider and number on their own row below 480). The hero grid
   sizes its cards in `CharactersView.axaml.cs`. Pages have no maximum width. Check the hero page at 100%, 150% and 175%
   display scaling after a layout change; 1080p at 175% is the narrowest window the app must fit.
+- `Services/SoundPlayer` plays through Windows' own `waveOut`: four buffers of 40 ms, filled on a thread of its own.
+  Opening the output takes 50 to 100 ms, so `Play` is called off the interface thread; a jump takes about 10 ms. The Audio
+  page pauses when you leave it. Its list is virtualised: rows are view models, headings included.
+- The sidebar is a container too (`sidebar`): below 660 its rows move closer, so all eleven pages fit the narrowest window.
 - Loop: the clip that plays has its own loop flag in VRF, so `HeroViewport.SetLoop` changes that clip too
   (`ALoopTurnedOffStopsAtTheEndOfTheClip`).
 - `ExportOptionsViewModel` and `BlenderPanelViewModel` exist once and are shared by the pages that show them
@@ -459,6 +480,9 @@ installed app. Uninstall with `%LOCALAPPDATA%\DeadlockToolsApp\Update.exe uninst
 | A map's surface has the wrong colour, or none | `Source2/Maps/MapMaterials.cs` (which channel of which texture), compared with the shader in `reference/vrf/Renderer/Shaders` |
 | The Maps page shows a plan instead of a picture, or nothing | the log's `maps:` line; `Source2/Maps/MapTopView.cs`; for the plan `MapCatalog.Overview` (the minimap's material or its boundary entities moved) |
 | Something hides the map from above, or a colour in it is wrong | `MapTopView` (what is left out), `MapMaterials` (colour, opacity); draw it with `deadlock-tools maps <map> --picture` |
+| A voice line is in the wrong group, has a raw name or is missing from its conversation | `Core/Audio/SoundRules.cs`; `deadlock-tools audio <hero> <word>` prints what it makes of a line |
+| No line has its text any more | `SoundCatalog.TextFile` moved; `SoundGameTests` says so |
+| A sound does not play or export | the log's `audio:` lines; a new format is a case for `Source2/Audio/SoundReader.cs` |
 | Props without a picture | the log's `pictures:` lines; Settings, Clear the picture cache draws all again |
 | Interface in the fallback font | the log's `fonts:` line; the game's font folder or file names changed |
 

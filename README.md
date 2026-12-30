@@ -25,6 +25,9 @@ Free and open source. No ads, no accounts, no paid features.
 - **Maps:** Midtown, the hideout and the practice maps, with their materials, decals and breakable boxes. Pick squares
   on a picture of the map from above to take a part of Midtown, or take a map whole. Maps go to Blender only and bring no
   lighting. Whole Midtown is 40 million triangles: fine in solid view, too much with materials for a PC with 32 GB.
+- **Audio:** the voice lines of every hero, the patrons, the shopkeepers and the announcers, about 80,000, with the text
+  the game has for them. Listen to a line or a whole conversation, search the words, and export as MP3 or WAV with a list
+  of what is said. The sounds of a hero's abilities, weapon and steps are there too. English only.
 - **Export:** a glTF 2.0 package plus `manifest.json` per hero. The Blender add-on imports it in one collection,
   with one action per clip. With the add-on running, "Send to Blender" puts the hero straight into the open
   Blender.

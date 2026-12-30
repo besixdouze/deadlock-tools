@@ -23,7 +23,7 @@ in the user's own Unreal Engine. Unreal Engine belongs to Epic Games, Inc.; this
 | Skia (native, inside SkiaSharp) | BSD-3-Clause | 2D drawing |
 | ANGLE (native, in Avalonia.Angle.Windows.Natives), Copyright The ANGLE Project Authors | BSD-3-Clause | OpenGL ES on Direct3D for the interface |
 | Velopack | MIT | Installer and updates |
-| Datamodel.NET (KeyValues2), TinyBCSharp, NLayer, K4os.Compression.LZ4 (VRF dependencies) | MIT | DMX, BCn textures, MP3, LZ4 |
+| Datamodel.NET (KeyValues2), TinyBCSharp, NLayer, K4os.Compression.LZ4 (VRF dependencies) | MIT | DMX, BCn textures, MP3 (also used directly, to play and convert voice lines), LZ4 |
 | Blake3 (Blake3.NET, VRF dependency) | BSD-2-Clause | Hashing |
 | Vortice.SPIRV, Vortice.SpirvCross (renderer dependencies) | MIT | Shader translation |
 | SPIRV-Cross (native, inside Vortice.SpirvCross) | Apache-2.0 | Shader translation |

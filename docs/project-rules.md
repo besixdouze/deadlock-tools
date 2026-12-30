@@ -13,7 +13,7 @@ The architecture and game rules every change follows. How the parts fit and wher
 - `DeadlockTools.Cli`, `DeadlockTools.App`: talk to Core interfaces and Source2's public API only.
 - `ArchitectureTests` enforces the above; it was checked to fail on a leaked VRF type.
 - Source2 is split by job: `Vpk/` (archive access, error classification), `Heroes/`, `Models/`, `Skeletons/`,
-  `Animations/`, `Weapons/`, `Materials/`, `Textures/`, `Props/`, `Maps/`, `Export/`, `Index/`, `Doctor/`. A format change should touch
+  `Animations/`, `Weapons/`, `Materials/`, `Textures/`, `Props/`, `Maps/`, `Audio/`, `Export/`, `Index/`, `Doctor/`. A format change should touch
   one folder. Core holds the pure parts: `Index/` (SQLite store, differ), `Doctor/` (baseline, comparer, report),
   `Export/PackageValidator`, `Compatibility/` (overrides, provider).
 - Export goes through `IExportTarget`. The intermediate format is the package itself: glTF 2.0 + `manifest.json`
@@ -42,7 +42,7 @@ The architecture and game rules every change follows. How the parts fit and wher
 ## Game and repository rules
 
 - Open game files read-only. Never write inside the Deadlock folder. Never touch the running game.
-- Never commit game files, extracted textures, portraits, models or renders, including in tests. `exports/`,
+- Never commit game files, extracted textures, portraits, models, sounds or renders, including in tests. `exports/`,
   `renders/`, `reference/` and glTF/bin/vpk files are git-ignored.
 - `reference/vrf` is VRF cloned at tag 21.2 for reading only (MIT). Do not copy FortnitePorting or RivalsPorting code
   (GPL-3). Credit anything reused in `THIRD_PARTY_NOTICES.md`.
