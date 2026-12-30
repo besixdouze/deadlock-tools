@@ -3,7 +3,7 @@
 Each version's section is the "what's new" text the app shows before updating. Patch days add the Deadlock build,
 what changed in the game and how it was fixed.
 
-## Unreleased
+## 0.1.1
 
 - Props has a new group, Abilities and old models: what heroes throw, build and summon, such as Paige's dragon, McGinnis's
   turret and Graves's gravestones, and earlier models of heroes that are still in the game. About 230 models, nearly all under

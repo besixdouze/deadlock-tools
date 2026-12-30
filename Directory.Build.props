@@ -19,7 +19,7 @@
     <!-- The public source repository: the app's Source code button and the update source. -->
     <DtRepositoryUrl>https://github.com/besixdouze/deadlock-tools</DtRepositoryUrl>
     <DtOverridesUrl>https://raw.githubusercontent.com/besixdouze/deadlock-tools/main/data/overrides.json</DtOverridesUrl>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
   </PropertyGroup>
 
   <PropertyGroup>
