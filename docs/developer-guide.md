@@ -414,11 +414,21 @@ clip counts. Nothing is written to this repository. `--dry-run` prints the issue
 
 `.github/workflows/release.yml` runs on a `v*` tag: it checks that the tag matches `Version` in
 `Directory.Build.props`, builds, tests, downloads the previous release (so Velopack can make a delta package), runs
-`tools/release/pack.ps1` and uploads the result to a draft GitHub release. Then it takes off the two files nobody needs
+`tools/release/pack.ps1`, scans the installer and this version's packages with `tools/release/scan.ps1`, and uploads the
+result to a draft GitHub release. Then it takes off the two files nobody needs
 (vpk's portable zip and `RELEASES`), so a release has the installer, the update packages and `releases.win.json`, which
 the app's updater reads; never delete those. It also puts the line that says which file to download above the notes. `pack.ps1` publishes self-contained for
 win-x64, checks the licence, notices, overrides, add-on, Unreal plugin and Unity package are in the folder, and runs `vpk pack`; vpk is a local
-tool (`dotnet-tools.json`) at the same version as the `Velopack` package. Keep the two equal.
+tool (`dotnet-tools.json`) at the same version as the `Velopack` package. Keep the two equal. Started by hand, the
+workflow is a rehearsal and uploads nothing.
+
+Signing is optional (`MAINTENANCE.md`, Signing): `pack.ps1 -AzureSignFile` or `-SignParams` hands the certificate to vpk,
+which signs every program and library that has no trusted signature yet, about 57 files, then the script checks the app,
+the launcher, the updater and the installer. To try it with a self-made certificate, add `-TestCertificate`.
+
+`scan.ps1` runs Defender's `MpCmdRun.exe -Scan -ScanType 3 -DisableRemediation`, which ignores exclusions, reads archives
+and removes nothing. It leaves earlier versions' packages in `releases/` out. With `-SelfTest` it must first find the
+EICAR test file, because GitHub's machines have Defender turned down.
 
 To test an update without GitHub: `pack.ps1` twice (the second with `-Version` one higher), install the first
 `releases/DeadlockToolsApp-win-Setup.exe`, set `DEADLOCK_TOOLS_UPDATE_SOURCE` to the `releases` folder and start the

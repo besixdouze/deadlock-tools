@@ -11,6 +11,8 @@ what changed in the game and how it was fixed.
 - A model whose parts are all switched off by default, like Rat King's armor, shows them all instead of nothing, in the
   preview and in the export.
 - With a hero or prop open, a click on the highlighted Characters or Props in the sidebar goes back to the list.
+- The installer and the update files are scanned with Microsoft Defender before a release goes out. It reported 0.1.0 because
+  of its launcher, a standard file of the installer tool, which was checked against its original and is unchanged.
 
 ## 0.1.0
 

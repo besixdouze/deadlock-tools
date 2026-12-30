@@ -1,18 +1,23 @@
 # On a version tag (v0.1.1): test, build the installer and update packages, and put them in a DRAFT GitHub release.
 # Nothing reaches users until the owner publishes the draft: the app's updater reads published releases only.
+# Started by hand (Actions, Release, Run workflow) it is a rehearsal: it builds, signs and scans, and uploads nothing.
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
+  id-token: write # signing in to Azure without a stored password; unused while there is no certificate
 
 jobs:
   release:
     runs-on: windows-latest
     timeout-minutes: 45
+    # The signing secrets belong to this environment, so no other workflow or branch build can read them.
+    environment: release
     env:
       REPO_URL: https://github.com/${{ github.repository }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -22,6 +27,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: The tag matches the app version
+        if: github.ref_type == 'tag'
         shell: pwsh
         run: |
           [xml]$props = Get-Content -Raw Directory.Build.props
@@ -31,17 +37,68 @@ jobs:
         run: |
           dotnet build DeadlockTools.slnx -c Release
           dotnet test tests/DeadlockTools.Tests -c Release --no-build
+      # Not in a rehearsal: its version can still be the released one, which vpk refuses to pack again.
       - name: The previous release, so this one gets a small delta update
+        if: github.ref_type == 'tag'
         shell: pwsh
         run: |
           dotnet tool restore
           dotnet vpk download github --repoUrl $env:REPO_URL --token $env:GH_TOKEN --outputDir releases
           if ($LASTEXITCODE) { Write-Host "No earlier release to build a delta from." }
           exit 0
+      # Signing is optional: it starts once the secrets are set (MAINTENANCE.md, Signing).
+      - name: Is there a certificate to sign with?
+        shell: pwsh
+        env:
+          CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+        run: |
+          $sign = if ($env:CLIENT_ID) { "true" } else { "false" }
+          "SIGN=$sign" >> $env:GITHUB_ENV
+          Write-Host "Sign: $sign"
+      - name: Sign in for code signing
+        if: env.SIGN == 'true'
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Pack
+        if: env.SIGN != 'true'
         shell: pwsh
         run: tools/release/pack.ps1
+      - name: Pack and sign
+        if: env.SIGN == 'true'
+        shell: pwsh
+        env:
+          SIGNING_ENDPOINT: ${{ secrets.SIGNING_ENDPOINT }}
+          SIGNING_ACCOUNT: ${{ secrets.SIGNING_ACCOUNT }}
+          SIGNING_PROFILE: ${{ secrets.SIGNING_PROFILE }}
+        run: |
+          foreach ($name in "SIGNING_ENDPOINT", "SIGNING_ACCOUNT", "SIGNING_PROFILE") {
+            if (-not [Environment]::GetEnvironmentVariable($name)) { throw "The secret $name is missing: signing needs all six (MAINTENANCE.md, Signing)." }
+          }
+          # GitHub's proof of identity lasts minutes and packing takes longer: ask for the signing token now, az keeps it.
+          az account get-access-token --resource https://codesigning.azure.net --output none
+          if ($LASTEXITCODE) { throw "Azure gave no signing token." }
+          $metadata = Join-Path $env:RUNNER_TEMP "signing.json"
+          @{ Endpoint = $env:SIGNING_ENDPOINT; CodeSigningAccountName = $env:SIGNING_ACCOUNT; CertificateProfileName = $env:SIGNING_PROFILE
+             ExcludeCredentials = @("ManagedIdentityCredential") } | ConvertTo-Json | Set-Content $metadata
+          tools/release/pack.ps1 -AzureSignFile $metadata
+      # GitHub's machines have Defender turned down and all of C: and D: excluded. This scan ignores exclusions, and the
+      # self-test proves that it really finds things. A detection stops here, before anything is uploaded.
+      - name: Scan the installer and the packages with Microsoft Defender
+        id: scan
+        shell: pwsh
+        run: tools/release/scan.ps1 -SelfTest
+      - name: Keep what the scan stopped, to report it to Microsoft
+        if: failure() && steps.scan.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stopped-by-the-scan
+          path: releases/*
+          retention-days: 7
       - name: Upload as a draft release
+        if: github.ref_type == 'tag'
         shell: pwsh
         run: |
           dotnet vpk upload github --repoUrl $env:REPO_URL --token $env:GH_TOKEN --outputDir releases `
@@ -50,6 +107,7 @@ jobs:
       # vpk always makes a portable zip and a RELEASES file (for apps from before Velopack); the app's updater reads
       # neither. The installer, the update packages and releases.win.json stay.
       - name: Keep only the installer and the update files, and say which one to download
+        if: github.ref_type == 'tag'
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"

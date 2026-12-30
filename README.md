@@ -46,7 +46,8 @@ It is the only file you need: it brings everything, .NET included, and the app u
 your Windows user only, without administrator rights.
 
 The installer is not code-signed yet, so Windows may warn that it does not recognise it: choose "More info", then "Run
-anyway". Download it only from this repository.
+anyway". Download it only from this repository. If your antivirus reports it, do not run it: open an issue with the name
+it gives and the version you downloaded, and it gets checked.
 
 ## Requirements
 

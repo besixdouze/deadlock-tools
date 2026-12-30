@@ -11,6 +11,21 @@ version pinned in dotnet-tools.json. Writes to releases/ (git-ignored):
 The package id, title and exe name come from Directory.Build.props. Release notes come from -Notes, or from the
 "## <version>" section of CHANGELOG.md when there is one.
 
+Signing is optional: without a certificate the packages are the same, only unsigned. With one, vpk signs the app's
+programs and libraries, the launcher, the updater and the installer, and this script checks the result.
+scan.ps1 scans the finished files with Microsoft Defender.
+
+.PARAMETER AzureSignFile
+Signs with Azure Artifact Signing: the path of its metadata.json (Endpoint, CodeSigningAccountName,
+CertificateProfileName). The account comes from "az login", or from azure/login on GitHub.
+
+.PARAMETER SignParams
+Signs with signtool and these parameters, for a certificate in the Windows store or on a hardware key, for example
+"/sha1 <thumbprint> /fd sha256 /td sha256 /tr http://timestamp.digicert.com". No password here: vpk shows it on errors.
+
+.PARAMETER TestCertificate
+Accepts a certificate Windows does not trust, to try the signing with a self-made one. Never for a release.
+
 .EXAMPLE
 tools/release/pack.ps1                   # the version in Directory.Build.props
 .EXAMPLE
@@ -19,7 +34,10 @@ tools/release/pack.ps1 -Version 0.1.1    # another version, for testing an updat
 param(
     [string]$Version,
     [string]$Out = "releases",
-    [string]$Notes
+    [string]$Notes,
+    [string]$AzureSignFile,
+    [string]$SignParams,
+    [switch]$TestCertificate
 )
 
 $ErrorActionPreference = "Stop"
@@ -40,6 +58,9 @@ try {
     if ($packId -ieq (Get-Prop "DtDataFolderName")) {
         throw "DtPackId equals DtDataFolderName: the installer would empty the app's data folder."
     }
+
+    if ($AzureSignFile -and $SignParams) { throw "Give -AzureSignFile or -SignParams, not both." }
+    if ($AzureSignFile) { $AzureSignFile = (Resolve-Path -LiteralPath $AzureSignFile).ProviderPath }
 
     $publish = Join-Path $root "artifacts/publish/$Version"
     if (Test-Path $publish) { Remove-Item -Recurse -Force $publish }
@@ -66,8 +87,44 @@ try {
     dotnet tool restore
     if ($LASTEXITCODE) { throw "dotnet tool restore failed" }
     Write-Host "Packing with vpk $($vpkArgs -join ' ')"
+    if ($AzureSignFile) { $vpkArgs += @("--azureTrustedSignFile", $AzureSignFile) }
+    if ($SignParams) { $vpkArgs += @("--signParams", $SignParams) }
     dotnet vpk @vpkArgs
     if ($LASTEXITCODE) { throw "vpk pack failed" }
+
+    if ($AzureSignFile -or $SignParams) {
+        # What people run must carry a signature Windows trusts, with a time stamp so that it outlives the certificate.
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $check = Join-Path ([IO.Path]::GetTempPath()) "signature-check-$PID"
+        New-Item -ItemType Directory -Path $check | Out-Null
+        try {
+            $signed = @((Join-Path (Resolve-Path $Out).Path "$packId-win-Setup.exe"))
+            $package = [IO.Compression.ZipFile]::OpenRead((Join-Path (Resolve-Path $Out).Path "$packId-$Version-full.nupkg"))
+            try {
+                foreach ($name in @($exe, "${title}_ExecutionStub.exe", "Squirrel.exe")) {
+                    $entry = $package.Entries | Where-Object { [Uri]::UnescapeDataString($_.FullName) -eq "lib/app/$name" }
+                    if (-not $entry) { throw "The package has no $name" }
+                    [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $check $name))
+                    $signed += Join-Path $check $name
+                }
+            }
+            finally { $package.Dispose() }
+            foreach ($file in $signed) {
+                $signature = Get-AuthenticodeSignature -LiteralPath $file
+                $name = Split-Path -Leaf $file
+                if (-not $signature.SignerCertificate) { throw "$name is not signed" }
+                if (-not $signature.TimeStamperCertificate) { throw "The signature of $name has no time stamp" }
+                if ($signature.Status -eq "HashMismatch" -or ($signature.Status -ne "Valid" -and -not $TestCertificate)) {
+                    throw "The signature of $name is not valid: $($signature.StatusMessage)"
+                }
+                Write-Host "Signed: $name ($($signature.SignerCertificate.Subject)), $($signature.Status)"
+            }
+        }
+        finally { Remove-Item -Recurse -Force $check }
+    }
+    else {
+        Write-Host "Not signed: no certificate was given (-AzureSignFile or -SignParams)."
+    }
     Get-ChildItem $Out | Format-Table Name, Length -AutoSize
 }
 finally {
