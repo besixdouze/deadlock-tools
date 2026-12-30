@@ -186,6 +186,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private async Task ScanThenPrepareAsync()
     {
         await Home.ScanAsync();
+        await Props.RefreshAsync();
         await services.PreparePicturesAsync();
     }
 

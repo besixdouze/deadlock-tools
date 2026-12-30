@@ -124,6 +124,33 @@ public sealed partial class PropsViewModel : ObservableObject, ICardPage
         Apply();
     }
 
+    /// <summary>Lists again after the scan of the game files, which finds what heroes carry. Nothing moves when nothing changed.</summary>
+    public async Task RefreshAsync()
+    {
+        if (Loading || Error is not null || !services.Game.State.IsOpen)
+        {
+            return;
+        }
+
+        try
+        {
+            var props = await services.Game.ListPropsAsync(CancellationToken.None);
+            if (props.Select(static p => (p.Id, p.Name)).SequenceEqual(all.Select(static c => (c.Prop.Id, c.Prop.Name))))
+            {
+                return;
+            }
+
+            logger.LogInformation("{Count} props after the scan, {Before} before", props.Count, all.Count);
+            all = [.. props.Select((p, place) => new PropCardViewModel(p, place, services, logger))];
+            Apply();
+        }
+        catch (AssetFailureException e)
+        {
+            // The list from before stays.
+            logger.LogError(e, "Listing props again failed");
+        }
+    }
+
     public void SetCards(int value, double width, double height)
     {
         CardWidth = width;
@@ -194,6 +221,9 @@ public sealed partial class PropGroupViewModel(PropKind? kind) : ObservableObjec
     public string CountText => $"{Count:N0}";
 
     public bool HasAny => Count > 0;
+
+    /// <summary>What a screen reader says for it.</summary>
+    public override string ToString() => Title;
 }
 
 public sealed record PropHeadingViewModel(string Title, string CountText);
@@ -212,7 +242,9 @@ public sealed partial class PropCardViewModel(PropSummary prop, int place, AppSe
 
     public string Name => prop.Name;
 
-    public string ToolTipText => prop.NameIsOfficial ? prop.ModelPath : $"{prop.ModelPath}\nThe game has no name for it; this one is made from the file's.";
+    public string ToolTipText => prop.CutOut is { } cut ? $"{(cut.GameName is null ? "" : $"{cut.GameName}\n")}Part of {cut.HeroName}'s model: {prop.ModelPath}"
+        : prop.NameIsOfficial ? prop.ModelPath
+        : $"{prop.ModelPath}\nThe game has no name for it; this one is made from the file's.";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Drawing))]

@@ -11,6 +11,7 @@ using DeadlockTools.Core.Clips;
 using DeadlockTools.Core.Diagnostics;
 using DeadlockTools.Core.Export;
 using DeadlockTools.Core.Heroes;
+using DeadlockTools.Core.Props;
 using DeadlockTools.Core.Viewport;
 using DeadlockTools.Core.Weapons;
 using DeadlockTools.Source2;
@@ -62,12 +63,15 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     /// <summary>False for a prop: no weapon, no movement presets, and it may have no skeleton and no clips.</summary>
     public bool IsHero => Hero.Kind == AssetKind.Hero;
 
+    /// <summary>False for a weapon or held item out of a hero's model: its parts are known, so there are no hidden ones to choose.</summary>
+    public bool IsWholeModel => PropRules.CutOutOf(Hero.Id) is null;
+
     /// <summary>The list this page goes back to.</summary>
     public string ListName => IsHero ? "Characters" : "Props";
 
     public string BackText => $"Back to {ListName}";
 
-    public string Subtitle => Hero.IsReleased || !IsHero ? Hero.Id : $"{Hero.Id}, not released";
+    public string Subtitle => Hero.Note ?? (Hero.IsReleased || !IsHero ? Hero.Id : $"{Hero.Id}, not released");
 
     /// <summary>The hero's background art from the game, behind the page. Null until read, or when it has none.</summary>
     [ObservableProperty]
@@ -208,7 +212,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     private double frame;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(LastFrame), nameof(HasClip))]
+    [NotifyPropertyChangedFor(nameof(LastFrame), nameof(SliderEnd), nameof(CanScrub), nameof(HasClip))]
     private int frameCount;
 
     [ObservableProperty]
@@ -218,6 +222,11 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     private string rateText = "";
 
     public int LastFrame => Math.Max(0, FrameCount - 1);
+
+    /// <summary>The slider's end. A slider from 0 to 0 would stand at its end, as if the clip were over.</summary>
+    public int SliderEnd => Math.Max(1, LastFrame);
+
+    public bool CanScrub => LastFrame > 0;
 
     public bool HasClip => FrameCount > 0;
 
@@ -383,7 +392,9 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
             Detail = detail;
             FillFacts(detail);
             rows = [.. detail.Clips.Select(c => new ClipRowViewModel(c, this))];
-            if (services.Settings.ClipsOnOpen is { } preset)
+            // A thing cut out of a hero comes with all of the hero's clips, and few who want the gun want those.
+            var cutOut = detail.OnlyParts is not null;
+            if (services.Settings.ClipsOnOpen is { } preset && !cutOut)
             {
                 // The other presets look for how heroes name their movement.
                 ApplyPreset(IsHero ? preset : ClipPreset.Everything);
@@ -418,7 +429,12 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
             ApplyOptions();
             Loading = false;
 
-            // Open on a clip that plays, never the bind pose.
+            // Open on a clip that plays, never the bind pose. Without its hero a gun is better seen lying still.
+            if (cutOut)
+            {
+                return;
+            }
+
             var start = StartClip.Choose(detail.Clips, services.Game.DefaultClipOverride(Hero.Id));
             Previewed = start is null ? null : rows.FirstOrDefault(r => r.Clip == start);
             if (start is null && ShowClips)
@@ -729,7 +745,7 @@ public sealed partial class HeroViewModel : ObservableObject, IDisposable
     {
         var clips = rows.Where(static r => r.IsSelected).Select(static r => r.Clip.Path).ToList();
         var settings = services.Settings;
-        var request = new ExportRequest(Hero.Id, clips, settings.ExportFolder, IncludeHidden, settings.KeepEveryFrame, Overwrite: true,
+        var request = new ExportRequest(Hero.Id, clips, settings.ExportFolder, IncludeHidden && IsWholeModel, settings.KeepEveryFrame, Overwrite: true,
             settings.ExportStartPose, WeaponInRestPose ? RestPoseWeapon.Shown : RestPoseWeapon.Hidden, Hero.Kind, NoClips: clips.Count == 0);
         var job = new ExportJob(Hero, request, destination, settings.ImportOptions);
         services.Exports.Enqueue(job);

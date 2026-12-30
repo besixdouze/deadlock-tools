@@ -159,7 +159,7 @@
                           ToolTip.Tip="Next frame (period)" AutomationProperties.Name="Next frame">
               <RepeatButton.CommandParameter><x:Int32>1</x:Int32></RepeatButton.CommandParameter>
             </RepeatButton>
-            <Slider Classes="scrub" Minimum="0" Maximum="{Binding LastFrame}" Value="{Binding Frame}" Margin="12,0"
+            <Slider Classes="scrub" Minimum="0" Maximum="{Binding SliderEnd}" Value="{Binding Frame}" IsEnabled="{Binding CanScrub}" Margin="12,0"
                     IsSnapToTickEnabled="True" TickFrequency="1" SmallChange="1" LargeChange="10" VerticalAlignment="Center"
                     AutomationProperties.Name="Frame" />
             <StackPanel Classes="readout" VerticalAlignment="Center" MinWidth="72">
@@ -216,7 +216,7 @@
             <StackPanel Spacing="12">
               <TextBlock Classes="section" Text="EXPORT" />
               <TextBlock Text="{Binding SelectionText}" />
-              <CheckBox Content="Include hidden meshes" IsChecked="{Binding IncludeHidden}"
+              <CheckBox Content="Include hidden meshes" IsVisible="{Binding IsWholeModel}" IsChecked="{Binding IncludeHidden}"
                         ToolTip.Tip="Also exports meshes the default body group hides (alternate heads, effects). They arrive hidden in Blender." />
               <CheckBox Content="Weapon and held items in the A pose" IsVisible="{Binding IsHero}" IsChecked="{Binding WeaponInRestPose}"
                         ToolTip.Tip="For Blender and for the A pose in the preview. The game leaves weapons, books and bags at the feet there, so by default they stay hidden until a clip plays." />

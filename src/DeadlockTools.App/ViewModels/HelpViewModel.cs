@@ -27,7 +27,7 @@ public sealed partial class HelpViewModel(AppServices services, MainViewModel ma
 
     public IReadOnlyList<string> Steps { get; } =
     [
-        "Open Characters and choose a hero, Props for creatures, crates, pickups and scenery, or Maps for the places. The preview uses the game's own models and clips, read from your install.",
+        "Open Characters and choose a hero, Props for creatures, weapons, crates, pickups and scenery, or Maps for the places. The preview uses the game's own models and clips, read from your install.",
         "Audio has what every hero says, with the text: click a line to hear it, and export one line, a search or everything as MP3 or WAV.",
         "Click a clip's name to play it. Tick the clips you want to export, or use a preset such as Essentials.",
         "Press Export to write the files, or Send to Blender when Blender is open with the add-on. The add-on is under Plugins.",
@@ -92,6 +92,7 @@ public sealed partial class HelpViewModel(AppServices services, MainViewModel ma
         new("A hero stopped working after a game update", "The game's files changed. Check Updates in the sidebar, then send a report if there is no new version yet."),
         new("A clip says it is not in the game", "The game's animation data names that clip, but Valve has not put its file in the game. ui_hero_reveal is one: 31 heroes name it and none has it. If a patch adds it, it appears here by itself."),
         new("A prop has no animations or bones", "Then the game gives it none: a crate is one still mesh. Creatures, troopers and bosses have both."),
+        new("Where is a hero's gun by itself?", "On the Props page under Weapons and held items, with things like Mina's umbrella. After a new install or a game update they appear when the scan on Home is done. Infernus, Calico and Drifter shoot with their hands and have none."),
         new("A line on the Audio page has no text", "The game has no subtitle for it: grunts, pain and other sounds without words, and a few lines Valve has not written out."),
         new("Blender runs out of memory with a map", "Pick only the squares you need on the Maps page, and choose smaller pictures. The whole of Midtown with its materials needs more than 32 GB; without them, in solid view, it runs well."),
         new("A map looks flat in Blender", "The game's lighting is not in the export. Add a sun or a sky picture to the scene; signs, lamps and windows glow by themselves."),

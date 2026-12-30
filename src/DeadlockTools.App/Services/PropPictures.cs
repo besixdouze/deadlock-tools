@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 using DeadlockTools.Core.Cache;
 using DeadlockTools.Core.Props;
 using DeadlockTools.Viewport;
@@ -173,7 +175,10 @@ public sealed class PropPictures(GameService game, ImageCache cache, Func<bool> 
         }
     }
 
-    private static string KeyOf(PropSummary prop, uint? checksum) => ImageCache.Key($"{KeyPrefix}{Look}-{prop.Id}", checksum ?? 0, Pixels) + ".webp";
+    /// <summary>Other rules can find other parts in the same model, so those are in the name too.</summary>
+    private static string KeyOf(PropSummary prop, uint? checksum) => ImageCache.Key($"{KeyPrefix}{Look}-{prop.Id}{(prop.CutOut is { } cut ? $"-{PartsMark(cut)}" : "")}", checksum ?? 0, Pixels) + ".webp";
+
+    private static string PartsMark(CutOut cut) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join(',', cut.Parts))))[..8];
 
     /// <summary>Call with the gate held.</summary>
     private void StartWorker()
@@ -328,7 +333,7 @@ public sealed class PropPictures(GameService game, ImageCache cache, Func<bool> 
                     taken++;
                     var pose = await game.PropPoseAsync(request.Prop, request.Cancelled).ConfigureAwait(false);
                     var posed = Stopwatch.GetElapsedTime(started);
-                    var picture = await renderer.TakePictureAsync(request.Prop.ModelPath, pose, Pixels, request.Cancelled).ConfigureAwait(false);
+                    var picture = await renderer.TakePictureAsync(request.Prop.ModelPath, pose, Pixels, request.Cancelled, request.Prop.CutOut?.Parts).ConfigureAwait(false);
                     // An empty file says that there is nothing to see, so it is not drawn again.
                     var drawn = Stopwatch.GetElapsedTime(started);
                     Write(request.Key, picture ?? []);

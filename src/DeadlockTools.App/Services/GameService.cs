@@ -1,3 +1,4 @@
+using System.Data.Common;
 using DeadlockTools.Core;
 using DeadlockTools.Core.Audio;
 using DeadlockTools.Core.Cache;
@@ -124,7 +125,8 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
         {
             session = GameSession.Open(install!, loggers.CreateLogger("vrf"));
             catalog = new HeroCatalog(session, overrides.File);
-            props = new PropCatalog(session);
+            props = new PropCatalog(session, overrides.File);
+            UseIndex(props);
             maps = new MapCatalog(session);
             sounds = new SoundCatalog(session, overrides.File);
             panorama = new PanoramaImages(session);
@@ -171,7 +173,7 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
     /// Brings the asset index (<see cref="IndexStore.DefaultPath"/>) up to date with the open game and says what the
     /// last patch changed. It opens its own read-only session, so browsing does not wait for it.
     /// </summary>
-    public Task<IndexReport> RefreshIndexAsync(IProgress<JobProgress> progress, CancellationToken ct)
+    public async Task<IndexReport> RefreshIndexAsync(IProgress<JobProgress> progress, CancellationToken ct)
     {
         var state = State;
         if (!state.IsOpen)
@@ -179,7 +181,7 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
             throw new InvalidOperationException(state.Problem ?? "The game is not open.");
         }
 
-        return Task.Run(() =>
+        var (report, indexed) = await Task.Run(() =>
         {
             using var indexSession = GameSession.Open(state.Install!, loggers.CreateLogger("vrf"));
             using var store = IndexStore.Open(IndexStore.DefaultPath);
@@ -187,9 +189,30 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
             var heroes = store.LoadHeroes().Values.ToList();
             logger.LogInformation("Index: build {Build}, {Files} files, {Changes} changed, {Heroes} heroes read again, {Seconds:0.0} s",
                 diff.ToBuild, diff.EntryCount, diff.Changes.Count, diff.HeroesReindexed, diff.Elapsed.TotalSeconds);
-            return new IndexReport(diff, store.LastChangedDiff(), heroes.Count, heroes.Count(static h => h.Released),
-                [.. heroes.Where(static h => h.Released && h.Error is not null).OrderBy(static h => h.Name, StringComparer.CurrentCultureIgnoreCase)]);
-        }, ct);
+            return (new IndexReport(diff, store.LastChangedDiff(), heroes.Count, heroes.Count(static h => h.Released),
+                [.. heroes.Where(static h => h.Released && h.Error is not null).OrderBy(static h => h.Name, StringComparer.CurrentCultureIgnoreCase)]), heroes);
+        }, ct).ConfigureAwait(false);
+        await RunAsync(() => props, p =>
+        {
+            p.UseIndex(indexed);
+            return true;
+        }, ct).ConfigureAwait(false);
+        return report;
+    }
+
+    /// <summary>What heroes carry, as the last scan found it, so the Props page has it from the start. The scan of this start brings it up to date.</summary>
+    private void UseIndex(PropCatalog catalog)
+    {
+        try
+        {
+            using var store = IndexStore.Open(IndexStore.DefaultPath);
+            catalog.UseIndex(store.LoadHeroes().Values);
+        }
+        catch (Exception e) when (e is DbException or IOException or UnauthorizedAccessException)
+        {
+            // The scan says what is wrong with the index, on Home.
+            logger.LogWarning(e, "The index could not be read; what heroes carry is listed after the scan");
+        }
     }
 
     public Task<HeroDetail> LoadHeroAsync(string heroId, CancellationToken ct) =>
@@ -200,8 +223,8 @@ public sealed class GameService(ILoggerFactory loggers, ImageCache imageCache) :
     /// <summary>A prop as the hero page takes it.</summary>
     public Task<HeroDetail> LoadPropAsync(string id, CancellationToken ct) => RunAsync(() => props, p => p.Load(id, ct), ct);
 
-    /// <summary>The clip a prop's picture is taken in, so a creature stands instead of holding the pose it was rigged in. Null for things that do not move.</summary>
-    public Task<string?> PropPoseAsync(PropSummary prop, CancellationToken ct) => prop.Kind is PropKind.Scenery or PropKind.Buildings
+    /// <summary>The clip a prop's picture is taken in, so a creature stands instead of holding the pose it was rigged in. Null for things that do not move, or not without a hero.</summary>
+    public Task<string?> PropPoseAsync(PropSummary prop, CancellationToken ct) => prop.CutOut is not null || prop.Kind is PropKind.Scenery or PropKind.Buildings
         ? Task.FromResult<string?>(null)
         : RunAsync(() => props, p => StartClip.Choose(p.Load(prop, ct).Clips, null)?.Path, ct);
 

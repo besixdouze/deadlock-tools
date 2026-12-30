@@ -100,6 +100,10 @@ public sealed class HeroViewport : IModelViewport
     private readonly List<(List<DrawCall> List, DrawCall Call)> hiddenCalls = [];
     private readonly List<RenderableMesh> hiddenMeshes = [];
     private IReadOnlyList<WeaponPart> hiddenParts = [];
+
+    /// <summary>Set for a thing cut out of a hero: the only parts of the model that show, and where they are.</summary>
+    private IReadOnlyList<WeaponPart>? onlyParts;
+    private PartBounds? partBounds;
     private ViewportOptions options = ViewportOptions.Default;
     private (int Width, int Height) size = (0, 0);
     private (int Width, int Height) requestedSize = (640, 480);
@@ -252,7 +256,7 @@ public sealed class HeroViewport : IModelViewport
         }
 
         ct.ThrowIfCancellationRequested();
-        LoadModel(hero.Hero.ModelPath ?? throw new InvalidOperationException($"{hero.Hero.Name} has no model."));
+        LoadModel(hero.Hero.ModelPath ?? throw new InvalidOperationException($"{hero.Hero.Name} has no model."), hero.OnlyParts);
         this.hero = hero;
         distance = framedDistance = FramedDistance();
         ApplyOptions(options);
@@ -271,7 +275,8 @@ public sealed class HeroViewport : IModelViewport
     /// on to every model it drew until it is disposed.
     /// </summary>
     /// <param name="clipPath">The clip whose first frame to stand in, or null for the model as it is.</param>
-    public async Task<byte[]?> TakePictureAsync(string modelPath, string? clipPath, int pixels, CancellationToken ct)
+    /// <param name="only">The parts of the model to show. Null: what it shows by default.</param>
+    public async Task<byte[]?> TakePictureAsync(string modelPath, string? clipPath, int pixels, CancellationToken ct, IReadOnlyList<WeaponPart>? only = null)
     {
         byte[]? picture = null;
         await Invoke(() =>
@@ -288,7 +293,7 @@ public sealed class HeroViewport : IModelViewport
             RemoveModel();
             try
             {
-                LoadModel(modelPath);
+                LoadModel(modelPath, only);
                 ApplyOptions(ViewportOptions.Default with { Grid = false, Transparent = true });
                 if (clipPath is not null)
                 {
@@ -669,7 +674,7 @@ public sealed class HeroViewport : IModelViewport
         }
     }
 
-    private void LoadModel(string modelPath)
+    private void LoadModel(string modelPath, IReadOnlyList<WeaponPart>? only)
     {
         using var resource = loader!.LoadFileCompiled(modelPath)
             ?? throw new FileNotFoundException($"{modelPath} is not in the game files.", modelPath);
@@ -683,14 +688,17 @@ public sealed class HeroViewport : IModelViewport
         // The full model at every size, as it is exported. Left alone, the renderer swaps in the game's simpler ones when the
         // model is small on screen, and those are not in the list of weapon parts.
         modelNode.SetOverrideLod(0);
-        // A model whose parts are all off by default shows them all, as its export does.
-        if (modelNode.RenderableMeshes.Count == 0)
+        // A model whose parts are all off by default shows them all, as its export does. A thing cut out of a hero may be
+        // among the parts that are off.
+        onlyParts = only;
+        partBounds = only is null ? null : PartBounds.Read(model, only, path => loader.LoadFileCompiled(path)?.DataBlock as Mesh);
+        if (only is not null || modelNode.RenderableMeshes.Count == 0)
         {
             modelNode.SetActiveMeshGroups(modelNode.GetMeshGroups());
         }
 
         scene.Add(modelNode, true);
-        skeletonNode = new SkeletonSceneNode(scene, modelNode.AnimationController.Pose, model.Skeleton, model.Attachments);
+        skeletonNode = new SkeletonSceneNode(scene, modelNode.AnimationController.Pose, SkeletonToShow(model), model.Attachments);
         scene.Add(skeletonNode, true);
 
         foreach (var s in renderer.Scenes)
@@ -698,8 +706,33 @@ public sealed class HeroViewport : IModelViewport
             s.Initialize();
         }
 
+        HideParts([]);
         FrameCamera();
         rendererContext!.ShaderLoader.LinkLoadedShaders();
+    }
+
+    /// <summary>The model's skeleton; of a thing cut out of a hero, only the bones it hangs on.</summary>
+    private Skeleton SkeletonToShow(Model model)
+    {
+        if (partBounds is null)
+        {
+            return model.Skeleton;
+        }
+
+        // Read again: the model's own one moves the clips and stays whole.
+        var skeleton = Skeleton.FromModelData(model.Data);
+        foreach (var root in skeleton.Roots)
+        {
+            Prune(root);
+        }
+
+        return skeleton;
+
+        bool Prune(Bone bone)
+        {
+            bone.Children.RemoveAll(child => !Prune(child));
+            return bone.Children.Count > 0 || partBounds.Bones.Contains(bone.Index);
+        }
     }
 
     private void RemoveModel()
@@ -718,17 +751,23 @@ public sealed class HeroViewport : IModelViewport
         hiddenCalls.Clear();
         hiddenMeshes.Clear();
         hiddenParts = [];
+        onlyParts = null;
+        partBounds = null;
     }
 
     private void FrameCamera()
     {
-        var box = modelNode!.BoundingBox;
-        framedTarget = box.Center;
-        framedExtent = box.Size * 1.1f;
+        var (center, extent) = ShownBox();
+        framedTarget = center;
+        framedExtent = extent * 1.1f;
         framed = true;
         target = framedTarget;
         distance = framedDistance = FramedDistance();
     }
+
+    /// <summary>The middle and the size of what shows, in the pose the model has now.</summary>
+    private (Vector3 Center, Vector3 Size) ShownBox() =>
+        partBounds?.Now(modelNode!.AnimationController) is { } box ? ((box.Min + box.Max) / 2, box.Max - box.Min) : (modelNode!.BoundingBox.Center, modelNode.BoundingBox.Size);
 
     /// <summary>
     /// Frames the model where its clip has put it: a creature that flies leaves the box it has at rest. The renderer
@@ -736,10 +775,12 @@ public sealed class HeroViewport : IModelViewport
     /// </summary>
     private void FramePose()
     {
-        framedTarget = modelNode!.BoundingBox.Center;
+        framedTarget = ShownBox().Center;
         target = framedTarget;
-        // The moved box is roomy, so the box at rest usually says better how large the model is.
-        distance = framedDistance = Math.Min(FittedDistance(), FittedDistance(modelNode.LocalBoundingBox.Size));
+        // The moved box is roomy, so the box at rest usually says better how large the model is. A thing in a hero's hands
+        // keeps moving through the clip and needs room for that.
+        const float swing = 1.3f;
+        distance = framedDistance = partBounds is not null ? FittedDistance() * swing : Math.Min(FittedDistance(), FittedDistance(modelNode!.LocalBoundingBox.Size));
         dirty = true;
     }
 
@@ -802,7 +843,7 @@ public sealed class HeroViewport : IModelViewport
         var back = CameraDirection();
         var right = Vector3.Normalize(Vector3.Cross(Vector3.UnitZ, back));
         var up = Vector3.Cross(back, right);
-        var half = (boxSize ?? modelNode!.BoundingBox.Size) / 2;
+        var half = (boxSize ?? ShownBox().Size) / 2;
         var needed = 1f;
         for (var corner = 0; corner < 8; corner++)
         {
@@ -885,10 +926,11 @@ public sealed class HeroViewport : IModelViewport
         dirty = true;
     }
 
-    /// <summary>Hides these parts of the hero and shows all others again.</summary>
+    /// <summary>Hides these parts of the hero and shows all others again; of a thing cut out of one, only its own.</summary>
     private void HideParts(IReadOnlyList<WeaponPart> parts)
     {
-        if (modelNode is null || parts.SequenceEqual(hiddenParts))
+        var first = onlyParts is not null && hiddenMeshes.Count == 0 && hiddenCalls.Count == 0;
+        if (modelNode is null || (parts.SequenceEqual(hiddenParts) && !first))
         {
             return;
         }
@@ -903,7 +945,7 @@ public sealed class HeroViewport : IModelViewport
         hiddenMeshes.Clear();
         hiddenParts = parts;
         dirty = true;
-        if (parts.Count == 0)
+        if (parts.Count == 0 && onlyParts is null)
         {
             return;
         }
@@ -911,7 +953,7 @@ public sealed class HeroViewport : IModelViewport
         foreach (var mesh in modelNode.RenderableMeshes.ToList())
         {
             var calls = mesh.DrawCalls.ToList();
-            var hidden = calls.Where(call => IsOneOf(parts, mesh.Name, call.Material.Material.Name)).ToList();
+            var hidden = calls.Where(call => IsOneOf(parts, mesh.Name, call.Material.Material.Name) || (onlyParts is not null && !IsOneOf(onlyParts, mesh.Name, call.Material.Material.Name))).ToList();
             if (hidden.Count == 0)
             {
                 continue;

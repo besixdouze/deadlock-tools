@@ -249,6 +249,37 @@ public class ViewportRenderTests
         Assert.That(seen, Has.Count.GreaterThan(chosen.Count * 9 / 10));
     }
 
+    /// <summary>A gun and an umbrella out of one model: each alone, and never the hero.</summary>
+    [Test]
+    public async Task AThingCutOutOfAHeroIsDrawnAlone()
+    {
+        using var session = GameSession.Open(install!);
+        var catalog = new PropCatalog(session);
+        var keep = Environment.GetEnvironmentVariable("DEADLOCK_TOOLS_PICTURES");
+        // DEADLOCK_TOOLS_PICTURES names a folder to keep the pictures of every hero's things in, to look at.
+        var chosen = keep is null
+            ? [catalog.Find("heroes_wip/vampirebat/vampirebat#weapon"), catalog.Find("heroes_wip/vampirebat/vampirebat#umbrella")]
+            : new HeroCatalog(session).List().Where(static h => h.IsReleased).SelectMany(h => HeroThings.Of(new HeroCatalog(session).Load(h.Id)).Select(t => PropRules.Carried(h.Id, h.Name, h.ModelPath!, t, null))).ToList();
+
+        using var viewport = new HeroViewport(install!, ViewportPresentation.Offscreen, NullLogger.Instance);
+        viewport.Start();
+        await viewport.Ready.WaitAsync(TimeSpan.FromSeconds(30));
+        var hero = await viewport.TakePictureAsync(chosen[0].ModelPath, null, 320, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+        var seen = new HashSet<string> { Convert.ToHexString(hero!) };
+        foreach (var thing in chosen)
+        {
+            var picture = await viewport.TakePictureAsync(thing.ModelPath, null, 320, CancellationToken.None, thing.CutOut!.Parts).WaitAsync(TimeSpan.FromSeconds(30));
+            // Null when nothing shows. Sinclair's wand is thin: 800 bytes.
+            Assert.That(picture, Is.Not.Null, $"{thing.Name} is drawn");
+            Assert.That(picture, Has.Length.GreaterThan(400), $"{thing.Name} is drawn");
+            Assert.That(seen.Add(Convert.ToHexString(picture!)), Is.True, $"{thing.Name} looks like nothing before it");
+            if (keep is not null)
+            {
+                File.WriteAllBytes(Path.Combine(keep, $"{thing.Name}.webp"), picture!);
+            }
+        }
+    }
+
     /// <summary>
     /// The loop button, as the hero page uses it: off lets the clip finish and hold, Play starts it over, and on again
     /// keeps it going. The renderer reads its loop flag only when a clip starts, so each step is on a playing clip.
