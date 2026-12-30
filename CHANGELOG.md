@@ -9,6 +9,10 @@ what changed in the game and how it was fixed.
   Listen to a line or to a whole conversation, search the words, and export one line, what you searched for or everything
   as MP3 or WAV, with a list of the texts. The sounds of a hero's abilities, weapon and steps are there too.
 - A hero's page has a Voice lines button that opens them.
+- Props has a new group, Weapons and held items: every hero's gun, bow or sword by itself, and what else they carry, such as
+  Mina's umbrella, Abrams's book, Harrow's bag and Grey Talon's quiver. Most of them are part of the hero's own model, so
+  the app cuts them out, with their bones, materials and textures. They play and export with the hero's animations.
+  Search also finds a weapon by the game's name for it, such as Censure & Penance.
 - In a low window the pages in the sidebar move closer together, so Settings stays in view.
 - Sliders show how far they are.
 

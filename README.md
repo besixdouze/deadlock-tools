@@ -19,9 +19,10 @@ Free and open source. No ads, no accounts, no paid features.
 - **Hero:** a live 3D preview with the skeleton, the clips the hero's animation graphs use (grouped, searchable,
   with presets), the weapon and how sure the match is, materials and file paths.
 - **Props:** the other models of the game, about 5,900: neutral camp creatures, Sinner's Sacrifice, troopers,
-  Guardians, Walkers and the mid boss, what heroes throw, build and summon (Paige's dragon, McGinnis's turret), crates and
-  breakables, pickups, scenery and building pieces, with search and pictures drawn from your files. Creatures come with their skeleton and clips; a crate has none in the game and is
-  exported as a still mesh. Only a model's default skin is exported.
+  Guardians, Walkers and the mid boss, every hero's weapon and held items (Haze's guns, Mina's umbrella), what heroes throw,
+  build and summon (Paige's dragon, McGinnis's turret), crates and breakables, pickups, scenery and building pieces, with
+  search and pictures drawn from your files. Creatures and weapons come with their skeleton and clips; a crate has none in
+  the game and is exported as a still mesh. Only a model's default skin is exported.
 - **Maps:** Midtown, the hideout and the practice maps, with their materials, decals and breakable boxes. Pick squares
   on a picture of the map from above to take a part of Midtown, or take a map whole. Maps go to Blender only and bring no
   lighting. Whole Midtown is 40 million triangles: fine in solid view, too much with materials for a PC with 32 GB.

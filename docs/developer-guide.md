@@ -64,6 +64,19 @@ skeleton. `PackageValidator` still insists on a skeleton for heroes.
   the hero: by ID (`bookworm`), by the hero's model (`mcginnis`) or by the name players see (`calico`). `HeroOwners`
   (Core, pure) reads those three from the hero list. Outside the hero folders an ID alone does not count: `ghost_pigeon`
   is not Lady Geist's, whose ID is `hero_ghost`. A file named after the hero alone is an earlier model, "(other model)".
+- **Weapons and held items.** Few are models of their own; most are parts of a hero's. `HeroThings` (Core, pure) sorts what
+  `WeaponDetector` and the held items found into things: the weapon, then one for each mesh or shared material, plus
+  visible parts the game names after a weapon although no weapon bone moves them (Yamato's sheath, Grey Talon's quiver).
+  Names come from the mesh and material names without the hero's own words. Of the choices of one body group only the one
+  the hero shows counts, unless the thing is hidden as a whole (Bebop's gun, Harrow's flask).
+- **They are props with a `#` in the ID** (`heroes_wip/vampirebat/vampirebat#umbrella`, `PropSummary.CutOut`). Finding them takes
+  reading every hero, so the asset index keeps them (column `things`) and `PropCatalog.UseIndex` lists them; the app does
+  that again after its scan. An ID also works without the index. Raise `HeroThings.Rules` when the rules change: heroes
+  indexed by older rules are then read again.
+- **Cutting one out.** ValveResourceFormat exports whole meshes, but Mina's gun is two materials of her body. So
+  `Source2/Export/GltfCut` takes the written glTF and keeps only the thing's triangles, their corners, the bones that
+  move them with their parents, and the materials and pictures in use. Nothing is moved or changed: every corner is where the
+  hero has it, in every clip. The preview hides the other parts and frames the rest with `PartBounds`.
 - **What stays out.** Heroes themselves, the pieces a model breaks into, pieces of the menus, and effect meshes no hero is
   named in: swirls, tubes and dust that only make sense inside their particle effect (`PropRules.Unlisted`).
 - **Pictures.** The game has none, so `HeroViewport.TakePictureAsync` draws each card once and `PropPictures` (App)
