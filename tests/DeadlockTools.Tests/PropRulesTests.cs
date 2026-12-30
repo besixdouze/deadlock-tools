@@ -67,7 +67,12 @@ public class PropRulesTests
     [TestCase("abilities/doorman_key_fx_model", "The Doorman Key")]
     [TestCase("abilities/lash_flog_whip_fx", "Lash Flog Whip")]
     [TestCase("abilities/kali_boomerang", "Kali Boomerang")]
-    [TestCase("particle/bookworm_mace", "Paige Mace")]
+    // Weapons and shields have a group of their own.
+    [TestCase("particle/bookworm_mace", "Paige Mace", PropKind.Weapons)]
+    [TestCase("heroes_staging/astro/astro_gun", "Astro Gun", PropKind.Weapons)]
+    [TestCase("abilities/riot_shield", "Riot Shield", PropKind.Weapons)]
+    [TestCase("weapons/grenade/grenade", "Grenade", PropKind.Weapons)]
+    [TestCase("weapons/hornet/hornet_trash_drone", "Hornet Trash Drone")]
     // A model of the hero that no hero uses any more.
     [TestCase("heroes_staging/ghost/ghost", "Lady Geist (other model)")]
     [TestCase("heroes_wip/familiar/familiar", "Rem (other model)")]
@@ -76,11 +81,11 @@ public class PropRulesTests
     [TestCase("abilities/magic_carpet", "Magic Carpet")]
     [TestCase("abilities/ghost_trail", "Ghost Trail")]
     [TestCase("heroes_staging/gen_man/gen_man_hat", "Gen Man Hat")]
-    public void AbilitiesAndOldModelsAreNamedAfterTheirHero(string id, string name)
+    public void AbilitiesAndOldModelsAreNamedAfterTheirHero(string id, string name, PropKind kind = PropKind.HeroItems)
     {
         var record = PropRules.Unlisted($"models/{id}.vmdl", Owners, new HashSet<string>());
-        Assert.That(record?.Kind, Is.EqualTo(PropKind.HeroItems));
-        Assert.That(PropRules.Name([record!]).Single(), Is.EqualTo(new PropSummary(id, name, false, $"models/{id}.vmdl", PropKind.HeroItems)));
+        Assert.That(record?.Kind, Is.EqualTo(kind));
+        Assert.That(PropRules.Name([record!]).Single(), Is.EqualTo(new PropSummary(id, name, false, $"models/{id}.vmdl", kind)));
     }
 
     [TestCase("heroes_wip/bookworm/bookworm", TestName = "a hero's own model")]

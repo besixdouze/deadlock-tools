@@ -1,4 +1,5 @@
 using System.Globalization;
+using DeadlockTools.Core.Props;
 using Microsoft.Data.Sqlite;
 
 namespace DeadlockTools.Core.Index;
@@ -49,6 +50,16 @@ public sealed class IndexStore : IDisposable
             create index if not exists deps_by_path on hero_deps (path);
             create table if not exists hero_changes (refresh_id integer not null, hero_id text not null, name text not null, what text not null);
             """);
+
+        // Added after 0.1.1. A new column instead of a new schema version, which would forget what the last patch changed;
+        // heroes without it are read again at the next refresh.
+        using (var column = Command("select count(*) from pragma_table_info('heroes') where name = 'things'"))
+        {
+            if (Convert.ToInt32(column.ExecuteScalar(), CultureInfo.InvariantCulture) == 0)
+            {
+                Execute("alter table heroes add column things text");
+            }
+        }
 
         var version = Get("schema");
         if (version is null)
@@ -246,7 +257,7 @@ public sealed class IndexStore : IDisposable
         }
 
         var result = new Dictionary<string, IndexedHero>(StringComparer.Ordinal);
-        using (var command = Command("select id, name, model, released, bones, clips, weapon, confidence, warnings, error, indexed_utc from heroes"))
+        using (var command = Command("select id, name, model, released, bones, clips, weapon, confidence, warnings, error, indexed_utc, things from heroes"))
         using (var reader = command.ExecuteReader())
         {
             while (reader.Read())
@@ -256,7 +267,8 @@ public sealed class IndexStore : IDisposable
                     reader.GetInt32(4), reader.GetInt32(5), reader.GetString(6), reader.GetString(7), reader.GetInt32(8),
                     reader.IsDBNull(9) ? null : reader.GetString(9),
                     DateTime.Parse(reader.GetString(10), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-                    deps.GetValueOrDefault(id) ?? []);
+                    deps.GetValueOrDefault(id) ?? [],
+                    HeroThings.Restore(reader.IsDBNull(11) ? null : reader.GetString(11)));
             }
         }
 
@@ -267,15 +279,15 @@ public sealed class IndexStore : IDisposable
     {
         using var transaction = connection.BeginTransaction();
         using (var upsert = Command("""
-            insert into heroes (id, name, model, released, bones, clips, weapon, confidence, warnings, error, indexed_utc)
-            values ($id, $n, $m, $r, $b, $c, $w, $conf, $warn, $e, $t)
+            insert into heroes (id, name, model, released, bones, clips, weapon, confidence, warnings, error, indexed_utc, things)
+            values ($id, $n, $m, $r, $b, $c, $w, $conf, $warn, $e, $t, $things)
             on conflict(id) do update set name = excluded.name, model = excluded.model, released = excluded.released, bones = excluded.bones,
                 clips = excluded.clips, weapon = excluded.weapon, confidence = excluded.confidence, warnings = excluded.warnings,
-                error = excluded.error, indexed_utc = excluded.indexed_utc
+                error = excluded.error, indexed_utc = excluded.indexed_utc, things = excluded.things
             """,
             ("$id", hero.Id), ("$n", hero.Name), ("$m", hero.Model), ("$r", hero.Released ? 1 : 0), ("$b", hero.Bones), ("$c", hero.Clips),
             ("$w", hero.Weapon), ("$conf", hero.WeaponConfidence), ("$warn", hero.Warnings), ("$e", hero.Error),
-            ("$t", hero.IndexedUtc.ToString("O", CultureInfo.InvariantCulture))))
+            ("$t", hero.IndexedUtc.ToString("O", CultureInfo.InvariantCulture)), ("$things", hero.Things is null ? null : HeroThings.Store(hero.Things))))
         {
             upsert.ExecuteNonQuery();
         }

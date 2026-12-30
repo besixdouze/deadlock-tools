@@ -103,14 +103,14 @@ try
         {
             var hero = options.Positional.FirstOrDefault() ?? throw new UsageException("clips needs a hero, e.g. clips hero_haze");
             using var session = GameSession.Open(install, loggerFactory.CreateLogger("vrf"));
-            Func<HeroDetail> load = options.Has("--prop") ? () => new PropCatalog(session).Load(hero) : () => new HeroCatalog(session, overrides).Load(hero);
+            Func<HeroDetail> load = options.Has("--prop") ? () => Props(session, overrides, options, hero).Load(hero) : () => new HeroCatalog(session, overrides).Load(hero);
             return Commands.Clips(load, options.Has("--unreferenced"), options.Verbose);
         }
 
         case "props":
         {
             using var session = GameSession.Open(install, loggerFactory.CreateLogger("vrf"));
-            return Commands.Props(new PropCatalog(session), options.Positional, options.Has("--all"));
+            return Commands.Props(Props(session, overrides, options), options.Positional, options.Has("--all"));
         }
 
         case "maps":
@@ -173,7 +173,7 @@ try
             using var session = GameSession.Open(install, loggerFactory.CreateLogger("vrf"));
             var catalog = new HeroCatalog(session, overrides);
             var kind = options.Has("--map") ? AssetKind.Map : options.Has("--prop") ? AssetKind.Prop : AssetKind.Hero;
-            var props = new PropCatalog(session);
+            var props = kind == AssetKind.Prop ? Props(session, overrides, options, hero) : new PropCatalog(session, overrides);
             var maps = new MapCatalog(session);
             var exporter = new GltfPackageExporter(session, catalog, overrides, props, maps);
             var request = new ExportRequest(hero, clips, Path.GetFullPath(output),
@@ -267,6 +267,29 @@ static IProgress<JobProgress> StepPrinter(bool verbose)
             last = step;
         }
     });
+}
+
+// The list of props with what heroes carry in it, which comes from the index. The index is brought up to date first when
+// it is behind the game, unless the prop asked for can be found without it.
+static PropCatalog Props(GameSession session, OverridesFile? overrides, CliArgs options, string? wanted = null)
+{
+    var props = new PropCatalog(session, overrides);
+    if (wanted is not null && props.TryFind(wanted) is not null)
+    {
+        return props;
+    }
+
+    using var store = IndexStore.Open(options.Value("--db") ?? IndexStore.DefaultPath);
+    var heroes = store.LoadHeroes();
+    if (store.Build != session.Install.Build || heroes.Count == 0 || heroes.Values.Any(static h => h.Things is null))
+    {
+        Console.Error.WriteLine("Reading what the heroes carry. This happens once after a patch.");
+        new AssetIndex(session, store, overrides).Refresh(StepPrinter(options.Verbose), CancellationToken.None);
+        heroes = store.LoadHeroes();
+    }
+
+    props.UseIndex(heroes.Values);
+    return props;
 }
 
 static int TextureSize(CliArgs options) => options.Value("--texture-size") switch
@@ -403,7 +426,7 @@ internal static class Commands
             Console.WriteLine($"{PropRules.Title(group.Key)} ({group.Count():N0})");
             foreach (var prop in group)
             {
-                Console.WriteLine($"  {prop.Name + (prop.NameIsOfficial ? "" : "*"),-44} {prop.Id}");
+                Console.WriteLine($"  {prop.Name + (prop.NameIsOfficial ? "" : "*"),-44} {prop.Id}{(prop.CutOut?.GameName is { } name ? $"  \"{name}\"" : "")}");
             }
 
             Console.WriteLine();

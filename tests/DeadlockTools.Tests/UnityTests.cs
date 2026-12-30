@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using DeadlockTools.Core;
 using DeadlockTools.Core.Compatibility;
 using DeadlockTools.Core.Diagnostics;
 using DeadlockTools.Core.Export;
@@ -279,6 +280,7 @@ public class UnityPackageTests
     private string prop = "";
     private string package = "";
     private string painted = "";
+    private string gun = "";
     private string editor = "";
 
     /// <summary>A small project: only the engine modules the package needs, so it opens fast.</summary>
@@ -317,6 +319,9 @@ public class UnityPackageTests
             painted = exporter.Export(new ExportRequest("hero_ghost", ["weapon_stand_idle"], Path.Combine(folder, "exports")),
                 new Progress<JobProgress>(), CancellationToken.None).PackageFolder;
             prop = PropGameTests.ExportOneWithoutSkeleton(session, exporter, Path.Combine(folder, "exports")).PackageFolder;
+            // Cut out of Mina's body mesh.
+            gun = exporter.Export(new ExportRequest("heroes_wip/vampirebat/vampirebat#weapon", ["vampirebat_weapon_stand_idle"], Path.Combine(folder, "exports"), Kind: AssetKind.Prop),
+                new Progress<JobProgress>(), CancellationToken.None).PackageFolder;
         }
 
         project = WriteProject(Path.Combine(folder, "DtPackageTest"), FileVersionInfo.GetVersionInfo(editor).ProductVersion?.Split('_')[0] ?? "");
@@ -372,12 +377,12 @@ public class UnityPackageTests
     public void TheImportedHeroMatchesTheFile()
     {
         var log = Path.Combine(folder, "import.log");
-        using var process = Start("Import", log, ("DEADLOCK_TOOLS_UNITY_PACKAGES", $"{package};{painted};{prop}"));
+        using var process = Start("Import", log, ("DEADLOCK_TOOLS_UNITY_PACKAGES", $"{package};{painted};{prop};{gun}"));
         Assert.That(process.WaitForExit(TimeSpan.FromMinutes(10)), Is.True, "Unity did not finish");
         var lines = Read(log).Split('\n').Where(static l => l.StartsWith("TEST ", StringComparison.Ordinal) || l.Contains("error CS", StringComparison.Ordinal)).Select(static l => l.TrimEnd()).ToList();
         TestContext.Out.WriteLine(string.Join('\n', lines));
         Assert.That(lines.Where(static l => !l.StartsWith("TEST ok", StringComparison.Ordinal) && !l.StartsWith("TEST note", StringComparison.Ordinal) && !l.StartsWith("TEST result", StringComparison.Ordinal)), Is.Empty);
-        Assert.That(lines.Count(static l => l.StartsWith("TEST ok", StringComparison.Ordinal)), Is.EqualTo(9 + 10 + 5), "every check ran, for the heroes and for the prop");
+        Assert.That(lines.Count(static l => l.StartsWith("TEST ok", StringComparison.Ordinal)), Is.EqualTo(9 + 10 + 5 + 9), "every check ran, for the heroes, the prop and the gun");
         Assert.That(process.ExitCode, Is.Zero);
     }
 

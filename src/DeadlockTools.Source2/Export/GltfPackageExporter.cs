@@ -25,7 +25,7 @@ namespace DeadlockTools.Source2.Export;
 /// </summary>
 public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog, OverridesFile? overrides = null, PropCatalog? props = null, MapCatalog? maps = null) : IExportTarget
 {
-    private readonly PropCatalog props = props ?? new PropCatalog(session);
+    private readonly PropCatalog props = props ?? new PropCatalog(session, overrides);
     private readonly MapCatalog maps = maps ?? new MapCatalog(session);
 
     public string Id => "gltf-package";
@@ -74,14 +74,22 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
             using (var model = LoadedModel.Load(session, hero.ModelPath!))
             {
                 meshEntries = [.. model.Meshes.Select(static m => (m.GltfName, m.Name, m.VisibleByDefault))];
-                RunGltfExport(model, clips, request, gltfPath, warnings, progress, ct);
+                RunGltfExport(model, clips, request, detail.OnlyParts, gltfPath, warnings, progress, ct);
             }
 
             warnings.AddRange(RemovePhysicsFile(gltfPath));
 
             var gltf = JsonNode.Parse(File.ReadAllText(gltfPath))!;
+            if (detail.OnlyParts is { } parts)
+            {
+                progress.Report(new JobProgress("Cutting it out of the hero"));
+                var names = GltfCut.Keep(gltf, workFolder, parts, meshEntries.Select(static m => (m.GltfName, m.Name)));
+                meshEntries = [.. meshEntries.Where(m => names.ContainsKey(m.GltfName)).Select(m => (names[m.GltfName], m.Name, true))];
+            }
+
             GltfTangents.UseGltfSign(gltf, workFolder);
-            var changed = GltfColors.UseGameColors(gltf, workFolder, ReadTexture, warnings, ct, out var paint);
+            var changed = detail.OnlyParts is not null;
+            changed |= GltfColors.UseGameColors(gltf, workFolder, ReadTexture, warnings, ct, out var paint);
             changed |= GltfRepeats.UseGameRepeats(gltf, workFolder, warnings, ct);
             changed |= GltfGlow.UseGameLight(gltf, workFolder, paint, warnings, ct) > 0;
             changed |= GltfSeeThrough.UseGameOpacity(gltf, workFolder, ReadTexture, warnings, ct);
@@ -140,7 +148,7 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
             : throw new InvalidDataException($"{path} did not load as a texture.");
     }
 
-    private void RunGltfExport(LoadedModel model, IReadOnlyList<ClipInfo> clips, ExportRequest request, string gltfPath,
+    private void RunGltfExport(LoadedModel model, IReadOnlyList<ClipInfo> clips, ExportRequest request, IReadOnlyList<WeaponPart>? only, string gltfPath,
         List<string> warnings, IProgress<JobProgress> progress, CancellationToken ct)
     {
         var exporter = new GltfModelExporter(session.Loader)
@@ -174,13 +182,12 @@ public sealed class GltfPackageExporter(GameSession session, HeroCatalog catalog
             exporter.AnimationFilter.Add(clip.GltfName);
         }
 
-        var hidden = model.Meshes.Where(static m => !m.VisibleByDefault).ToList();
-        if (!request.IncludeHiddenMeshes && hidden.Count > 0)
+        var wanted = only is not null ? model.Meshes.Where(m => only.Any(p => p.Mesh.Equals(m.Name, StringComparison.OrdinalIgnoreCase)))
+            : request.IncludeHiddenMeshes || model.Meshes.All(static m => m.VisibleByDefault) ? []
+            : model.Meshes.Where(static m => m.VisibleByDefault);
+        foreach (var mesh in wanted)
         {
-            foreach (var mesh in model.Meshes.Where(static m => m.VisibleByDefault))
-            {
-                exporter.MeshFilter.Add(mesh.Name.Split('.')[^1]);
-            }
+            exporter.MeshFilter.Add(mesh.Name.Split('.')[^1]);
         }
 
         try

@@ -21,6 +21,7 @@ namespace DeadlockTools.Core.Heroes;
 /// A prop is shown and exported by the same screens as a hero, so it travels as one: its <see cref="Id"/> is then the
 /// prop's, and the fields about cards, names and weapons are empty.
 /// </param>
+/// <param name="Note">Where a prop comes from, when its ID does not say it plainly.</param>
 public sealed record HeroSummary(
     string Id,
     string Name,
@@ -33,7 +34,8 @@ public sealed record HeroSummary(
     string? CardImage = null,
     string? NameImage = null,
     string? BackgroundImage = null,
-    AssetKind Kind = AssetKind.Hero)
+    AssetKind Kind = AssetKind.Hero,
+    string? Note = null)
 {
     public bool IsReleased => HeroRules.IsReleased(DevelopmentState, Disabled, InDevelopment);
 }
@@ -54,6 +56,7 @@ public static class HeroRules
 
 /// <summary>Everything the app shows about one hero, read with at most one animation frame decoded.</summary>
 /// <param name="HeldItems">What the hero carries besides the weapon and the game leaves at the feet in the A pose.</param>
+/// <param name="OnlyParts">Set for a thing cut out of the model: the rest of the model is not shown and not exported.</param>
 public sealed record HeroDetail(
     HeroSummary Hero,
     int BoneCount,
@@ -66,7 +69,8 @@ public sealed record HeroDetail(
     IReadOnlyList<string> RelatedModels,
     IReadOnlyList<string> AnimationGraphs,
     IReadOnlyList<string> Warnings,
-    IReadOnlyList<Weapons.WeaponPart> HeldItems);
+    IReadOnlyList<Weapons.WeaponPart> HeldItems,
+    IReadOnlyList<Weapons.WeaponPart>? OnlyParts = null);
 
 /// <param name="Name">Mesh name as VRF reports it, e.g. <c>haze_gun_l</c>.</param>
 /// <param name="VisibleByDefault">Whether the default mesh group mask shows it.</param>

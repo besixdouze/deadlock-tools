@@ -63,6 +63,7 @@ public enum ChangeKind
 public sealed record EntryChange(string Path, ResourceKind Kind, ChangeKind Change, uint? OldCrc, uint? NewCrc);
 
 /// <summary>What the index knows about a hero after the last scan. Names, counts and paths only, never game content.</summary>
+/// <param name="Things">What the hero carries, for the Props page. Null when an older version of the app read the hero.</param>
 public sealed record IndexedHero(
     string Id,
     string Name,
@@ -75,7 +76,8 @@ public sealed record IndexedHero(
     int Warnings,
     string? Error,
     DateTime IndexedUtc,
-    IReadOnlyList<string> Dependencies);
+    IReadOnlyList<string> Dependencies,
+    IReadOnlyList<Props.HeroThing>? Things = null);
 
 /// <param name="What">Plain-language summary, e.g. "3 clips modified, model modified".</param>
 public sealed record HeroChange(string HeroId, string Name, string What);

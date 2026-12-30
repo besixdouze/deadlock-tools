@@ -5,6 +5,7 @@ using DeadlockTools.Core.Export;
 using DeadlockTools.Core.Game;
 using DeadlockTools.Core.Heroes;
 using DeadlockTools.Core.Index;
+using DeadlockTools.Core.Props;
 using DeadlockTools.Source2.Heroes;
 using DeadlockTools.Source2.Vpk;
 
@@ -92,7 +93,8 @@ public sealed class AssetIndex(GameSession session, IndexStore store, OverridesF
                 why = $"renamed from {old.Name}";
             }
 
-            if (why is not null || rereadAll)
+            // A hero an older version of the app read lacks what the hero carries. That is no change of the game's.
+            if (why is not null || rereadAll || old?.Things is null)
             {
                 work.Add((record, why));
             }
@@ -128,13 +130,13 @@ public sealed class AssetIndex(GameSession session, IndexStore store, OverridesF
             return new IndexedHero(record.Id, record.Name, record.ModelPath, record.IsReleased, detail.BoneCount,
                 detail.Clips.Count(static c => c.Loaded),
                 detail.Weapon.Parts.Count > 0 ? string.Join(", ", detail.Weapon.Parts) : "",
-                detail.Weapon.Confidence.ToString(), detail.Warnings.Count, null, DateTime.UtcNow, DependenciesOf(detail));
+                detail.Weapon.Confidence.ToString(), detail.Warnings.Count, null, DateTime.UtcNow, DependenciesOf(detail), HeroThings.Of(detail));
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
             var kind = e is AssetFailureException failure ? failure.Kind : Resources.Classify(e, record.ModelPath!, "").Kind;
             return new IndexedHero(record.Id, record.Name, record.ModelPath, record.IsReleased, 0, 0, "", "NotFound", 0,
-                $"{FailureKinds.Describe(kind)}: {e.Message}", DateTime.UtcNow, [ResourceKinds.Compiled(record.ModelPath!)]);
+                $"{FailureKinds.Describe(kind)}: {e.Message}", DateTime.UtcNow, [ResourceKinds.Compiled(record.ModelPath!)], []);
         }
     }
 

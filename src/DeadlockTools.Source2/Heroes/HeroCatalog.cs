@@ -2,6 +2,7 @@ using DeadlockTools.Core.Clips;
 using DeadlockTools.Core.Compatibility;
 using DeadlockTools.Core.Diagnostics;
 using DeadlockTools.Core.Heroes;
+using DeadlockTools.Core.Props;
 using DeadlockTools.Core.Weapons;
 using DeadlockTools.Source2.Animations;
 using DeadlockTools.Source2.Models;
@@ -53,7 +54,19 @@ public sealed class HeroCatalog(GameSession session, OverridesFile? overrides = 
             $"No hero record \"{heroIdOrName}\" in {HeroRecordReader.HeroesFile}. Run the heroes command for the list.");
     }
 
-    public HeroDetail Load(string heroId, CancellationToken ct = default)
+    public HeroDetail Load(string heroId, CancellationToken ct = default) => Load(heroId, null, ct);
+
+    /// <summary>One thing the hero carries, as if it were a model of its own.</summary>
+    /// <param name="key">The <see cref="HeroThing.Key"/>.</param>
+    /// <param name="asProp">Gives it its name and ID.</param>
+    internal HeroDetail LoadThing(string heroId, string key, Func<HeroSummary, HeroThing, HeroSummary> asProp, CancellationToken ct) => Load(heroId, hero =>
+    {
+        var thing = HeroThings.Of(hero).FirstOrDefault(t => t.Key.Equals(key, StringComparison.OrdinalIgnoreCase))
+            ?? throw new AssetFailureException(FailureKind.BrokenRelationship, hero.Hero.ModelPath ?? heroId, $"{hero.Hero.Name} carries no \"{key}\" in this build of the game.");
+        return (asProp(hero.Hero, thing), thing);
+    }, ct);
+
+    private HeroDetail Load(string heroId, Func<HeroDetail, (HeroSummary Asset, HeroThing Thing)>? cut, CancellationToken ct)
     {
         var hero = Find(heroId);
         if (hero.ModelPath is null)
@@ -61,7 +74,7 @@ public sealed class HeroCatalog(GameSession session, OverridesFile? overrides = 
             throw new AssetFailureException(FailureKind.BrokenRelationship, HeroRecordReader.HeroesFile, $"{hero.Id} has no m_strModelName.");
         }
 
-        return AssetReader.Read(session, hero, ReadClips, FindWeapon, FindRelatedModels(hero.ModelPath), ct);
+        return AssetReader.Read(session, hero, ReadClips, FindWeapon, FindRelatedModels(hero.ModelPath), ct, cut);
 
         IReadOnlyList<ClipInfo> ReadClips(LoadedModel model, List<string> warnings)
         {

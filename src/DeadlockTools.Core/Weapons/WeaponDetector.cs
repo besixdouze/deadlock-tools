@@ -37,6 +37,10 @@ public sealed record WeaponPart(string Mesh, string? Material)
     /// <summary>overrides.json spelling: <c>mesh</c> or <c>mesh:material</c>.</summary>
     public override string ToString() => Material is null ? Mesh : $"{Mesh}:{Material}";
 
+    /// <summary>Whether a section of the model belongs to this part. Materials go by file name, without folder and extension.</summary>
+    public bool Has(string mesh, string? material) =>
+        Mesh.Equals(mesh, StringComparison.OrdinalIgnoreCase) && (Material is null || Material.Equals(System.IO.Path.GetFileNameWithoutExtension(material), StringComparison.OrdinalIgnoreCase));
+
     public static WeaponPart Parse(string text)
     {
         var colon = text.IndexOf(':', StringComparison.Ordinal);
@@ -193,6 +197,9 @@ public static partial class WeaponDetector
     }
 
     public static bool IsWeaponBoneName(string name) => NameTokens(name).Any(BoneTokens.Contains);
+
+    /// <summary>Whether a mesh or material name says that it is a weapon.</summary>
+    public static bool SaysWeapon(string name) => NameTokens(name).Any(HintTokens.Contains);
 
     /// <summary>Weapon-adjacent bones that drive hands or IK rather than carry the gun.</summary>
     public static bool IsHelper(string name) =>

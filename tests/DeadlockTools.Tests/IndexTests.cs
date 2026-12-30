@@ -1,4 +1,7 @@
 using DeadlockTools.Core.Index;
+using DeadlockTools.Core.Props;
+using DeadlockTools.Core.Weapons;
+using Microsoft.Data.Sqlite;
 using NUnit.Framework;
 
 namespace DeadlockTools.Tests;
@@ -110,6 +113,33 @@ public class IndexStoreTests
         foreach (var file in new[] { path, path + "-wal", path + "-shm" }.Where(File.Exists))
         {
             File.Delete(file);
+        }
+    }
+
+    /// <summary>An index written by 0.1.1 has no column for what heroes carry. It opens, keeps its heroes and takes the column.</summary>
+    [Test]
+    public void AnOlderIndexLearnsWhatHeroesCarry()
+    {
+        var hero = new IndexedHero("hero_h", "H", "models/h/h.vmdl", true, 120, 1, "gun", "High", 0, null, DateTime.UtcNow, [], [new HeroThing("umbrella", "Umbrella", [new WeaponPart("umbrella", null)])]);
+        using (var store = IndexStore.Open(path))
+        {
+            store.SaveHero(hero);
+            Assert.That(store.LoadHeroes()["hero_h"].Things!.Single().Name, Is.EqualTo("Umbrella"));
+        }
+
+        using (var connection = new SqliteConnection($"Data Source={path};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "alter table heroes drop column things";
+            command.ExecuteNonQuery();
+        }
+
+        using (var store = IndexStore.Open(path))
+        {
+            Assert.That(store.LoadHeroes()["hero_h"].Things, Is.Null, "not known, so the next refresh reads the hero");
+            store.SaveHero(hero with { Things = [] });
+            Assert.That(store.LoadHeroes()["hero_h"].Things, Is.Empty, "read, and carries nothing");
         }
     }
 

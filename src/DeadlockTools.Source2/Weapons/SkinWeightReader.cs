@@ -12,11 +12,12 @@ namespace DeadlockTools.Source2.Weapons;
 /// </summary>
 internal static class SkinWeightReader
 {
-    public static List<MeshWeights> Read(LoadedModel model)
+    /// <param name="only">The meshes to read. Null: all.</param>
+    public static List<MeshWeights> Read(LoadedModel model, Func<ModelMeshEntry, bool>? only = null)
     {
         var result = new List<MeshWeights>(model.Meshes.Count);
 
-        foreach (var mesh in model.Meshes)
+        foreach (var mesh in model.Meshes.Where(only ?? (static _ => true)))
         {
             var remap = model.Model.GetRemapTable(mesh.Index);
             var vbib = mesh.Mesh.VBIB;

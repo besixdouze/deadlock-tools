@@ -12,6 +12,12 @@ public static partial class PropRules
 
     private static readonly HashSet<string> MenuWords = new(["picker", "pickscreen", "ui", "bg"], StringComparer.Ordinal);
 
+    private static readonly HashSet<string> WeaponWords = new(
+        ["weapon", "gun", "rifle", "pistol", "shotgun", "bow", "crossbow", "sword", "shortsword", "dagger", "knife", "blade", "katana", "mace", "shield", "magazine", "bullet", "arrow", "grenade"], StringComparer.Ordinal);
+
+    /// <summary>Between the ID of a hero's model and the thing cut out of it.</summary>
+    private const char CutMark = '#';
+
     public static string IdOf(string modelPath)
     {
         var id = modelPath.StartsWith(ModelsFolder, StringComparison.OrdinalIgnoreCase) ? modelPath[ModelsFolder.Length..] : modelPath;
@@ -61,7 +67,7 @@ public static partial class PropRules
         }
 
         var owner = owners.Of(record.ModelPath);
-        return owner is null && !IsAbilityFolder(folder) ? record : record with { Kind = PropKind.HeroItems, Owner = owner };
+        return owner is null && !IsAbilityFolder(folder) ? record : record with { Kind = HeroItemKind(record.ModelPath), Owner = owner };
     }
 
     /// <summary>A model no list names, sorted into its group, or null when it is not worth offering.</summary>
@@ -94,14 +100,36 @@ public static partial class PropRules
             var owner = owners.Of(modelPath);
             var words = Words(leaf);
             var shape = effect ? owner is null || words.Contains("fx") : owner is null && (words.Contains("fx") || words.Contains("debug"));
-            return shape ? null : new PropRecord(modelPath, PropKind.HeroItems, Owner: owner);
+            return shape ? null : new PropRecord(modelPath, HeroItemKind(modelPath), Owner: owner);
+        }
+
+        if (parts[..^1].Contains("weapons", StringComparer.OrdinalIgnoreCase))
+        {
+            // Drones and what they drop lie there too.
+            return new PropRecord(modelPath, HeroItemKind(modelPath));
         }
 
         return new PropRecord(modelPath, folder is "architecture" or "railings" or "pipes" or "backdrop" ? PropKind.Buildings : PropKind.Scenery);
     }
 
+    private static PropKind HeroItemKind(string modelPath) => Words(IdOf(modelPath).Split('/')[^1]).Overlaps(WeaponWords) ? PropKind.Weapons : PropKind.HeroItems;
+
+    /// <summary>A thing a hero carries as a prop. Its ID is the hero model's with the thing behind it: <c>heroes_wip/vampirebat/vampirebat#umbrella</c>.</summary>
+    /// <param name="weaponName">What the game calls the hero's weapon, or null.</param>
+    public static PropSummary Carried(string heroId, string heroName, string modelPath, HeroThing thing, string? weaponName) =>
+        new($"{IdOf(modelPath)}{CutMark}{thing.Key}", $"{heroName} {thing.Name}", NameIsOfficial: false, modelPath, PropKind.Weapons,
+            new CutOut(heroId, heroName, thing.Parts, thing.Key == HeroThings.WeaponKey ? weaponName : null));
+
+    /// <summary>The model and the thing an ID like <c>heroes_wip/vampirebat/vampirebat#umbrella</c> names, or null for a model of its own.</summary>
+    public static (string ModelId, string Thing)? CutOutOf(string id)
+    {
+        var mark = id.LastIndexOf(CutMark);
+        return mark > 0 && mark < id.Length - 1 ? (id[..mark], id[(mark + 1)..]) : null;
+    }
+
     public static string Title(PropKind kind) => kind switch
     {
+        PropKind.Weapons => "Weapons and held items",
         PropKind.TroopersAndBosses => "Troopers and bosses",
         PropKind.HeroItems => "Abilities and old models",
         PropKind.Breakables => "Boxes and breakables",
@@ -113,7 +141,8 @@ public static partial class PropRules
     public static bool Matches(PropSummary prop, string word) =>
         prop.Name.Contains(word, StringComparison.OrdinalIgnoreCase)
         || prop.Id.Contains(word.Replace(' ', '_'), StringComparison.OrdinalIgnoreCase)
-        || Title(prop.Kind).Contains(word, StringComparison.OrdinalIgnoreCase);
+        || Title(prop.Kind).Contains(word, StringComparison.OrdinalIgnoreCase)
+        || (prop.CutOut is { } cut && (cut.GameName?.Contains(word, StringComparison.OrdinalIgnoreCase) == true || cut.Parts.Any(p => p.ToString().Contains(word, StringComparison.OrdinalIgnoreCase))));
 
     /// <summary>A file name made readable: <c>models/items/item_crate/item_crate.vmdl</c> becomes <c>Item Crate</c>.</summary>
     public static string TidyName(string modelPath) => Tidy(IdOf(modelPath).Split('/')[^1]);
@@ -126,8 +155,11 @@ public static partial class PropRules
     /// official name are told apart by what differs in their file names: <c>Crabbage Pot (small)</c> and <c>(large)</c>.
     /// Tidied file names that clash are told apart by their folder.
     /// </summary>
-    public static IReadOnlyList<PropSummary> Name(IEnumerable<PropRecord> records)
+    /// <param name="carried">What heroes carry. These keep their names, so a model with the same one gets its folder added.</param>
+    public static IReadOnlyList<PropSummary> Name(IEnumerable<PropRecord> records, IReadOnlyList<PropSummary>? carried = null)
     {
+        carried ??= [];
+        var taken = carried.Select(static c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var distinct = new Dictionary<string, PropRecord>(StringComparer.OrdinalIgnoreCase);
         foreach (var record in records)
         {
@@ -150,18 +182,19 @@ public static partial class PropRules
         }
 
         // What still clashes (the same file name in two folders) gets its folder, and past that its whole path.
-        named = Separate(named, static r => string.Join(' ', IdOf(r.ModelPath).Split('/')[..^1].TakeLast(1).Select(static f => f.Replace('_', ' '))));
-        named = Separate(named, static r => IdOf(r.ModelPath).Replace('/', ' '));
+        named = Separate(named, taken, static r => string.Join(' ', IdOf(r.ModelPath).Split('/')[..^1].TakeLast(1).Select(static f => f.Replace('_', ' '))));
+        named = Separate(named, taken, static r => IdOf(r.ModelPath).Replace('/', ' '));
 
         return [.. named
             .Select(static n => new PropSummary(IdOf(n.Record.ModelPath), n.Name, n.Record.OfficialName is not null, n.Record.ModelPath, n.Record.Kind))
+            .Concat(carried)
             .OrderBy(static p => p.Kind)
             .ThenBy(static p => p.Name, StringComparer.OrdinalIgnoreCase)];
     }
 
-    private static List<(PropRecord Record, string Name)> Separate(List<(PropRecord Record, string Name)> named, Func<PropRecord, string> detail)
+    private static List<(PropRecord Record, string Name)> Separate(List<(PropRecord Record, string Name)> named, IReadOnlySet<string> taken, Func<PropRecord, string> detail)
     {
-        var clashing = named.GroupBy(static n => n.Name, StringComparer.OrdinalIgnoreCase).Where(static g => g.Count() > 1).Select(static g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var clashing = named.GroupBy(static n => n.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1 || taken.Contains(g.Key)).Select(static g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return clashing.Count == 0 ? named : [.. named.Select(n => clashing.Contains(n.Name) ? (n.Record, $"{(n.Record.Owner is null ? TidyName(n.Record.ModelPath) : BaseName(n.Record))} ({detail(n.Record)})") : n)];
     }
 
