@@ -12,6 +12,7 @@ using DeadlockTools.Core.Maps;
 using DeadlockTools.Core.Props;
 using DeadlockTools.Core.Skeletons;
 using DeadlockTools.Source2;
+using DeadlockTools.Source2.Audio;
 using DeadlockTools.Source2.Export;
 using DeadlockTools.Source2.Heroes;
 using DeadlockTools.Source2.Maps;
@@ -118,6 +119,18 @@ try
             return options.Value("--picture") is { } file
                 ? Commands.MapPicture(new MapCatalog(session), options.Positional.FirstOrDefault() ?? throw new UsageException("--picture needs a map, e.g. maps midtown --picture midtown.webp"), file, StepPrinter(options.Verbose))
                 : Commands.Maps(new MapCatalog(session));
+        }
+
+        case "audio":
+        {
+            using var session = GameSession.Open(install, loggerFactory.CreateLogger("vrf"));
+            return AudioCommand.List(new SoundCatalog(session, overrides), options);
+        }
+
+        case "export" when options.Has("--audio"):
+        {
+            using var session = GameSession.Open(install, loggerFactory.CreateLogger("vrf"));
+            return AudioCommand.Export(session, new SoundCatalog(session, overrides), options, StepPrinter(options.Verbose));
         }
 
         case "hero":

@@ -15,8 +15,6 @@ public sealed record HeroOwner(string Hero, string Rest);
 /// </summary>
 public sealed partial class HeroOwners
 {
-    private const string IdPrefix = "hero_";
-
     private readonly List<Alias> aliases;
     private readonly HashSet<string> heroModels;
 
@@ -32,8 +30,8 @@ public sealed partial class HeroOwners
             .Where(static g => g.Users.Count == 1)
             .Select(static g => new Alias(Version().Replace(g.Model.Split('/')[^1].ToLowerInvariant(), ""), g.Users[0], IdOnly: false));
         var byName = named.Select(static h => new Alias(Slug(h.Name), h, IdOnly: false));
-        var byId = named.Where(static h => h.Id.StartsWith(IdPrefix, StringComparison.OrdinalIgnoreCase))
-            .Select(static h => new Alias(h.Id[IdPrefix.Length..].ToLowerInvariant(), h, IdOnly: true));
+        var byId = named.Where(static h => h.Id.StartsWith(HeroRules.IdPrefix, StringComparison.OrdinalIgnoreCase))
+            .Select(static h => new Alias(HeroRules.Word(h.Id), h, IdOnly: true));
 
         aliases = [.. byModel.Concat(byName).Concat(byId)
             .Where(static a => a.Words.Length > 0)
@@ -56,6 +54,14 @@ public sealed partial class HeroOwners
             // Outside the hero folders an ID alone proves nothing: ghost_pigeon is not Lady Geist's, whose ID is hero_ghost.
             : Leading(parts[^1], idToo: false);
         return owner is null ? null : new HeroOwner(owner.Name, WithoutHero(parts[^1], owner));
+    }
+
+    /// <summary>The hero a folder is named after, or null. The game writes <c>mokrill</c> for Mo &amp; Krill in some places.</summary>
+    public HeroSummary? OfFolder(string folder)
+    {
+        var name = folder.ToLowerInvariant();
+        return (aliases.FirstOrDefault(a => a.Words == name)
+            ?? aliases.FirstOrDefault(a => a.Words.Replace("_", "", StringComparison.Ordinal) == name))?.Hero;
     }
 
     private HeroSummary? Leading(string fileName, bool idToo) =>

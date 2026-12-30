@@ -3,7 +3,7 @@ namespace DeadlockTools.Cli;
 /// <summary>Command line: a command, positional values, <c>--flags</c> and <c>--option value</c> pairs.</summary>
 internal sealed class CliArgs
 {
-    private static readonly HashSet<string> OptionsWithValue = ["--game", "--out", "--clips", "--db", "--baseline", "--report-file", "--blender", "--fps", "--bones", "--connection", "--to", "--destination", "--texture-size", "--squares", "--picture"];
+    private static readonly HashSet<string> OptionsWithValue = ["--game", "--out", "--clips", "--db", "--baseline", "--report-file", "--blender", "--fps", "--bones", "--connection", "--to", "--destination", "--texture-size", "--squares", "--picture", "--group"];
 
     private readonly Dictionary<string, string> values = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> flags = new(StringComparer.OrdinalIgnoreCase);
@@ -28,6 +28,11 @@ internal sealed class CliArgs
                                       list and search the scenery and building pieces as well (--all: list those too).
           maps                        List the game's maps.
           maps <map> --picture <file> Draw the map in colour from above into a WebP file.
+          audio                       List who has voice lines and sounds: heroes, patrons, shopkeepers.
+          audio <hero> [<word> ...] [--group kills,pings]
+                                      List what a hero says, by group, with the text. Words search the text and
+                                      the file names. Groups: conversations, kills, abilities, allies, match, items,
+                                      moods, pings, efforts, effects.
           index [--full]              Scan the game archive into the local index and print what changed since
                                       the last scan. Only heroes touched by a change are read again
                                       (--full: read every hero again).
@@ -51,6 +56,9 @@ internal sealed class CliArgs
                                       --squares: only some squares of 46 m, columns from west to east, then rows
                                       from south to north; 0,0 lies north-east of the map's origin.
                                       --texture-size: the longest side of its pictures in pixels (default 1024).
+          export <hero> --audio --out <folder> [<word> ...] [--group kills,pings] [--wav]
+                                      The hero's voice lines and sounds as the game stores them (MP3; --wav: decoded
+                                      to WAV), in <folder>/Audio/<hero>/<group>, with a list of what is said.
           send <package folder | manifest.json> [--to blender|unreal|unity] [--fps ask|keep|switch]
                [--bones game|balanced|connected] [--at-cursor] [--keep-timeline] [--destination <folder>]
                                       Send a package to the open Blender (the add-on's listener). It arrives

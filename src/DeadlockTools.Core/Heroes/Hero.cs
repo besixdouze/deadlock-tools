@@ -42,6 +42,12 @@ public static class HeroRules
 {
     public const string ReleasedState = "EHeroDevState_Release";
 
+    /// <summary>What the ID of every hero starts with.</summary>
+    public const string IdPrefix = "hero_";
+
+    /// <summary>The word file names use for a hero: <c>haze</c> for <c>hero_haze</c>.</summary>
+    public static string Word(string id) => (id.StartsWith(IdPrefix, StringComparison.OrdinalIgnoreCase) ? id[IdPrefix.Length..] : id).ToLowerInvariant();
+
     public static bool IsReleased(string? developmentState, bool disabled, bool inDevelopment) =>
         developmentState == ReleasedState && !disabled && !inDevelopment;
 }

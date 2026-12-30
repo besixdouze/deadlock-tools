@@ -5,6 +5,7 @@
   -->
   <ItemGroup>
     <PackageReference Include="ValveResourceFormat" PrivateAssets="compile;contentfiles;analyzers;build" />
+    <PackageReference Include="NLayer" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DeadlockTools.Core\DeadlockTools.Core.csproj" />
