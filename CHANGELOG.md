@@ -3,7 +3,7 @@
 Each version's section is the "what's new" text the app shows before updating. Patch days add the Deadlock build,
 what changed in the game and how it was fixed.
 
-## Unreleased
+## 0.2.0
 
 - New page, Audio: the voice lines of every hero, and of the patrons, shopkeepers and announcers, with what they say.
   Listen to a line or to a whole conversation, search the words, and export one line, what you searched for or everything
@@ -15,6 +15,8 @@ what changed in the game and how it was fixed.
   Search also finds a weapon by the game's name for it, such as Censure & Penance.
 - In a low window the pages in the sidebar move closer together, so Settings stays in view.
 - Sliders show how far they are.
+- Tested against Deadlock build 6968: all 42 released heroes exported and opened in Blender. That update added 144 effects, a
+  texture, a material and a sound, and changed no hero, skeleton or animation, so nothing in the app had to be fixed.
 
 ## 0.1.1
 
