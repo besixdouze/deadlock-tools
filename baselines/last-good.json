@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "game_build": 6965,
-  "app_version": "0.1.0",
+  "game_build": 6968,
+  "app_version": "0.2.0",
   "parser": "ValveResourceFormat 21.2.7894",
-  "created_utc": "2026-12-28T16:28:58.3157498Z",
+  "created_utc": "2027-01-01T15:05:26.7816479Z",
   "known_shaders": [
     "pbr.vfx"
   ],

@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 3,
-  "last_tested_build": 6965,
+  "revision": 4,
+  "last_tested_build": 6968,
   "heroes": {
     "hero_drifter": {
       "weapon_meshes": [],
